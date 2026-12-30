@@ -24,7 +24,8 @@ async function importFiles(desk: StudioDesk, id: string, message: StudioQueuedMe
     desk.change(id, ({ queue }) => ({ queue: queue.map((queued) => queued.id === message.id ? imported(queued) : queued) }));
   }
   if (!broken.length || !stillWanted()) return;
-  throw new StudioFailure("import", null, await importProblem(broken));
+  const problem = await importProblem(broken);
+  if (stillWanted()) throw new StudioFailure("import", null, problem);
 }
 
 export async function prepareMessage(desk: StudioDesk, id: string, message: StudioQueuedMessage, stillWanted: () => boolean): Promise<StudioContext | null> {

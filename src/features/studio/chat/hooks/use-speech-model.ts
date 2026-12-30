@@ -22,7 +22,7 @@ export function useSpeechModel(thread: string, onLoaded: () => void) {
   const [loading, setLoading] = useState(false);
 
   const finish = useEffectEvent((next: SpeechModels) => {
-    const awaited = loading || wantedBy.has(thread);
+    const awaited = wantedBy.has(thread);
     setLoading(false);
     if (next.error && awaited) wantedBy.delete(thread);
     if (next.error) setError(next.error);

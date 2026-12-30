@@ -2,7 +2,6 @@ import { engineCall } from "@/editor/lib/engine";
 import { protectUnsavedProject } from "@/features/desktop/lib/project-safety";
 import { errorMessage } from "@/lib/error-message";
 import { fileName } from "@/lib/file-name";
-import { useRecordingStore } from "@/stores/recording-store";
 import { createStudioProject } from "./studio-client";
 import { announceEngineChange, readOpenProject } from "./studio-engine";
 import { samePath } from "./studio-lists";
@@ -10,11 +9,12 @@ import { StudioFailure } from "./studio-problems";
 
 const ACTION = "Projekt wechseln";
 const MISSING = /\(os error [23]\)/;
-const RECORDING = "Beende zuerst die Tonaufnahme.";
+let unused: { title: string; path: string } | null = null;
 
-async function startProject(title: string) {
-  const path = await createStudioProject(title);
-  if (useRecordingStore.getState().recording) throw new Error(RECORDING);
+async function startProject(title: string, stillWanted: () => boolean) {
+  const path = unused?.title === title ? unused.path : await createStudioProject(title);
+  unused = stillWanted() ? null : { title, path };
+  if (unused) return null;
   await engineCall("file.newProject");
   await engineCall("file.saveAs", { path });
   return path;
@@ -26,7 +26,7 @@ export async function openStudioProject(project: string | null, title: string, s
     if (!await protectUnsavedProject(ACTION, true) || !stillWanted()) return null;
   } catch (cause) { throw new StudioFailure("project", cause, "Das offene Projekt konnte nicht gesichert werden."); }
   try {
-    if (project === null) return await startProject(title);
+    if (project === null) return await startProject(title, stillWanted);
     await engineCall("file.open", { path: project });
     return project;
   } catch (cause) {

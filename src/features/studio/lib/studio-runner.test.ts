@@ -9,6 +9,7 @@ import { useRecordingStore } from "@/stores/recording-store";
 import { answerInvoke, createFakeStudio, showOpenProject } from "../test/fake-studio";
 import type { FakeStudio } from "../types/studio-test-backend";
 import type { StudioThread } from "../types/studio-thread";
+import { asksBeforeSharing } from "./studio-local-talk";
 import { RESTARTED_NOTE, SPEECH_NOTE } from "./studio-messages";
 import { readContext } from "./studio-context-block";
 
@@ -18,9 +19,10 @@ vi.mock("@tauri-apps/api/event", () => ({ emit: mocks.emit, listen: async (name:
 vi.mock("@tauri-apps/plugin-dialog", () => ({ message: vi.fn(), save: vi.fn(async () => null), open: vi.fn() }));
 vi.mock("@/lib/toast", () => ({ toast: Object.assign(mocks.toast, { error: mocks.toast, info: mocks.toast, success: mocks.toast, warning: mocks.toast }) }));
 
-const CODEX = { profile: "codex", model: "default", local: false, recipient: "OpenAI (ChatGPT)" } as const;
-const CLAUDE = { profile: "claude", model: "sonnet", local: false, recipient: "Anthropic (Claude)" } as const;
-const OLLAMA = { profile: "ollama", model: "qwen3:8b", local: true, recipient: null } as const;
+const CODEX = { profile: "codex", model: "default", local: false, address: null, recipient: { key: "codex", name: "OpenAI (ChatGPT)" } } as const;
+const CLAUDE = { profile: "claude", model: "sonnet", local: false, address: null, recipient: { key: "claude", name: "Anthropic (Claude)" } } as const;
+const OLLAMA = { profile: "ollama", model: "qwen3:8b", local: true, address: "http://localhost:11434/v1", recipient: null } as const;
+const OWN = { profile: "custom", model: "m", local: true, address: "http://localhost:8000/v1", recipient: null } as const;
 
 let studio: FakeStudio;
 let store: typeof import("./studio-store").useStudioStore;
@@ -72,7 +74,7 @@ describe("sending", () => {
     const answer = await turn(1);
     expect(answer.project).toBe("C:\\Videos\\Mach ein Intro für mein Café\\Mach ein Intro für mein Café.ecproj");
     expect(active()?.project).toBe(answer.project);
-    expect(answer.studio).toEqual({ thread: state().activeThreadId, approval: "ask", effort: null, plan: false });
+    expect(answer.studio).toEqual({ thread: state().activeThreadId, approval: "ask", effort: null, plan: false, address: null });
     answer.finish();
     await idle();
     expect(texts(active()?.transcript.messages ?? [])).toEqual(["Mach ein Intro für mein Café", "Fertig."]);
@@ -190,6 +192,50 @@ describe("stopping", () => {
     state().newThread();
     expect(state().draft).toMatchObject({ text: "Schneide das", files: ["C:\\Roh\\a.mp4", "C:\\Roh\\b.mp4"], media: [] });
     expect(state().newThreadProject).toBeNull();
+  });
+
+  it("keeps what the user typed while the first message was being prepared", async () => {
+    let release = () => undefined as void;
+    studio.holding.set("project.summary", new Promise<void>((resolve) => { release = resolve; }));
+    write("Erste Bitte");
+    await waitFor(() => expect(state().run?.phase).toBe("preparing"));
+    state().changeDraft({ text: "Und danach größer" });
+    state().stop();
+    release();
+    await idle();
+    expect(state().activeThreadId).toBeNull();
+    expect(state().draft.text).toBe("Erste Bitte\n\nUnd danach größer");
+  });
+
+  it("starts the message sent now, not the one whose files were still being imported", async () => {
+    let release = () => undefined as void;
+    studio.holding.set("file.import", new Promise<void>((resolve) => { release = resolve; }));
+    state().changeDraft({ text: "Eins", files: ["C:\\Roh\\a.mp4"] });
+    state().send();
+    await waitFor(() => expect(studio.calls.some(([name]) => name === "file.import")).toBe(true));
+    write("Zwei");
+    state().sendNow(active()?.queue.at(-1)?.id ?? "");
+    release();
+    const first = await turn(1);
+    expect(texts(first.messages).at(-1)).toBe("Zwei");
+    first.finish();
+    expect(texts((await turn(2)).messages).at(-1)).toBe("Eins");
+    studio.turns[1]?.finish();
+    await idle();
+  });
+
+  it("gives the message back when stopped while its broken files are checked", async () => {
+    let release = () => undefined as void;
+    studio.holding.set("studio_media_check", new Promise<void>((resolve) => { release = resolve; }));
+    studio.broken.set("C:\\Roh\\weg.mp4", "missing");
+    state().changeDraft({ text: "Schneide das", files: ["C:\\Roh\\weg.mp4"] });
+    state().send();
+    await waitFor(() => expect(studio.calls.some(([name]) => name === "studio_media_check")).toBe(true));
+    state().stop();
+    release();
+    await idle();
+    expect(state().problems).toEqual({});
+    expect(state().draft).toMatchObject({ text: "Schneide das", files: ["C:\\Roh\\weg.mp4"] });
   });
 
   it("keeps a chat whose project has no other chat, so its message can be found again", async () => {
@@ -437,6 +483,23 @@ describe("while a voice-over is recorded", () => {
     await idle();
   });
 
+  it("waits when the recording starts while the project folder is created, and uses that folder later", async () => {
+    let release = () => undefined as void;
+    studio.holding.set("studio_project_create", new Promise<void>((resolve) => { release = resolve; }));
+    write("Gerade noch");
+    await waitFor(() => expect(studio.calls.some(([name]) => name === "studio_project_create")).toBe(true));
+    useRecordingStore.getState().setRecording(true);
+    release();
+    await idle();
+    expect(state().problems).toEqual({});
+    expect(replaced()).toEqual(["studio_project_create"]);
+    expect(active()?.queue.map((message) => message.state)).toEqual(["planned"]);
+    useRecordingStore.getState().setRecording(false);
+    (await turn(1)).finish();
+    await idle();
+    expect(studio.calls.filter(([name]) => name === "studio_project_create")).toHaveLength(1);
+  });
+
   it("refuses to bring back or fork a version", async () => {
     write("Los");
     (await turn(1)).finish();
@@ -622,11 +685,33 @@ describe("failures", () => {
     expect(state().problems.alt).toEqual({ kind: "missing", message: "Die Projektdatei „Alt.ecproj“ ist nicht mehr da. Vielleicht wurde sie umbenannt oder verschoben." });
     await state().moveProject(project, "C:\\Videos\\Neu\\Neu.ecproj");
     expect(studio.calls.filter(([name]) => name === "studio_thread_update").map(([, args]) => args)).toEqual(["zweiter", "alt"].map((id) => ({ id, patch: { project: "C:\\Videos\\Neu\\Neu.ecproj" } })));
-    state().retry();
+    state().resumeQueue();
     const answer = await turn(1);
     expect(answer.project).toBe("C:\\Videos\\Neu\\Neu.ecproj");
     answer.finish();
     await idle();
+  });
+
+  it("moves the unsent text of a new chat along and frees the other chats of the project", async () => {
+    const [from, to] = ["C:\\Videos\\Alt\\Alt.ecproj", "C:\\Videos\\Neu\\Neu.ecproj"];
+    for (const id of ["alt", "zweiter"]) studio.threads.set(id, storedThread({ id, project: from }));
+    await state().loadProjects();
+    state().newThread(from);
+    state().changeDraft({ text: "Noch nicht gesendet" });
+    studio.missing.add(from);
+    for (const id of ["alt", "zweiter"]) {
+      await state().openThread(id);
+      write(`Bitte an ${id}`);
+      await idle();
+      expect(state().problems[id]?.kind).toBe("missing");
+    }
+    await state().moveProject(from, to);
+    expect(state().problems).toEqual({});
+    expect(state().threads.zweiter?.queue.map((message) => message.state)).toEqual(["stopped"]);
+    state().newThread(to);
+    expect(state().draft.text).toBe("Noch nicht gesendet");
+    state().newThread(from);
+    expect(state().draft.text).toBe("");
   });
 
   it("goes on from the last version when the project file is gone and takes the message along", async () => {
@@ -686,71 +771,191 @@ describe("failures", () => {
     again.finish();
     await idle();
   });
+});
 
-  it("never sends a local talk to an online provider", async () => {
-    state().setTarget(OLLAMA);
-    write("Geheim");
-    (await turn(1)).finish();
+describe("what leaves the device", () => {
+  const online = { ...OWN, local: false, address: "https://ki.example.com/v1", recipient: { key: "custom:https://ki.example.com/v1", name: "ki.example.com" } };
+  const moveEndpoint = () => { studio.profiles = studio.profiles.map((known) => known.id === "custom" ? { ...known, baseUrl: online.address } : known); };
+  const kindOfProblem = () => state().problems[state().activeThreadId ?? ""]?.kind;
+  const asked = () => studio.turns.map(({ profile, studio: { address } }) => [profile, address]);
+  const say = async (target: typeof CODEX | typeof CLAUDE | typeof OLLAMA, text: string) => {
+    const count = studio.turns.length + 1;
+    state().setTarget(target);
+    if (!write(text)) return false;
+    (await turn(count)).finish();
     await idle();
-    expect(active()?.transcript.local).toBe(true);
-    write("Noch lokal");
-    const second = await turn(2);
-    write("Wartet");
+    return true;
+  };
+
+  it("sends every message to the provider that was shown when it was written", async () => {
+    write("Für Codex");
+    const first = await turn(1);
+    state().setTarget(OLLAMA);
+    write("Nur für mein Gerät");
     state().setTarget(CODEX);
+    first.finish();
+    const second = await turn(2);
+    expect(asked()).toEqual([["codex", null], ["ollama", OLLAMA.address]]);
+    expect(texts(second.messages).at(-1)).toBe("Nur für mein Gerät");
     second.finish();
     await idle();
     expect(studio.turns).toHaveLength(2);
-    expect(state().problems[active()?.id ?? ""]?.kind).toBe("local");
-    expect(write("Neu")).toBe(false);
-    state().continueInNewThread();
-    expect(state().activeThreadId).toBeNull();
-    expect(state().draft.text).toBe("Wartet\n\nNeu");
   });
 
-  it("sends a local talk to an online provider once the user agreed, and does not ask again", async () => {
+  it.each([["continue", () => state().resumeQueue()], ["send now", () => state().sendNow(active()?.queue[0]?.id ?? "")]])("asks before a message written for this device goes online with %s", async (_, act) => {
+    write("Eins");
+    await turn(1);
     state().setTarget(OLLAMA);
-    write("Geheim");
-    (await turn(1)).finish();
+    write("Privat");
+    state().stop();
     await idle();
     state().setTarget(CODEX);
-    expect(write("Weiter")).toBe(false);
+    act();
+    await idle();
+    expect(studio.turns).toHaveLength(1);
+    expect(asksBeforeSharing(state(), active() ?? null)).toBe(true);
     state().shareTalk();
-    expect(state().send()).toBe(true);
-    (await turn(2)).finish();
+    if (studio.turns.length < 2) state().resumeQueue();
+    const next = await turn(2);
+    expect(next.profile).toBe("codex");
+    expect(texts(next.messages).at(-1)).toBe("Privat");
+    next.finish();
     await idle();
-    expect(active()?.answers.map((answer) => answer.recipient)).toEqual([null, "OpenAI (ChatGPT)"]);
-    store.setState({ shared: {} });
-    expect(write("Noch etwas")).toBe(true);
-    (await turn(3)).finish();
-    await idle();
-    state().setTarget(CLAUDE);
-    expect(write("Und du?")).toBe(false);
   });
 
-  it("goes back to the provider that began the talk without asking, but not after an answer that never came", async () => {
-    state().setTarget(CLAUDE);
-    write("Los");
-    (await turn(1)).finish();
-    await idle();
+  it("asks when a planned private message is sent now while an online answer runs", async () => {
+    write("Eins");
+    const first = await turn(1);
     state().setTarget(OLLAMA);
-    write("Lokal weiter");
+    write("Privat");
+    state().setTarget(CODEX);
+    state().sendNow(active()?.queue.at(-1)?.id ?? "");
+    expect(state().run?.stopping).toBe(false);
+    first.finish();
+    await idle();
+    expect(studio.turns).toHaveLength(1);
+    expect(asksBeforeSharing(state(), active() ?? null)).toBe(true);
+  });
+
+  it("sends nothing when the own endpoint moved online while a message waited", async () => {
+    state().setTarget(OWN);
+    write("Eins");
+    const first = await turn(1);
+    write("Privat");
+    moveEndpoint();
+    first.finish();
+    await idle();
+    expect(asked()).toEqual([["custom", OWN.address]]);
+    expect(kindOfProblem()).toBe("provider");
+    expect(active()?.queue.map((message) => [message.text, message.state])).toEqual([["Privat", "failed"]]);
+    state().setTarget(online);
+    state().retry();
+    await idle();
+    expect(studio.turns).toHaveLength(1);
+    state().shareTalk();
     (await turn(2)).finish();
     await idle();
-    state().setTarget(CLAUDE);
-    expect(write("Und zurück")).toBe(true);
-    (await turn(3)).finish();
+    expect(asked().at(-1)).toEqual(["custom", online.address]);
+  });
+
+  it("checks the provider again at the last moment, and sends nothing when it cannot", async () => {
+    let release = () => undefined as void;
+    studio.holding.set("project.summary", new Promise<void>((resolve) => { release = resolve; }));
+    state().setTarget(OWN);
+    write("Privat");
+    await waitFor(() => expect(state().run?.phase).toBe("preparing"));
+    moveEndpoint();
+    release();
     await idle();
+    expect(studio.turns).toHaveLength(0);
+    expect(kindOfProblem()).toBe("provider");
+    studio.failing.set("ai_profiles", "Der System-Schlüsselbund ist nicht verfügbar.");
     state().newThread();
     state().setTarget(CODEX);
-    write("Zweites Video");
-    (await turn(4)).fail("Nicht erreichbar");
+    write("Auch nicht");
     await idle();
+    expect(studio.turns).toHaveLength(0);
+    expect(kindOfProblem()).toBe("provider");
+  });
+
+  it("asks again whenever something stayed here since the last consent, for each provider", async () => {
+    expect(await say(CLAUDE, "Los")).toBe(true);
+    expect(await say(OLLAMA, "Privat")).toBe(true);
+    expect(await say(CLAUDE, "Und zurück")).toBe(false);
+    state().shareTalk();
+    expect(await say(CLAUDE, "Jetzt ja")).toBe(true);
+    expect(await say(CLAUDE, "Noch etwas")).toBe(true);
+    expect(await say(CODEX, "Anderer Anbieter")).toBe(false);
+    expect(await say(OLLAMA, "Wieder privat")).toBe(true);
+    expect(await say(CLAUDE, "Und wieder?")).toBe(false);
+    expect(active()?.answers.map((answer) => answer.recipient)).toEqual(["claude", null, "claude", "claude", null]);
+    expect(studio.turns.map(({ profile }) => profile)).toEqual(["claude", "ollama", "claude", "claude", "ollama"]);
+  });
+
+  it("does not send a queued online message after a private one slipped in between", async () => {
+    write("Eins");
+    const first = await turn(1);
     state().setTarget(OLLAMA);
-    write("Dann lokal");
-    (await turn(5)).finish();
-    await idle();
+    write("Privat");
     state().setTarget(CODEX);
-    expect(write("Und jetzt?")).toBe(false);
+    write("Danach");
+    first.finish();
+    (await turn(2)).finish();
+    await idle();
+    expect(studio.turns.map(({ profile }) => profile)).toEqual(["codex", "ollama"]);
+    expect(kindOfProblem()).toBe("local");
+    state().shareTalk();
+    (await turn(3)).finish();
+    await idle();
+    expect(studio.turns.at(-1)?.profile).toBe("codex");
+  });
+
+  it("treats what nobody can place as private, also after a restart", async () => {
+    const say = (role: "user" | "assistant", text: string): ChatMessage => ({ role, content: [{ type: "text", text }] });
+    const answers = [{ end: 2, startedAt: 1, workedUntil: null, finishedAt: 2, recipient: "codex", from: 0 }];
+    const messages = [say("user", "Eins"), say("assistant", "Fertig"), say("user", "Privat")];
+    studio.threads.set("alt", storedThread({ transcript: { messages, pendingResults: [], local: true }, answers, queue: [{ ...queued("wartet"), provider: OLLAMA }] }));
+    await state().openThread("alt");
+    expect(write("Weiter")).toBe(false);
+    expect(asksBeforeSharing(state(), storedThread({ transcript: { messages: messages.slice(0, 2), pendingResults: [], local: true }, answers }))).toBe(false);
+    expect(asksBeforeSharing(state(), storedThread({ queue: [{ ...queued("wartet"), state: "stopped", provider: OLLAMA }] }))).toBe(true);
+    state().retry();
+    state().resumeQueue();
+    await idle();
+    expect(studio.turns).toHaveLength(0);
+  });
+
+  it("does not hand a private part that nobody could place to a second provider", async () => {
+    const say = (role: "user" | "assistant", text: string): ChatMessage => ({ role, content: [{ type: "text", text }] });
+    studio.threads.set("alt", storedThread({ transcript: { messages: [say("user", "Privat"), say("assistant", "Abgebrochen")], pendingResults: [], local: true } }));
+    await state().openThread("alt");
+    expect(write("Weiter")).toBe(false);
+    state().shareTalk();
+    state().send();
+    const answer = await turn(1);
+    expect(asksBeforeSharing(state(), active() ?? null)).toBe(false);
+    state().setTarget(CLAUDE);
+    expect(asksBeforeSharing(state(), active() ?? null)).toBe(true);
+    answer.finish();
+    await idle();
+    expect(asksBeforeSharing(state(), active() ?? null)).toBe(true);
+    state().setTarget(CODEX);
+    expect(asksBeforeSharing(state(), active() ?? null)).toBe(false);
+  });
+
+  it("starts no message that was never bound to a provider", async () => {
+    state().setTarget(null);
+    studio.threads.set("alt", storedThread({ transcript: { messages: [{ role: "assistant", content: [{ type: "tool_use", id: "q", name: "ask_user", input: { questions: [{ question: "Format?", options: ["Hoch"] }] } }] }], pendingResults: [], local: false } }));
+    await state().openThread("alt");
+    state().answerCard("q", "Format?: Hoch");
+    state().setTarget(CODEX);
+    await idle();
+    expect(studio.turns).toHaveLength(0);
+    expect(active()?.queue.map((message) => [message.state, message.provider])).toEqual([["stopped", null]]);
+    state().resumeQueue();
+    expect((await turn(1)).profile).toBe("codex");
+    studio.turns[0]?.finish();
+    await idle();
   });
 });
 
@@ -887,5 +1092,5 @@ describe("restart and questions", () => {
 });
 
 function queued(id: string): StudioThread["queue"][number] {
-  return { id, kind: "message", state: "planned", queuedAt: 1, call: null, reference: null, text: id, context: { media: [], notes: [], styles: [], layers: [] }, images: [], files: [], plan: false };
+  return { id, kind: "message", state: "planned", queuedAt: 1, call: null, reference: null, text: id, context: { media: [], notes: [], styles: [], layers: [] }, images: [], files: [], plan: false, provider: null };
 }

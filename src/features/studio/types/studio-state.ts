@@ -25,7 +25,7 @@ export interface StudioData {
   approvals: StudioApprovalRequest[];
   problems: Readonly<Record<string, StudioProblem>>;
   target: StudioAiTarget | null;
-  shared: Readonly<Record<string, string | null>>;
+  shared: Readonly<Record<string, Readonly<Record<string, number>>>>;
   settings: StudioSettings;
   watching: boolean;
 }

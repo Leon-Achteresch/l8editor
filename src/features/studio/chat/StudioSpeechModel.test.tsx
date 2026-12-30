@@ -53,3 +53,21 @@ it("goes on by itself when the download ended while the user was away", async ()
   expect(resume).toHaveBeenCalledTimes(1);
   expect(screen.getByRole("button", { name: "Weitermachen" })).toBeTruthy();
 });
+
+it("goes on only in the chat that asked for the model", async () => {
+  const asking = render(<StudioSpeechModel thread="d" />);
+  await settle();
+  act(() => load()?.click());
+  await settle(1_000);
+  asking.unmount();
+  const other = render(<StudioSpeechModel thread="e" />);
+  await settle();
+  expect(screen.getByRole("progressbar")).toBeTruthy();
+  Object.assign(engine, { busy: false, installed: true });
+  await settle(1_000);
+  expect(resume).not.toHaveBeenCalled();
+  other.unmount();
+  render(<StudioSpeechModel thread="d" />);
+  await settle();
+  expect(resume).toHaveBeenCalledTimes(1);
+});

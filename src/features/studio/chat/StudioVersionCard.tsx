@@ -4,13 +4,13 @@ import { versionName } from "../lib/studio-messages";
 import { useStudioStore } from "../lib/studio-store";
 import type { StudioVersionCardProps } from "./types/studio-chat-props";
 
-export function StudioVersionCard({ version, current, changed, locked }: StudioVersionCardProps) {
+export function StudioVersionCard({ version, current, note, locked }: StudioVersionCardProps) {
   const restore = useStudioStore((state) => state.restoreVersion);
   const fork = useStudioStore((state) => state.forkVersion);
   const off = current || locked;
   return <section className="studio-version" aria-label={versionName(version.number)} data-current={current || undefined}>
     {version.image ? <img src={version.image} alt="" /> : <span className="studio-version-blank"><History size={14} aria-hidden="true" /></span>}
-    <strong>{versionName(version.number)}{changed && <small>Seitdem von Hand geändert</small>}</strong>
+    <strong>{versionName(version.number)}{note && <small>{note}</small>}</strong>
     <div>
       <Button variant="ghost" size="sm" aria-disabled={off || undefined} onClick={() => { if (!off) void restore(version.id); }}>{current ? "Aktueller Stand" : "Zurück zu diesem Stand"}</Button>
       <Button variant="ghost" size="sm" onClick={() => void fork(version.id)}><GitBranchPlus aria-hidden="true" />Als Variante weiter</Button>

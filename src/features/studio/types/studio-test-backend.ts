@@ -1,3 +1,4 @@
+import type { AiProfile } from "@/features/ai-chat/types/ai-profile";
 import type { AgentTurn, ChatMessage } from "@/features/ai-chat/types/ai-chat";
 import type { StudioEvent } from "./studio-run";
 import type { StudioThread, StudioVersion } from "./studio-thread";
@@ -31,6 +32,7 @@ export interface FakeStudio {
   layers: Record<number, { id: number; name: string }[]>;
   turns: FakeTurn[];
   threads: Map<string, StudioThread>;
+  profiles: AiProfile[];
   versions: StudioVersion[];
   current: string | null;
   originals: StudioVersion[];

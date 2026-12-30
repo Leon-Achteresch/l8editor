@@ -35,7 +35,9 @@ Nachrichten in der Warteschlange tragen ihren Zustand (`planned`, `running`, `st
 
 Kann die App Dateien nicht lesen, importiert sie die guten, nennt jede andere mit Namen und Grund und bietet „Ohne diese Dateien senden“ an. Fehlt die Projektdatei, wählt der Nutzer sie neu (gilt für alle Chats des Projekts) oder macht mit der letzten Version als Variante weiter. Wird ein neues Video vor der ersten Antwort gestoppt, liegen Text und Dateien wieder unter „Neues Video“.
 
-Jede Antwort merkt sich ihren Empfänger (`answers[].recipient`, `null` = auf dem Gerät). Lief ein Teil des Gesprächs auf dem Gerät, fragt das Studio einmal, bevor ein Online-Anbieter es bekommt. Hat dieser Anbieter schon früher in diesem Chat geantwortet, fragt es nicht.
+Jede Nachricht trägt den Anbieter, der beim Absenden zu sehen war (`queue[].provider`: Anbieter, Modell, Adresse, Empfänger), und geht nur an ihn. Solange Anbieter, Modell oder Adresse noch laden, lässt sich nichts senden. Direkt vor `ai_agent` prüft das Studio den Anbieter über `ai_profiles` erneut; weicht etwas ab oder ist es nicht prüfbar, geht nichts hinaus. `studio.address` nennt Rust die erwartete Adresse. „Fortsetzen“, „Jetzt senden“ und „Erneut versuchen“ nehmen den gerade gezeigten Anbieter, aber nie still einen Online-Anbieter für eine Nachricht, die für das Gerät geschrieben wurde.
+
+Jede Antwort merkt sich ihren Empfänger und ihren Bereich (`answers[].recipient`, `null` = auf dem Gerät; `from`, `end`). Bevor ein Online-Anbieter das Gespräch bekommt, fragt das Studio, sobald darin etwas auf dem Gerät blieb, das neuer ist als die letzte Zustimmung für genau diesen Anbieter. Die Zustimmung gilt bis zur Stelle im Verlauf, an der sie gegeben wurde. Was sich keinem Anbieter zuordnen lässt, zählt als privat.
 
 Freigaben kommen wie bisher über `ai:confirm`. Läuft das Studio (`useAiActivityStore`), zeigt sie das Gespräch statt des Dialogs; Anfragen mit `origin: "mcp"` bleiben beim Dialog. `ask_user` ist eine Karte wie `draft_issue`: Der Aufruf beendet die Antwort ohne Ergebnis, die Antwort des Nutzers kommt als `tool_result` in der nächsten Nachricht.
 

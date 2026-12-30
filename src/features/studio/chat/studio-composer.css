@@ -72,6 +72,7 @@
 .studio-queue li > .studio-queue-grip { cursor:grab; touch-action:none; }
 .studio-queue-text { display:flex; flex:1; gap:var(--l8-space-2); min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 .studio-queue-text > small { flex-shrink:0; color:var(--l8-ink-3); font-size:inherit; }
+.studio-queue-goal { margin-right:4px; color:var(--l8-ink-3); font-size:var(--l8-type-xs); white-space:nowrap; }
 .studio-queue-state { margin-right:4px; color:var(--l8-danger); font-size:var(--l8-type-xs); }
 
 .studio-styles[data-slot=dialog-content] { display:flex; flex-direction:column; width:min(560px, 94vw); max-width:none; max-height:min(680px, 88dvh); }

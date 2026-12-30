@@ -1,4 +1,5 @@
 import type { ImageBlock, Transcript } from "@/features/ai-chat/types/ai-chat";
+import type { StudioAiTarget } from "./studio-ai-target";
 import type { StudioContext } from "./studio-context";
 import type { StudioReference } from "./studio-reference";
 
@@ -28,6 +29,7 @@ export interface StudioQueuedMessage {
   images: ImageBlock[];
   files: string[];
   plan: boolean;
+  provider: StudioAiTarget | null;
 }
 
 export interface StudioVersion {
@@ -44,6 +46,7 @@ export interface StudioAnswer {
   workedUntil: number | null;
   finishedAt: number;
   recipient?: string | null;
+  from?: number;
 }
 
 export interface StudioThread extends StudioThreadMeta {

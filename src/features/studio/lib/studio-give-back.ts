@@ -4,13 +4,13 @@ import type { StudioQueuedMessage, StudioThread } from "../types/studio-thread";
 import { deleteStudioThread } from "./studio-client";
 import { EMPTY_DRAFT } from "./studio-drafts";
 import { samePath, withoutThread } from "./studio-lists";
-import { returnedDraft } from "./studio-queue";
+import { joinedDraft, returnedDraft } from "./studio-queue";
 import { newDraftKey, withDraft, without, withThread } from "./studio-state";
 
 function withoutStart(state: StudioData, thread: StudioThread, message: StudioQueuedMessage): Partial<StudioData> {
   const active = state.activeThreadId === thread.id;
   const key = newDraftKey(thread.project);
-  const draft = returnedDraft(message, returnedOnto(state, key));
+  const draft = joinedDraft(returnedDraft(message, returnedOnto(state, thread.id)), returnedOnto(state, key));
   const { drafts, draft: shown } = withDraft(state, key, draft);
   return {
     drafts: without(drafts, thread.id), threads: without(state.threads, thread.id), projects: withoutThread(state.projects, thread.id), problems: without(state.problems, thread.id),

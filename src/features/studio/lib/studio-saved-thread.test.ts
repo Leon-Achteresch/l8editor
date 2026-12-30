@@ -5,7 +5,7 @@ import { savedThread } from "./studio-saved-thread";
 
 const image = { type: "image" as const, media_type: "image/jpeg", data: "A".repeat(50_000) };
 const queued = (id: string, state: StudioQueuedMessage["state"]): StudioQueuedMessage => ({
-  id, state, kind: "message", queuedAt: 1, call: null, text: id, context: { media: [], notes: [], styles: [], layers: [] }, images: [image], files: [], plan: false, reference: { text: "Vorlage", image },
+  id, state, kind: "message", queuedAt: 1, call: null, text: id, context: { media: [], notes: [], styles: [], layers: [] }, images: [image], files: [], plan: false, provider: null, reference: { text: "Vorlage", image },
 });
 const thread: StudioThread = {
   id: "t", project: null, title: "T", createdAt: 1, updatedAt: 1, archived: false, unread: false,

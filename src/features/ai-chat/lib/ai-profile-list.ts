@@ -1,4 +1,4 @@
 import { create } from "zustand";
-import type { AiProfile } from "../types/ai-profile";
+import type { AiProfileList } from "../types/ai-profile-list";
 
-export const useAiProfileList = create<{ profiles: AiProfile[] }>()(() => ({ profiles: [] }));
+export const useAiProfileList = create<AiProfileList>()(() => ({ profiles: [] }));

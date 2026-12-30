@@ -27,16 +27,21 @@ export const threadMetaSchema = z.object({
   createdAt: z.number(), updatedAt: z.number(), archived: z.boolean(), unread: z.boolean(),
 });
 
+const providerSchema = z.object({
+  profile: z.enum(["codex", "claude", "anthropic", "ollama", "lmstudio", "custom"]), model: z.string(), local: z.boolean(), address: z.string().nullable(),
+  recipient: z.object({ key: z.string(), name: z.string() }).nullable(),
+});
+
 const queuedMessageSchema = z.object({
   id: z.string(), kind: z.enum(["message", "answer", "continue"]).default("message"), state: z.enum(["planned", "running", "stopped", "failed"]).default("planned"),
-  queuedAt: z.number().default(0), call: z.string().nullable().default(null), reference: referenceSchema.nullable().default(null), text: z.string(), context: contextSchema, images: z.array(imageSchema), files: z.array(z.string()), plan: z.boolean(),
+  queuedAt: z.number().default(0), call: z.string().nullable().default(null), reference: referenceSchema.nullable().default(null), text: z.string(), context: contextSchema, images: z.array(imageSchema), files: z.array(z.string()), plan: z.boolean(), provider: providerSchema.nullable().catch(null),
 });
 
 export const checkedMediaSchema = z.object({ path: z.string(), problem: z.enum(["missing", "empty", "damaged", "unsupported", "locked"]).nullable() });
 
 export const versionSchema = z.object({ id: z.string(), number: z.number(), createdAt: z.number(), end: z.number(), image: z.string().nullable() });
 
-const answerSchema = z.object({ end: z.number(), startedAt: z.number(), workedUntil: z.number().nullable(), finishedAt: z.number(), recipient: z.string().nullable().optional() });
+const answerSchema = z.object({ end: z.number(), startedAt: z.number(), workedUntil: z.number().nullable(), finishedAt: z.number(), recipient: z.string().nullable().optional(), from: z.number().optional() });
 
 export const studioEventSchema = z.union([turnEventSchema, z.object({ type: z.literal("progress"), text: z.string(), share: z.number() })]);
 

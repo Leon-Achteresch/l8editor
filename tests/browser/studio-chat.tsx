@@ -26,9 +26,9 @@ if (state !== "notice") localStorage.setItem("l8editor:ai-notices", JSON.stringi
 const listeners = new Map<number, (event: { payload: unknown }) => void>();
 const confirmations: number[] = [];
 const wait = (milliseconds: number) => new Promise((resolve) => { setTimeout(resolve, milliseconds); });
-const SCRIPTS: Record<string, () => ChatMessage[]> = { running: workScript, queue: workScript, approval: workScript, question: questionScript, plan: planScript, limit: () => workScript().slice(0, 5), speech: () => workScript().slice(0, 5) };
+const SCRIPTS: Record<string, () => ChatMessage[]> = { running: workScript, queue: workScript, elsewhere: workScript, approval: workScript, question: questionScript, plan: planScript, limit: () => workScript().slice(0, 5), speech: () => workScript().slice(0, 5) };
 const ERRORS: Record<string, string> = { limit: "Dein ChatGPT-Kontingent ist aufgebraucht.", login: "Melde dich bei Codex an: Öffne ein Terminal und führe „codex login“ aus." };
-const HANGS = new Set(["running", "queue", "approval"]);
+const HANGS = new Set(["running", "queue", "elsewhere", "approval"]);
 let cancel = () => {};
 
 async function answer({ onEvent }: { onEvent: { onmessage: (event: TurnEvent) => void } }): Promise<AgentTurn> {
@@ -104,6 +104,7 @@ Object.defineProperty(window, "__TAURI_INTERNALS__", { value: { metadata: { curr
 useProjectStore.setState({ path: PROJECT, epoch: 1 });
 
 const store = useStudioStore.getState();
+if (state === "elsewhere") setTimeout(() => { store.setTarget({ profile: "ollama", model: "qwen3:8b", local: true, address: "http://localhost:11434/v1", recipient: null }); }, 1_500);
 const NEW = new Set(["address", "empty", "setup", "missing", "notice", "locked", "chips"]);
 if (!NEW.has(state)) void store.openThread(stored.id).then(() => {
   const start = () => {
@@ -111,7 +112,7 @@ if (!NEW.has(state)) void store.openThread(stored.id).then(() => {
     if (["finished", "edited", "long", "interrupted", "local"].includes(state)) return;
     store.changeDraft({ files: state === "broken" ? ["C:/Roh/interview-teil-1.mp4", "C:/Roh/notizen.txt", "C:/Roh/außenansicht.jpg"] : [], text: state === "question" ? "Bau noch einen Abspann." : "Mach daraus ein schnelles Reel im Takt der Musik, mit Untertiteln." });
     store.send();
-    if (state === "queue") for (const text of ["Danach bitte dieselbe Fassung in 16:9 anlegen", "Den Titel oben links statt mittig", "Exportieren"]) { store.changeDraft({ text, files: text.startsWith("Den") ? ["C:/Roh/logo.png"] : [] }); store.send(); }
+    if (state === "queue" || state === "elsewhere") for (const text of ["Danach bitte dieselbe Fassung in 16:9 anlegen", "Den Titel oben links statt mittig", "Exportieren"]) { store.changeDraft({ text, files: text.startsWith("Den") ? ["C:/Roh/logo.png"] : [] }); store.send(); }
   };
   start();
 });

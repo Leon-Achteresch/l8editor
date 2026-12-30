@@ -7,4 +7,5 @@ export interface StudioTurn {
   approval: StudioApproval;
   effort: StudioEffort | null;
   plan: boolean;
+  address: string | null;
 }

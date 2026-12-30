@@ -11,9 +11,10 @@ import type { StudioQueuedMessage } from "../types/studio-thread";
 import { createApprovalInbox } from "./studio-approvals";
 import { threadCard } from "./studio-card";
 import { giveBack } from "./studio-give-back";
-import { asksBeforeSharing, HELD_BACK } from "./studio-local-talk";
+import { HELD_BACK, needsConsent } from "./studio-local-talk";
 import { prepareMessage } from "./studio-prepare";
 import { answerProblem, StudioFailure } from "./studio-problems";
+import { confirmProvider } from "./studio-provider-check";
 import { heldQueue, nextThread, plannedMessage } from "./studio-queue";
 import { respondTo } from "./studio-respond";
 import { without } from "./studio-state";
@@ -28,12 +29,12 @@ export function createRunner(desk: StudioDesk): StudioRunner {
   let working: Promise<void> = Promise.resolve();
   let yieldingTo: string | null = null;
 
-  function begin(thread: string, message: string | null, phase: StudioRunPhase) {
+  function begin(thread: string, message: string | null, phase: StudioRunPhase, provider: StudioAiTarget | null) {
     const answer = crypto.randomUUID();
     const now = Date.now();
     yieldingTo = null;
     update((state) => ({
-      run: { answer, thread, message, phase, startedAt: now, stepStartedAt: now, workedUntil: null, stopping: false, progress: null, live: EMPTY_ANSWER },
+      run: { answer, thread, message, provider, phase, startedAt: now, stepStartedAt: now, workedUntil: null, stopping: false, progress: null, live: EMPTY_ANSWER },
       problems: without(state.problems, thread),
     }));
     const stillWanted = () => read().run?.answer === answer && read().run?.stopping === false && read().threads[thread] !== undefined;
@@ -80,16 +81,23 @@ export function createRunner(desk: StudioDesk): StudioRunner {
     tell(problems[id] ? "failed" : asks ? "waiting" : "done", id);
   }
 
-  async function work(id: string, message: StudioQueuedMessage, restarted: boolean, target: StudioAiTarget) {
+  function mayShare(id: string, provider: StudioAiTarget) {
+    const thread = read().threads[id];
+    if (thread && needsConsent(read(), thread, provider)) throw new StudioFailure("local", null, HELD_BACK);
+  }
+
+  async function work(id: string, message: StudioQueuedMessage, restarted: boolean, provider: StudioAiTarget) {
     const startsProject = read().threads[id]?.project === null;
-    const { answer, stillWanted } = begin(id, message.id, "preparing");
+    const { answer, stillWanted } = begin(id, message.id, "preparing", provider);
     change(id, ({ queue }) => ({ queue: [message, ...queue.filter((queued) => queued.id !== message.id)] }));
     try {
-      if (asksBeforeSharing({ target, shared: read().shared }, read().threads[id] ?? null)) throw new StudioFailure("local", null, HELD_BACK);
+      mayShare(id, provider);
       await approvals.open();
       const context = await prepareMessage(desk, id, message, stillWanted);
-      if (context === null) { takeBack(id, message, startsProject); return; }
-      await respondTo(desk, answer, id, message, context, restarted, target, { stop: () => stop(), hold: () => holdQueue(id) });
+      if (context !== null) await confirmProvider(provider);
+      if (context === null || !stillWanted()) { takeBack(id, message, startsProject); return; }
+      mayShare(id, provider);
+      await respondTo(desk, answer, id, message, context, restarted, provider, { stop: () => stop(), hold: () => holdQueue(id) });
       settleThread(id);
     } catch (cause) { failMessage(id, message, cause); }
     finally { end(); }
@@ -101,8 +109,8 @@ export function createRunner(desk: StudioDesk): StudioRunner {
     const activity = useAiActivityStore.getState();
     const thread = nextThread(state);
     const message = thread && plannedMessage(thread);
-    if (!thread || !message || !state.target || useRecordingStore.getState().recording) { activity.end("studio"); return; }
-    if (activity.begin("studio")) working = work(thread.id, message, state.problems[thread.id]?.kind === "interrupted", state.target);
+    if (!thread || !message?.provider || !state.target || useRecordingStore.getState().recording) { activity.end("studio"); return; }
+    if (activity.begin("studio")) working = work(thread.id, message, state.problems[thread.id]?.kind === "interrupted", message.provider);
   }
 
   function cancel({ answer, thread }: Pick<StudioRun, "answer" | "thread">) {
@@ -127,7 +135,7 @@ export function createRunner(desk: StudioDesk): StudioRunner {
 
   async function occupy(thread: string, task: (stillWanted: () => boolean) => Promise<void>) {
     if (read().run || !useAiActivityStore.getState().begin("studio")) return false;
-    working = task(begin(thread, null, "restoring").stillWanted).finally(end);
+    working = task(begin(thread, null, "restoring", null).stillWanted).finally(end);
     await working;
     return true;
   }

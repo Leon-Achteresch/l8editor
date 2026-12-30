@@ -47,7 +47,7 @@ function nameThread(desk: StudioDesk, id: string, events: StudioEvent[]) {
 async function ask(desk: StudioDesk, answer: string, id: string, asked: Transcript, plan: boolean, target: StudioAiTarget): Promise<StudioOutcome> {
   const buffer = createEventBuffer((events) => { showEvents(desk, answer, events); nameThread(desk, id, events); });
   const saving = setInterval(() => desk.saveSoon(id), SAVE_EVERY_MS);
-  try { return { turn: await sendStudioTurn(answer, target, asked.messages, { thread: id, ...desk.read().settings, plan }, buffer.push) }; }
+  try { return { turn: await sendStudioTurn(answer, target, asked.messages, { thread: id, ...desk.read().settings, plan, address: target.address }, buffer.push) }; }
   catch (cause) { return { cause }; }
   finally { clearInterval(saving); buffer.close(); }
 }
@@ -74,7 +74,8 @@ export async function respondTo(desk: StudioDesk, answer: string, id: string, me
   const asked: Transcript = { messages: askedMessages(thread, message, context, restarted), pendingResults: [], local: thread.transcript.local || target.local };
   let replaced = false;
   desk.change(id, ({ queue }) => ({ transcript: asked, updatedAt: Date.now(), queue: queue.map((queued) => queued.id === message.id ? { ...queued, state: "running" } : queued) }));
-  desk.changeRun(answer, { phase: "answering", stepStartedAt: Date.now() });
+  const from = thread.transcript.messages.length;
+  desk.changeRun(answer, { phase: "answering", from, stepStartedAt: Date.now() });
   desk.saveSoon(id);
   const unwatch = watchStudioProject(thread.project, (project) => { desk.change(id, () => ({ project })); desk.saveSoon(id); }, () => { replaced = true; control.stop(); });
   const outcome = await ask(desk, answer, id, asked, message.plan, target).finally(unwatch);
@@ -83,11 +84,10 @@ export async function respondTo(desk: StudioDesk, answer: string, id: string, me
   const history = "turn" in outcome ? { ...asked, ...historyAfter(asked.messages, outcome.turn) } : withoutLooseEnds(withLiveAnswer(asked, run.live));
   const cause = "turn" in outcome ? outcome.turn.error : outcome.cause;
   const added = history.messages.slice(asked.messages.length);
-  const recipient = target.local ? null : added.some((entry) => entry.role === "assistant") ? target.recipient : undefined;
   desk.changeRun(answer, { phase: "saving", live: EMPTY_ANSWER, message: null, progress: null });
   desk.change(id, ({ queue, answers }) => ({
     transcript: history, updatedAt: Date.now(), queue: queue.filter((queued) => queued.id !== message.id),
-    answers: [...answers, { end: history.messages.length, startedAt: run.startedAt, workedUntil: run.workedUntil, finishedAt: Date.now(), recipient }],
+    answers: [...answers, { end: history.messages.length, startedAt: run.startedAt, workedUntil: run.workedUntil, finishedAt: Date.now(), recipient: target.recipient?.key ?? null, from }],
   }));
   if (added.some(({ content }) => content.some((block) => block.type === "tool_use" && block.name === SAVE_STYLE_TOOL))) void useStudioStyles.getState().load();
   const answered = desk.read().threads[id];

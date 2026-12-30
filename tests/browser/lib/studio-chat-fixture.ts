@@ -102,7 +102,7 @@ export function longThread(messages: number): StudioThread {
 }
 
 export function queued(id: string, text: string, patch: Partial<StudioQueuedMessage> = {}): StudioQueuedMessage {
-  return { id, kind: "message", state: "planned", queuedAt: Date.now(), call: null, reference: null, text, context: NO_CONTEXT, images: [], files: [], plan: false, ...patch };
+  return { id, kind: "message", state: "planned", queuedAt: Date.now(), call: null, reference: null, text, context: NO_CONTEXT, images: [], files: [], plan: false, provider: null, ...patch };
 }
 
 export function questionScript(): ChatMessage[] {

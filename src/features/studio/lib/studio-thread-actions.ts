@@ -1,14 +1,30 @@
 import { errorMessage } from "@/lib/error-message";
 import { toast } from "@/lib/toast";
-import type { StudioRead, StudioThreadActions, StudioUpdate } from "../types/studio-state";
+import type { StudioData, StudioRead, StudioThreadActions, StudioUpdate } from "../types/studio-state";
 import type { StudioThreadPatch } from "../types/studio-thread-patch";
 import { deleteStudioThread, loadStudioProjects, loadStudioThread, updateStudioThread } from "./studio-client";
 import { EMPTY_DRAFT } from "./studio-drafts";
 import { findMeta, metaOf, samePath, withoutThread, withThreadMeta } from "./studio-lists";
+import { heldAfterFailure, joinedDraft } from "./studio-queue";
 import { interruption, recoveredThread } from "./studio-recovery";
-import { newDraftKey, without, withThread } from "./studio-state";
+import { newDraftKey, withDraft, without, withThread } from "./studio-state";
 
 const RECENT_THREADS = 5;
+
+function foundAgain(state: StudioData, id: string): Partial<StudioData> {
+  const thread = state.threads[id];
+  if (!thread || state.problems[id]?.kind !== "missing") return {};
+  return { ...withThread(state, { ...thread, queue: heldAfterFailure(thread.queue) }), problems: without(state.problems, id) };
+}
+
+function withMovedDraft(state: StudioData, from: string, to: string): Partial<StudioData> {
+  const [old, next] = [newDraftKey(from), newDraftKey(to)];
+  const draft = state.drafts[old];
+  const shown = { ...state, newThreadProject: samePath(state.newThreadProject, from) ? to : state.newThreadProject };
+  if (!draft || old === next) return { newThreadProject: shown.newThreadProject };
+  const moved = withDraft(shown, next, joinedDraft(draft, state.drafts[next] ?? EMPTY_DRAFT));
+  return { newThreadProject: shown.newThreadProject, draft: moved.draft, drafts: without(moved.drafts, old) };
+}
 
 export function createThreadActions(update: StudioUpdate, read: StudioRead, abandon: (thread: string) => Promise<void>): StudioThreadActions {
   function applyPatch(id: string, patch: StudioThreadPatch) {
@@ -24,10 +40,11 @@ export function createThreadActions(update: StudioUpdate, read: StudioRead, aban
 
   async function patchThread(id: string, patch: StudioThreadPatch, undo: StudioThreadPatch, failure: string) {
     applyPatch(id, patch);
-    try { await updateStudioThread(id, patch); }
+    try { await updateStudioThread(id, patch); return true; }
     catch (cause) {
       applyPatch(id, undo);
       toast.error(errorMessage(cause, failure));
+      return false;
     }
   }
 
@@ -96,10 +113,12 @@ export function createThreadActions(update: StudioUpdate, read: StudioRead, aban
       if (!next || previous === undefined || next === previous) return;
       await patchThread(id, { title: next }, { title: previous }, "Der Chat konnte nicht umbenannt werden.");
     },
-    archiveThread: (id, archived) => patchThread(id, { archived }, { archived: !archived }, "Der Chat konnte nicht archiviert werden."),
+    archiveThread: async (id, archived) => { await patchThread(id, { archived }, { archived: !archived }, "Der Chat konnte nicht archiviert werden."); },
     moveProject: async (from, to) => {
       const chats = read().projects.flatMap((project) => project.threads).filter((thread) => samePath(thread.project, from));
-      await Promise.all(chats.map(({ id, project }) => patchThread(id, { project: to }, { project }, "Die Projektdatei konnte nicht zugeordnet werden.")));
+      const moved = await Promise.all(chats.map(({ id, project }) => patchThread(id, { project: to }, { project }, "Die Projektdatei konnte nicht zugeordnet werden.")));
+      update((state) => chats.filter((_, index) => moved[index]).reduce((next, { id }) => ({ ...next, ...foundAgain(next, id) }), state));
+      if (moved.every(Boolean)) update((state) => withMovedDraft(state, from, to));
     },
     deleteThread: async (id) => {
       const project = findMeta(read().projects, id)?.project ?? null;

@@ -1,19 +1,20 @@
 import { invoke } from "@tauri-apps/api/core";
 import { toast } from "@/lib/toast";
-import type { StudioAiTarget } from "../types/studio-ai-target";
 import type { StudioDesk } from "../types/studio-desk";
 import type { StudioRunner } from "../types/studio-runner";
 import type { StudioQueueActions } from "../types/studio-state";
 import type { StudioQueuedMessage, StudioThread } from "../types/studio-thread";
 import { EMPTY_DRAFT, isEmptyDraft } from "./studio-drafts";
-import { answerMessage, continueMessage, draftMessage, joinedDraft, messageTitle, movedMessage, promotedQueue, resumedQueue, returnedDraft, withoutFailed } from "./studio-queue";
+import { answerMessage, continueMessage, draftMessage, joinedDraft, messageTitle, movedMessage, promotedQueue, resumedQueue, returnedDraft, sharedQueue, withoutFailed } from "./studio-queue";
 import { threadCard } from "./studio-card";
-import { asksBeforeSharing } from "./studio-local-talk";
+import { asksBeforeSharing, HELD_BACK, staysOnDevice } from "./studio-local-talk";
 import { SPEECH_NOTE } from "./studio-messages";
+import { sameTarget } from "./studio-provider-check";
 import { keepVersion } from "./studio-respond";
 import { STUDIO_BUSY } from "./studio-runner";
 import { newDraftKey, withActiveDraft, withDraft, without, withThread } from "./studio-state";
 
+const NOT_READY = "Der Anbieter ist noch nicht bereit. Versuch es gleich noch einmal.";
 const EXPIRED = "Die Rückfrage ist abgelaufen. Es wurde nichts ausgeführt.";
 
 function newStudioThread(project: string | null, message: StudioQueuedMessage): StudioThread {
@@ -24,12 +25,8 @@ function newStudioThread(project: string | null, message: StudioQueuedMessage): 
   };
 }
 
-function sameTarget(left: StudioAiTarget | null, right: StudioAiTarget | null) {
-  return left?.profile === right?.profile && left?.model === right?.model && left?.local === right?.local && left?.recipient === right?.recipient;
-}
-
 export function createQueueActions(desk: StudioDesk, runner: StudioRunner): StudioQueueActions {
-  const { update, read, change, saveSoon } = desk;
+  const { update, read, change, report, saveSoon } = desk;
 
   function active() {
     const { threads, activeThreadId } = read();
@@ -51,9 +48,22 @@ export function createQueueActions(desk: StudioDesk, runner: StudioRunner): Stud
     return read().run?.message === id ? null : active()?.queue.find((message) => message.id === id) ?? null;
   }
 
+  function shownTarget() {
+    const { target } = read();
+    if (!target) toast.info(NOT_READY);
+    return target;
+  }
+
   function goOn(note = "") {
-    if (active()?.queue.some((message) => message.kind !== "message" && message.state === "planned")) return;
-    changeQueue((queue) => [continueMessage(note), ...queue.filter((message) => message.kind !== "continue")]);
+    const thread = active();
+    if (!thread || thread.queue.some((message) => message.kind !== "message" && message.state === "planned") || asksBeforeSharing(read(), thread)) return;
+    const target = shownTarget();
+    if (target) changeQueue((queue) => [continueMessage(note, target), ...queue.filter((message) => message.kind !== "continue")]);
+  }
+
+  function resume(without: (message: StudioQueuedMessage) => StudioQueuedMessage = (message) => message) {
+    const target = shownTarget();
+    if (target) changeQueue((queue) => resumedQueue(queue.map(without), target));
   }
 
   async function saveAgain(id: string) {
@@ -73,16 +83,17 @@ export function createQueueActions(desk: StudioDesk, runner: StudioRunner): Stud
     shareTalk: () => {
       const thread = active();
       const { target } = read();
-      if (!thread || !target) return;
-      update((state) => ({ shared: { ...state.shared, [thread.id]: target.recipient } }));
-      if (thread.queue.some((message) => message.state === "failed")) changeQueue(resumedQueue);
+      if (!thread || !target?.recipient) return;
+      const { key } = target.recipient;
+      update((state) => ({ shared: { ...state.shared, [thread.id]: { ...state.shared[thread.id], [key]: thread.transcript.messages.length } } }));
+      changeQueue((queue) => sharedQueue(queue, target));
     },
     changeSettings: (patch) => update((state) => ({ settings: { ...state.settings, ...patch } })),
     send: () => {
       const { draft, target, activeThreadId, newThreadProject } = read();
       const known = active();
       if (isEmptyDraft(draft) || !target || (activeThreadId !== null && !known) || asksBeforeSharing(read(), known)) return false;
-      const message = draftMessage(draft);
+      const message = draftMessage(draft, target);
       const thread = known ? { ...known, queue: [...known.queue, message], updatedAt: Date.now() } : newStudioThread(newThreadProject, message);
       update((state) => ({
         ...withThread(state, thread), ...withActiveDraft(state, EMPTY_DRAFT),
@@ -104,18 +115,26 @@ export function createQueueActions(desk: StudioDesk, runner: StudioRunner): Stud
     moveQueued: (id, by) => changeQueue((queue) => movedMessage(queue, id, by, read().run?.message)),
     sendNow: (id) => {
       const thread = active();
-      if (!waitingMessage(id) || !thread) return;
+      const message = waitingMessage(id);
+      const target = message && thread ? shownTarget() : null;
+      if (!message || !thread || !target) return;
+      if (staysOnDevice(message, target)) {
+        changeQueue((queue) => queue.map((queued) => queued.id === id ? { ...queued, state: "failed" } : queued));
+        report(thread.id, { kind: "local", message: HELD_BACK });
+        return;
+      }
       runner.stop(thread.id);
-      changeQueue((queue) => promotedQueue(queue, id, read().run?.message));
+      changeQueue((queue) => promotedQueue(queue, id, target));
     },
-    resumeQueue: () => changeQueue(resumedQueue),
-    sendWithoutFiles: () => changeQueue((queue) => resumedQueue(queue.map((message) => message.state === "failed" ? { ...message, files: [] } : message))),
+    resumeQueue: () => resume(),
+    sendWithoutFiles: () => resume((message) => message.state === "failed" ? { ...message, files: [] } : message),
     stop: () => runner.stop(),
     retry: () => {
       const thread = active();
       if (!thread || read().run?.thread === thread.id) return;
       const kind = read().problems[thread.id]?.kind;
-      if (thread.queue.some((message) => message.state === "failed")) changeQueue(resumedQueue);
+      if (thread.queue.some((message) => message.state === "failed")) resume();
+      else if (kind === "missing") update((state) => ({ problems: without(state.problems, thread.id) }));
       else if (kind === "save" || kind === "version") void saveAgain(thread.id);
       else goOn();
     },
@@ -123,7 +142,7 @@ export function createQueueActions(desk: StudioDesk, runner: StudioRunner): Stud
     answerCard: (call, content) => {
       const thread = active();
       if (!thread || threadCard(thread)?.id !== call || thread.queue.some((message) => message.kind === "answer")) return;
-      changeQueue((queue) => [answerMessage(call, content), ...queue]);
+      changeQueue((queue) => [answerMessage(call, content, read().target), ...queue]);
     },
     answerApproval: (id, approve) => {
       if (!read().approvals.some((approval) => approval.request.id === id)) return;

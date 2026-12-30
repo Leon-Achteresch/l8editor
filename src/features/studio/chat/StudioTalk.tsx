@@ -10,6 +10,7 @@ import { useCurrentVersion } from "./hooks/use-current-version";
 import { useRunAnnouncement } from "./hooks/use-run-announcement";
 import { useStudioTurns } from "./hooks/use-studio-turns";
 import { useTalkScroll } from "./hooks/use-talk-scroll";
+import { changeNote } from "./lib/change-note";
 import { runLabel } from "./lib/run-label";
 import { speechModelMissing } from "./lib/speech-missing";
 import { StudioApprovalCard } from "./StudioApprovalCard";
@@ -36,11 +37,12 @@ export function StudioTalk({ onPick, loginLabel, onLogin }: StudioTalkProps) {
   const answerApproval = useStudioStore((state) => state.answerApproval);
   const { turns, current: expected } = useStudioTurns(thread, run);
   const { current, changed } = useCurrentVersion(thread, expected);
+  const note = useStudioStore((state) => thread && changed !== null ? changeNote(thread, changed, state.projects) : null);
   const announcement = useRunAnnouncement(thread, run, approval, problem !== undefined);
   const { log, column, away, onScroll, jump } = useTalkScroll(activeId);
   const card = thread && !run ? threadCard(thread)?.id ?? null : null;
   const queuedAnswer = thread?.queue.find((message) => message.kind === "answer") ?? null;
-  const goesOn = thread?.queue.some((message) => message.kind !== "message") === true;
+  const goesOn = thread?.queue.some((message) => message.kind !== "message" && message.state === "planned") === true;
   const last = thread?.transcript.messages.at(-1);
   const progressed = last !== undefined && (last.role === "assistant" || last.content.some((block) => block.type === "tool_result") || endsConversation(last));
   const loading = activeId !== null && !thread && !loadError;
@@ -51,7 +53,7 @@ export function StudioTalk({ onPick, loginLabel, onLogin }: StudioTalkProps) {
         {activeId === null && <StudioEmptyState onPick={onPick} />}
         {loading && <p className="studio-run-status"><Spinner aria-hidden="true" />Chat wird geladen …</p>}
         {loadError && activeId !== null && <AiChatNotice message={loadError} onAction={() => void openThread(activeId)} />}
-        {turns.map((turn, index) => <StudioTurnView key={turn.key} turn={turn} currentVersion={versionIn(turn, current)} changedVersion={versionIn(turn, changed)} openCard={index === turns.length - 1 ? card : null} queuedAnswer={index === turns.length - 1 ? queuedAnswer : null} locked={locked} />)}
+        {turns.map((turn, index) => <StudioTurnView key={turn.key} turn={turn} currentVersion={versionIn(turn, current)} changedVersion={versionIn(turn, changed)} changeNote={note} openCard={index === turns.length - 1 ? card : null} queuedAnswer={index === turns.length - 1 ? queuedAnswer : null} locked={locked} />)}
         {approval && <StudioApprovalCard key={approval.request.id} approval={approval} onAnswer={(approve) => answerApproval(approval.request.id, approve)} />}
         {run && thread && !approval && <StudioRunStatus run={run} label={runLabel(run, thread)} />}
         {!run && !goesOn && activeId !== null && speechModelMissing(turns.at(-1)) && <StudioSpeechModel key={activeId} thread={activeId} />}

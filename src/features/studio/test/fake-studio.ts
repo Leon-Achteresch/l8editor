@@ -1,3 +1,4 @@
+import type { AiProfile } from "@/features/ai-chat/types/ai-profile";
 import type { AgentTurn } from "@/features/ai-chat/types/ai-chat";
 import { useProjectStore } from "@/stores/project-store";
 import type { FakeStudio, FakeTurn } from "../types/studio-test-backend";
@@ -5,11 +6,13 @@ import type { StudioThread } from "../types/studio-thread";
 import type { StudioTurn } from "../types/studio-turn";
 
 const FINISHED: AgentTurn = { messages: [{ role: "assistant", content: [{ type: "text", text: "Fertig." }] }], pendingResults: [], undoable: true, projectEpoch: 1, error: null };
+const profile = (id: AiProfile["id"], baseUrl: string | null): AiProfile => ({ id, label: id, needsKey: false, ready: true, baseUrl, defaultModel: null });
+const PROFILES = [profile("codex", null), profile("claude", null), profile("ollama", "http://localhost:11434/v1"), profile("custom", "http://localhost:8000/v1")];
 const CANCELLED: AgentTurn = { ...FINISHED, messages: [], error: "Anfrage abgebrochen." };
 
 export function createFakeStudio(): FakeStudio {
   return {
-    path: null, dirty: false, epoch: 1, items: [], layers: {}, turns: [], threads: new Map(), versions: [], current: null, originals: [], missing: new Set(), broken: new Map(),
+    path: null, dirty: false, epoch: 1, items: [], layers: {}, turns: [], threads: new Map(), versions: [], profiles: PROFILES, current: null, originals: [], missing: new Set(), broken: new Map(),
     calls: [], failing: new Map(), holding: new Map(), dialog: "Speichern", confirm: null,
   };
 }
@@ -65,6 +68,7 @@ export async function answerInvoke(studio: FakeStudio, command: string, args: Re
   if (failure !== undefined) throw failure;
   if (command === "l8engine_call") return engine(studio, name, args.params as Record<string, unknown>);
   if (command === "ai_agent") return startTurn(studio, args as unknown as Parameters<typeof startTurn>[1]);
+  if (command === "ai_profiles") return studio.profiles;
   if (command === "ai_cancel") { studio.turns.find((turn) => turn.id === args.id)?.finish(CANCELLED); return null; }
   if (command === "ai_confirm") return true;
   if (command === "studio_projects") return [...studio.threads.values()].map((thread) => ({ path: thread.project, name: thread.title, updatedAt: thread.updatedAt, exists: true, threads: [thread] }));

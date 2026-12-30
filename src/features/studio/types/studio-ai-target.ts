@@ -1,5 +1,11 @@
 import type { AiTarget } from "@/features/ai-chat/types/ai-profile";
 
+export interface StudioRecipient {
+  key: string;
+  name: string;
+}
+
 export interface StudioAiTarget extends AiTarget {
-  recipient: string | null;
+  address: string | null;
+  recipient: StudioRecipient | null;
 }

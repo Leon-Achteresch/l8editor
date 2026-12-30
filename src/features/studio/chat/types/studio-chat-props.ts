@@ -9,6 +9,7 @@ export interface StudioTurnViewProps {
   turn: StudioTurnModel;
   currentVersion: string | null;
   changedVersion: string | null;
+  changeNote: string | null;
   openCard: string | null;
   queuedAnswer: StudioQueuedMessage | null;
   locked: boolean;
@@ -88,7 +89,7 @@ export interface StudioApprovalCardProps {
 export interface StudioVersionCardProps {
   version: StudioVersion;
   current: boolean;
-  changed: boolean;
+  note: string | null;
   locked: boolean;
 }
 

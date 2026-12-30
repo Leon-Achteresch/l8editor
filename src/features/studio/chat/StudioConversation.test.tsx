@@ -35,6 +35,8 @@ let studio: FakeStudio;
 let styles: StudioStyle[];
 let models: string[];
 let unreachable: string | null;
+let modelsReady: Promise<void>;
+let keychain: string | null;
 let profiles: AiProfile[];
 let cli: { ready: boolean; hint: string | null; command: string | null };
 
@@ -68,11 +70,13 @@ beforeEach(() => {
   styles = STYLES;
   models = ["default"];
   unreachable = null;
+  modelsReady = Promise.resolve();
+  keychain = null;
   profiles = [{ id: "codex", label: "ChatGPT (über Codex)", needsKey: false, ready: true, baseUrl: null, defaultModel: "default" }];
   cli = { ready: true, hint: null, command: null };
   mocks.invoke.mockImplementation(async (command: string, args: Record<string, unknown> = {}) => {
-    if (command === "ai_profiles") return profiles;
-    if (command === "ai_models") { if (unreachable) throw unreachable; return models; }
+    if (command === "ai_profiles") { if (keychain) throw keychain; return profiles; }
+    if (command === "ai_models") { await modelsReady; if (unreachable) throw unreachable; return models; }
     if (command === "ai_cli_status") return cli;
     if (command === "ai_key_status") return { set: false, last4: null };
     if (command === "license_status") return { state: "trial", daysLeft: 14 };
@@ -198,6 +202,64 @@ describe("words", () => {
 });
 
 describe("getting unstuck", () => {
+  it("sends nothing to the old provider while the models of the new one still load", async () => {
+    profiles = [...profiles, { id: "ollama", label: "Ollama", needsKey: false, ready: true, baseUrl: "http://localhost:11434/v1", defaultModel: null }];
+    const user = await show();
+    await user.click(screen.getByRole("button", { name: /^KI-Modell/ }));
+    let loaded = () => undefined as void;
+    modelsReady = new Promise<void>((resolve) => { loaded = resolve; });
+    models = ["qwen3:8b"];
+    await user.click(await screen.findByRole("combobox", { name: "Anbieter" }));
+    await user.click(await screen.findByRole("option", { name: "Ollama" }));
+    expect(state().target).toBeNull();
+    await user.keyboard("{Escape}");
+    await user.type(await field(), "Privat{Enter}");
+    expect(screen.getByRole("button", { name: "Senden" })).toHaveProperty("disabled", true);
+    expect(studio.turns).toHaveLength(0);
+    expect((await field()).value).toBe("Privat");
+    act(() => loaded());
+    await waitFor(() => expect(state().target?.profile).toBe("ollama"));
+    await user.type(await field(), "{Enter}");
+    expect(await turn(1)).toMatchObject({ profile: "ollama", studio: { address: "http://localhost:11434/v1" } });
+  });
+
+  it("forgets the old address at once when it changes in the chat of the editor", async () => {
+    localStorage.setItem("l8editor:ai-profile", "custom");
+    profiles = [{ id: "custom", label: "Eigener Endpunkt", needsKey: false, ready: true, baseUrl: "http://localhost:9/v1", defaultModel: "m" }];
+    await show();
+    expect(state().target).toMatchObject({ local: true, address: "http://localhost:9/v1" });
+    modelsReady = new Promise(() => undefined);
+    act(() => useAiProfileList.setState({ profiles: [{ ...profiles[0], baseUrl: "https://ki.example.com/v1" }] }));
+    expect(state().target).toBeNull();
+  });
+
+  it("can repeat a failed request to go on", async () => {
+    const { user, answer } = await sent("Eins");
+    act(() => answer.fail("Die Antwort des Anbieters wurde unterbrochen."));
+    keychain = "Gesperrt";
+    await user.click(await screen.findByRole("button", { name: "Erneut versuchen" }));
+    expect(await screen.findByText(/Der Anbieter ließ sich nicht prüfen/)).toBeTruthy();
+    keychain = null;
+    const again = screen.getByRole("button", { name: "Erneut versuchen" });
+    expect(again.getAttribute("aria-disabled")).toBeNull();
+    await user.click(again);
+    await turn(2);
+  });
+
+  it("offers to look for a missing project file again", async () => {
+    const { user, answer } = await sent("Eins");
+    act(() => answer.finish());
+    await waitFor(() => expect(state().run).toBeNull());
+    const project = studio.path ?? "";
+    studio.path = "C:\\Anderes.ecproj";
+    studio.missing.add(project);
+    await user.type(await field(), "Weiter{Enter}");
+    await screen.findByText(/ist nicht mehr da/);
+    studio.missing.clear();
+    await user.click(screen.getByRole("button", { name: "Erneut versuchen" }));
+    expect((await turn(2)).project).toBe(project);
+  });
+
   it("lets the user change a wrong address right at the error and in the model menu", async () => {
     localStorage.setItem("l8editor:ai-profile", "custom");
     profiles = [{ id: "custom", label: "Eigener Endpunkt", needsKey: false, ready: true, baseUrl: "http://localhost:9/v1", defaultModel: null }];
@@ -611,9 +673,11 @@ describe("answers", () => {
     expect(within(card).queryByText("Aktueller Stand")).toBeNull();
     edit(null);
     expect(await within(card).findByText("Seitdem von Hand geändert")).toBeTruthy();
+    act(() => useStudioStore.setState(({ projects }) => ({ projects: projects.map((known) => ({ ...known, threads: [...known.threads, { ...known.threads[0], id: "anderer", updatedAt: Date.now() }] })) })));
+    expect(within(card).getByText("Seitdem geändert")).toBeTruthy();
     edit("v1");
     expect(await within(card).findByRole("button", { name: "Aktueller Stand" })).toBeTruthy();
-    expect(within(card).queryByText("Seitdem von Hand geändert")).toBeNull();
+    expect(within(card).queryByText(/^Seitdem/)).toBeNull();
     edit(null);
     await user.click(await within(card).findByRole("button", { name: "Zurück zu diesem Stand" }));
     expect(await screen.findByText("Version 1 zurückgeholt")).toBeTruthy();

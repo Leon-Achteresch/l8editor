@@ -1,5 +1,6 @@
 import type { AiConfirmRequest } from "@/features/ai-chat/types/ai-confirm-request";
 import type { LiveAnswer, TurnEvent } from "@/features/ai-chat/types/ai-chat";
+import type { StudioAiTarget } from "./studio-ai-target";
 
 export type StudioRunPhase = "preparing" | "answering" | "saving" | "restoring";
 
@@ -15,6 +16,8 @@ export interface StudioRun {
   answer: string;
   thread: string;
   message: string | null;
+  provider?: StudioAiTarget | null;
+  from?: number;
   phase: StudioRunPhase;
   startedAt: number;
   stepStartedAt: number;

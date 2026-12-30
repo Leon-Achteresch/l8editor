@@ -7,10 +7,12 @@ import type { StudioProblemKind } from "../types/studio-problem";
 import { useMissingProject } from "./hooks/use-missing-project";
 import type { StudioProblemNoticeProps } from "./types/studio-chat-props";
 
+const WITH_OTHER_WAYS = new Set<StudioProblemKind>(["login", "import", "missing"]);
 const HINTS: Partial<Record<StudioProblemKind, string>> = {
   limit: "Wähl unten einen anderen Anbieter oder versuch es später noch einmal.",
   interrupted: "Das Gespräch ist vollständig da, das Video steht auf der letzten Version.",
 };
+const UNSENT = new Set<StudioProblemKind>(["save", "version"]);
 const RETRY: Partial<Record<StudioProblemKind, string>> = { save: "Erneut speichern", version: "Erneut speichern", interrupted: "Weitermachen" };
 
 export function StudioProblemNotice({ problem, progressed, queued, loginLabel, onLogin }: StudioProblemNoticeProps) {
@@ -27,11 +29,11 @@ export function StudioProblemNotice({ problem, progressed, queued, loginLabel, o
     <p>{message}{HINTS[kind] && <> {HINTS[kind]}</>}</p>
     <div>
       {kind === "login" && <Button size="sm" onClick={onLogin}>{loginLabel}</Button>}
-      {kind === "import" && !queued && <Button size="sm" onClick={sendWithoutFiles}>Ohne diese Dateien senden</Button>}
+      {kind === "import" && !queued && !asks && <Button size="sm" onClick={sendWithoutFiles}>Ohne diese Dateien senden</Button>}
       {kind === "missing" && <Button size="sm" onClick={missing.choose}>Datei wählen</Button>}
       {kind === "missing" && missing.goOn && <Button size="sm" variant="ghost" onClick={missing.goOn}>Letzte Version nehmen</Button>}
       {kind === "context" && <Button size="sm" onClick={startOver}>Neuer Chat</Button>}
-      {kind !== "context" && kind !== "missing" && !(kind === "local" && asks) && <Button size="sm" variant={kind === "login" || kind === "import" ? "ghost" : "secondary"} aria-disabled={queued || undefined} onClick={() => { if (!queued) retry(); }}>{queued ? "Kommt danach" : label}</Button>}
+      {kind !== "context" && (!asks || UNSENT.has(kind)) && <Button size="sm" variant={WITH_OTHER_WAYS.has(kind) ? "ghost" : "secondary"} aria-disabled={queued || undefined} onClick={() => { if (!queued) retry(); }}>{queued ? "Kommt danach" : label}</Button>}
     </div>
   </section>;
 }
