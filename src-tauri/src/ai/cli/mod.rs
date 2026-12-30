@@ -41,6 +41,7 @@ impl CliKind {
     }
 }
 
+#[derive(Clone)]
 pub struct Cli {
     pub kind: CliKind,
     pub program: Vec<String>,
@@ -97,6 +98,7 @@ pub async fn run_turn_by(rules: &Rules, cli: &Cli, host: &impl ToolHost, model: 
             let ToolRequest { name, input, reply } = request;
             let id = new_call_id();
             log.tool_use(Block::ToolUse { id: id.clone(), name: name.clone(), input: input.clone() });
+            host.calling(&id);
             let mut result = if rules.is_card(&name) {
                 match host.check_card(&name, &input).await {
                     Ok(()) => return Ok(()),

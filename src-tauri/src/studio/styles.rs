@@ -2,6 +2,7 @@ use super::files::{new_id, read_json, valid_id, write_json};
 use super::types::Style;
 use std::path::{Path, PathBuf};
 
+pub const KEY: &str = "styles";
 const FOLDER: &str = "styles";
 const BUILTIN: &str = include_str!("builtin-styles.json");
 const MAX_NAME: usize = 60;

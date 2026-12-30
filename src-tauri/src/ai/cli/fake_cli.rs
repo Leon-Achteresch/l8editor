@@ -237,6 +237,22 @@ fn fake_cli() {
             voice.say("Trotzdem da.");
             voice.finish();
         }
+        meeting if meeting.starts_with("meet:") => {
+            let mut tools = tools_of(&args);
+            let folder = Path::new(&meeting["meet:".len()..]);
+            std::fs::write(folder.join(std::process::id().to_string()), "").unwrap();
+            let here = || std::fs::read_dir(folder).unwrap().count();
+            for _ in 0..300 {
+                if here() == 4 {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+            let seen = voice.call(&mut tools, "get_project", json!({}));
+            assert_eq!(seen["isError"], false, "{seen}");
+            voice.say(&format!("Alle {} da.", here()));
+            voice.finish();
+        }
         "garbage-only" => println!("<html>502 Bad Gateway</html>"),
         "silent" => std::thread::sleep(std::time::Duration::from_secs(60)),
         "signed-out" => voice.fail("Not logged in · Please run /login"),

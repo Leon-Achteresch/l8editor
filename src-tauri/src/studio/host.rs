@@ -1,13 +1,15 @@
 use super::versions::NOT_OPEN;
+use super::crew::Crew;
 use super::{Studio, files, threads, versions};
 use super::adapt::{self, BATCH, LIST_FONTS};
 use super::main_video::Shown;
 use super::memory::{Memory, Pick};
 use super::names::{same_file, same_name};
 use super::tools::input::text;
+use super::skills;
 use super::stage;
-use super::tools::{self, ADD_GRAPHIC, ASK_USER, CAPTIONS, CODE_SCENE, EXPORT_VIDEO, OWN_TOOLS, ROUGH_CUT, TASKS, TRANSCRIPT};
-use super::turn::{APPROVAL_TIME, Approval, StudioTurn, reads_only};
+use super::tools::{self, ADD_GRAPHIC, ASK_USER, CAPTIONS, CODE_SCENE, DELEGATE, EXPORT_VIDEO, OWN_TOOLS, ROUGH_CUT, TASKS, TRANSCRIPT};
+use super::turn::{APPROVAL_TIME, Approval, Place, StudioTurn, may_child, reads_only};
 use crate::agent_tools::{self, Tier};
 use crate::ai::agent::{Asking, EngineTools, ToolHost, ToolOutput};
 use crate::ai::answer_undo::reply;
@@ -30,9 +32,11 @@ const NO_SESSION: &str = "Keine lokale Engine-Sitzung";
 const INTERRUPTED: &str = "Der Auftrag wurde unterbrochen.";
 pub const UNANSWERED: &str = "Nicht ausgeführt: Die Rückfrage blieb neun Minuten unbeantwortet. Mach ohne diesen Schritt weiter und sag das am Ende.";
 pub const PLAN_ONLY: &str = "Nicht ausgeführt: Der Nutzer will zuerst einen Plan. Das Bauen ist absichtlich aus und kein Fehler. Erlaubt sind jetzt nur lesende Werkzeuge, tasks und ask_user.";
+pub const CHILD_ONLY: &str = "Nicht ausgeführt: Als Subagent darfst du nur ansehen und entwerfen. Das ist Absicht und kein Fehler. Beschreibe dem Haupt-Chat am Ende, was er damit tun soll.";
 pub const OTHER_PROJECT: &str = "Das offene Projekt gehört nicht zu diesem Chat. Die Antwort ändert nichts mehr daran.";
 pub const ONE_PROJECT: &str = "Das geht im KI-Studio nicht: Jeder Chat gehört zu genau einem Projekt. Arbeite im offenen Projekt weiter.";
 pub const SPEECH_MODEL_MISSING: &str = "Das Sprachmodell fehlt noch. l8editor zeigt dem Nutzer bereits einen Knopf zum Laden. Beende diese Antwort jetzt mit einem kurzen Satz. Frag nicht selbst, lade nichts und umgehe es nicht: Nach dem Laden kommt die Bitte von allein wieder.";
+pub const SAVES_ITSELF: &str = "Nicht nötig: Das Studio speichert am Ende dieser Antwort selbst. Arbeite weiter.";
 const SPEECH_MODEL: &str = "speech.model.";
 pub const NOT_SAVED: &str = "Das Projekt hat noch keinen Ordner. Der Nutzer muss es zuerst speichern.";
 const SWITCHING: &[&str] = &["file.open", "file.openRecent", "file.openDemoProject", "file.newProject", "file.revert", "file.saveAs", "file.incrementAndSave", "file.quit", "file.closeProject", "templates.create"];
@@ -46,6 +50,8 @@ pub struct StudioHost<'a> {
     pub epoch: Option<u64>,
     pub memory: &'a Memory,
     pub report: &'a (dyn Fn(TurnEvent) + Sync),
+    pub is_child: bool,
+    pub crew: Option<&'a Crew<'a>>,
 }
 
 pub fn commands_of(name: &str, input: &Value) -> Vec<(String, Value)> {
@@ -78,12 +84,12 @@ impl<'a> StudioHost<'a> {
     pub async fn open(tools: &'a EngineTools<'a>, config: &Path, (studio, memory): (&'a Studio, &'a Memory), turn: &'a StudioTurn, report: &'a (dyn Fn(TurnEvent) + Sync)) -> Result<Self, String> {
         let (shown, open) = read(tools.engine, |session| Ok((Shown::of(session), session.path.clone()))).await?;
         let root = files::root(config);
-        let project = threads::find(&root, &turn.thread)?.and_then(|meta| meta.project);
-        if project.is_some_and(|project| !open.is_some_and(|open| same_file(&project, &open))) {
+        let known = threads::find(&root, &turn.thread)?.unwrap_or_default();
+        if known.project.is_some_and(|project| !open.is_some_and(|open| same_file(&project, &open))) {
             return Err(NOT_OPEN.into());
         }
         memory.starts(shown);
-        Ok(Self { tools, folder: config.to_path_buf(), root, studio, turn, epoch: Some(shown.epoch), memory, report })
+        Ok(Self { tools, folder: config.to_path_buf(), root, studio, turn, epoch: Some(shown.epoch), memory, report, is_child: known.parent.is_some(), crew: None })
     }
 
     pub fn engine(&self) -> &Engine {
@@ -100,8 +106,7 @@ impl<'a> StudioHost<'a> {
             let (engine, root, studio) = (self.engine().clone(), self.root.clone(), self.studio.clone());
             let (thread, asked) = (self.turn.thread.clone(), self.memory.asked);
             let kept = tokio::task::spawn_blocking(move || {
-                let _turn = studio.turn();
-                versions::prepare(&engine, &root, &thread, asked)
+                studio.alone(&thread, || versions::prepare(&engine, &root, &thread, asked))
             });
             kept.await.map_err(|_| INTERRUPTED.to_string())?
         };
@@ -219,7 +224,14 @@ impl ToolHost for StudioHost<'_> {
     }
 
     async fn context(&self) -> Option<String> {
-        self.tools.context().await
+        let parts = [self.tools.context().await, skills::tool::section(&self.root)];
+        Some(parts.into_iter().flatten().collect::<Vec<_>>().join("\n\n")).filter(|text| !text.is_empty())
+    }
+
+    fn calling(&self, id: &str) {
+        if let Some(crew) = self.crew {
+            crew.calling(id);
+        }
     }
 
     async fn check_card(&self, name: &str, input: &Value) -> Result<(), String> {
@@ -240,13 +252,16 @@ fn changes_speech_model(name: &str, input: &Value) -> bool {
 
 impl StudioHost<'_> {
     async fn perform(&self, name: &str, input: &Value, open: Option<String>) -> Result<ToolOutput, String> {
+        if self.is_child && !may_child(name, input) {
+            return Err(CHILD_ONLY.into());
+        }
         if self.turn.plan && !(name == COMPARE_STYLE_TOOL || (reads_only(name) && (OWN_TOOLS.contains(&name) || agent_tools::tier(name, input)? == Tier::Read))) {
             return Err(PLAN_ONLY.into());
         }
         if self.turn.plan && name == CODE_SCENE && stage::changes_project(input) {
             return Err(PLAN_ONLY.into());
         }
-        if name == CODE_SCENE {
+        if name == CODE_SCENE || name == DELEGATE {
             return tools::run(self, name, input).await;
         }
         if OWN_TOOLS.contains(&name) {
@@ -258,6 +273,9 @@ impl StudioHost<'_> {
         agent_tools::check_known(name, input)?;
         if leaves_project(name, input, open.as_deref()) {
             return Err(ONE_PROJECT.into());
+        }
+        if self.turn.place == Place::Background && commands_of(name, input).iter().any(|(id, _)| id == "file.save") {
+            return Err(SAVES_ITSELF.into());
         }
         if let Some(steps) = adapt::steps_in(name, input) {
             return self.run_engine(BATCH, &adapt::batch(&steps)).await;

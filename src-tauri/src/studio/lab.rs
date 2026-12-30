@@ -36,7 +36,7 @@ impl Lab {
             engine,
             config,
             videos,
-            turn: StudioTurn { thread: "chat".into(), approval: Approval::Auto, effort: None, plan: false, address: None },
+            turn: StudioTurn { thread: "chat".into(), approval: Approval::Auto, effort: None, plan: false, address: None, ..StudioTurn::default() },
             approve: None,
             meanwhile: None,
             asked: Mutex::default(),

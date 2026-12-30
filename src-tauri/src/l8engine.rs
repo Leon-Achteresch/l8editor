@@ -369,6 +369,7 @@ fn dispatch(backend: &mut Backend, command: &str, params: Value) -> Result<Value
             .get("path")
             .and_then(Value::as_str)
             .map(str::to_owned);
+        path.as_deref().map_or(Ok(()), |path| session.check_project(path)).map_err(|e| e.to_string())?;
         session.replace_project(project, path);
         session.restore_view(&l8engine_engine::project::saved_view(text));
         session.mark_unsaved();

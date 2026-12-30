@@ -619,7 +619,11 @@ fn a_studio_message_goes_only_to_the_address_it_was_written_for() {
     let send = |address: Option<String>| {
         let turn: StudioTurn = serde_json::from_value(json!({"thread": "a", "approval": "auto", "address": address})).unwrap();
         let receiver = Receiver::read(&store, ProfileId::Custom).unwrap();
-        block_on(answer_studio(&turn, receiver, &Calls::default(), "m", &user("Vertraulich"), &mut TurnLog::new(&|_| {})))
+        let history = user("Vertraulich");
+        block_on(async {
+            let brain = Brain::for_studio(&turn, receiver).await?;
+            brain.answer(&crate::studio::turn::rules(&history, &turn), &Calls::default(), "m", &history, &mut TurnLog::new(&|_| {})).await
+        })
     };
     set_custom(&store, "http://localhost:1234/v1", None).unwrap();
     let written_for = shown(&store);

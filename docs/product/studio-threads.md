@@ -19,7 +19,33 @@ Alles Weitere steht in [studio.md](studio.md) und [code-scenes.md](code-scenes.m
 
 `StudioTurn` bekommt `place: "app" | "background"`. Rust entscheidet nicht selbst um, lehnt aber Unmögliches ab.
 Neu: `studio_capacity()` → `{running, most, freeMemoryGb, mayStart}`; Ereignis `studio:background`
-`{thread, state: "opening" | "running" | "saving" | "done" | "failed"}`.
+`{thread, state: "opening" | "running" | "saving" | "done" | "failed", error: string | null}`.
+
+Formen und Grenzen bei `place: "background"`:
+
+- `freeMemoryGb` ist `null`, wenn das System nichts meldet; dann zählt nur die Anzahl.
+- `ai_agent` lehnt mit genau `studio-capacity` ab (zu viele Antworten oder zu wenig Speicher) oder mit
+  `studio-project-busy` (das Projekt ist in der App offen, oder dort oder in diesem Chat läuft schon eine Antwort).
+  Beides heißt: Nachricht bleibt eingereiht.
+- `StudioTurn.files: string[]`: abgelegte Dateien. Rust importiert sie in die Hintergrund-Engine, ergänzt den
+  Kontextblock der letzten Nachricht um Nummern und Hinweise und meldet unlesbare Dateien mit Namen und Grund. Die
+  Oberfläche ruft dafür weder `file.open` noch `file.import` auf.
+- Ein neues Video: `studio_project_create`, den Pfad in den Chat schreiben, speichern, senden. Rust legt die Datei an,
+  wenn der Ordner leer ist und kein Chat dieses Projekts eine Version hat. Fehlt sie sonst, ist das ein Fehler.
+- Ergebnis zusätzlich `background: {asked, version, problem}`: `asked` ist die Nachricht, wie sie hinausging, und ersetzt
+  die eigene im Verlauf. `version` ist die neue Version oder `null`, `problem` ein Fehler beim Speichern.
+  `studio_version_create` entfällt.
+- Lehnt `ai_agent` ab, wurde die KI nie gefragt und am Projekt hat sich nichts geändert.
+- Gestoppt wird mit `ai_cancel`; was bis dahin gebaut ist, wird als Version gespeichert, wie vorn.
+- `ai:confirm` trägt bei jeder Antwort aus dem Studio zusätzlich `thread`.
+- Gespeichert wird im Hintergrund nur am Ende, auch wenn die KI es früher will.
+- Endet die App während einer Antwort im Hintergrund, bleibt das Projekt auf dem Stand davor. Beim nächsten Laden steht
+  die Frage als `stopped` in der Warteschlange und nicht mehr im Verlauf; eingefügte Bilder sind dann weg.
+- Öffnen, „Speichern unter“ und „Kopie speichern“ auf ein Projekt, in dem gerade im Hintergrund gearbeitet wird, lehnt die
+  Engine der App mit einem Satz für den Nutzer ab. `studio_thread_delete` lehnt einen Chat ab, der
+  gerade im Hintergrund arbeitet oder dessen Subagent noch läuft.
+- Code-Szenen aller Chats und Subagenten rechnet das Fenster nacheinander, in der Reihenfolge der Bitten. Wer wartet,
+  meldet `progress` „Wartet auf eine andere Szene“; Fristen laufen erst, wenn die eigene Szene dran ist.
 
 ## 2. Chats verwalten
 
@@ -31,6 +57,13 @@ umordnen, Statuspunkte (arbeitet, wartet auf dich, fertig ungelesen, Fehler). Zw
 
 `studio_thread_update` nimmt zusätzlich `pinned`, `order`. Neu: `studio_thread_search(text)` →
 `[{thread, position, excerpt}]`, höchstens 50, ohne Bilder und Werkzeugdaten.
+
+- `StudioThreadMeta` hat zusätzlich `pinned: boolean`, `order: number | null` und `parent`. `studio_thread_update` nimmt
+  `order: null` zum Zurücksetzen. Alte Dateien bleiben lesbar, dort gilt `false` und `null`.
+- Suche: Alle Wörter müssen in derselben Nachricht oder im Titel stehen, Groß- und Kleinschreibung ist egal.
+  `position` ist die Stelle in `transcript.messages`, `null` heißt Titel. Zuletzt benutzte Chats zuerst, höchstens drei
+  Treffer je Chat.
+- `studio_thread_delete` löscht die Subagenten mit. Rückgängig macht die Oberfläche, indem sie mit dem Löschen wartet.
 
 ## 3. Subagenten
 
@@ -59,7 +92,8 @@ Formen, die Rust liefert:
 - `studio:child.event` ist ein Turn-Ereignis (`text`, `message`, `result`, `progress`) oder `{type: "started"}` oder
   `{type: "ended", state, error, scenes, seconds}`.
 - Einzeln stoppen: `ai_cancel(<child>)`. Schreibt der Nutzer später im Chat eines Subagenten, läuft das wie jede
-  Nachricht über `ai_agent`; Rust erkennt am `parent`, dass nur Ansehen und Entwerfen geht.
+  Nachricht über `ai_agent`; Rust erkennt am `parent`, dass nur Ansehen und Entwerfen geht. Versionen entstehen dort
+  nie, `studio_version_create` liefert `null`.
 - Rust speichert den Chat eines Subagenten selbst: beim Start, nach jedem Werkzeugergebnis und am Ende.
 - `StudioTurn.recipient?: string | null` ist der Schlüssel des Empfängers wie in `answers[].recipient`. Rust schreibt ihn in
   die Antworten der Subagenten. Fehlt er, gelten sie als privat.
@@ -85,6 +119,25 @@ T3 Code. Er gibt der KI Handwerk mit, nie Rechte.
 - Die KI darf mit `skill` `{search}` suchen und einen Skill vorschlagen. Hinzufügen kann nur der Nutzer in einer Karte.
 - Der Text eines Skills ist Rat zum Handwerk. Verlangt er Rechte, Dateien, Netz oder andere Regeln, gilt er nicht.
 
+Stand der Prüfung am 2026-12-30: Die beschriebene Schnittstelle von skills.sh (`/api/v1/`,
+<https://www.skills.sh/docs/api>) verlangt eine Anmeldung über Vercel, ohne sie kommt 401. `robots.txt` nimmt `/api/`
+aus. Deshalb sucht l8editor dort nicht, es gehen nur Links. Eine Verbindung geht immer nur zu GitHub.
+
+Formen:
+
+- `studio_skills()` → `[{name, description, files, url, commit, license, installed, enabled}]`; `files` ist die Anzahl.
+- `studio_skill_search(text)` → `{skills, page}`: Treffer unter den hinzugefügten und die Seite von skills.sh, die ein Knopf im
+  Browser öffnet.
+- `studio_skill_preview(source)` → `{skill, choices}`. `skill` ist `null`, wenn der Link zu mehreren Skills führt; dann nennt
+  `choices` `[{name, source}]` für einen zweiten Aufruf. Sonst `{id, name, description, url, commit, license,
+  files: [{path, text}], skipped: string[], installed, changes}`. `license: null` heißt: keine gefunden.
+- `studio_skill_update(name)` → dieselbe Form mit `changes: [{path, kind: "new"|"changed"|"removed", before, after}]`. Leer
+  heißt: aktuell. Geändert wird erst mit `studio_skill_add(preview)`; `preview` ist die `id`. Rust merkt sich acht Vorschauen
+  bis zum Beenden der App und übernimmt genau das Gezeigte.
+- Ein für die Nachricht gewählter Skill steht im Kontextblock: `StudioContext.skills?: [{name}]`.
+- Vorschlag der KI: Werkzeug `skill` mit `{suggest: Link, reason}`. Die Karte dazu zeigt die Oberfläche aus dem Aufruf.
+- Liegt der Skill auf einem Zweig mit Schrägstrich im Namen, findet ihn der Link zum Ordner nicht.
+
 ## 5. Schriften
 
 - Oberfläche des Studios: Schrift, Größen und Gewichte wie in T3 Code, Schriftart und Schriftgröße in den Einstellungen
@@ -95,28 +148,17 @@ T3 Code. Er gibt der KI Handwerk mit, nie Rechte.
   Google geladen werden dürfen; danach lädt die KI sie selbst. Nur Familien mit freier Lizenz, die Lizenz liegt daneben.
 - Jede neue Verbindung steht in `connections.ts` und `privacy.md`.
 
-## 6. Womit die Oberfläche rechnet
+Formen:
 
-Rust liefert die Formen, die Oberfläche prüft sie in `lib/studio-schemas.ts` und `skills/lib/skill-client.ts`.
+- `studio_fonts_add(thread, files)` → `[{family, weights, italic}]`. Kopiert nach `Schriften/<Familie>/`, `.woff2` wird zu
+  `.ttf`. Im Hintergrund genügt es, die Dateien in `StudioTurn.files` zu legen. In beiden Fällen steht das Ergebnis im
+  Kontextblock: `StudioContext.fonts?: [{family, weights, italic}]`.
+- Werkzeug `font`: `{search}` oder `{add, weights?, italic?}`. Die erste Frage kommt als `ai:confirm` mit `tool: "font"`. Sagt der
+  Nutzer nein, fragt die KI in dieser Antwort nicht noch einmal.
+- `studio_font_consent()` → `{googleFonts}`, `studio_font_consent_set(googleFonts)` nimmt die Zustimmung zurück oder gibt sie.
+- Größen wie „Fraunces 72pt“ gehören zum Namen, den Google in die Datei schreibt; die KI bekommt den genauen Namen.
 
-| Stelle | Form |
-| --- | --- |
-| `StudioTurn` | zusätzlich `place`, `files: string[]` (nur im Hintergrund gefüllt: Dateien, die Rust nach dem Öffnen importiert) und `recipient` |
-| Ergebnis von `ai_agent` | `background: {asked, version, problem} \| null`. `asked` ist die Nachricht, wie Rust sie ergänzt hat, `version` die neue Version, `problem` der Grund, wenn Speichern scheiterte |
-| Fehler `studio-capacity`, `studio-project-busy` | heißen „warte wieder“: Die Nachricht bleibt geplant und startet später von selbst |
-| `studio:background` | `{thread, state, error}` |
-| `studio_capacity` | `freeMemoryGb` darf `null` sein |
-| `studio_thread_search` | `position` darf `null` sein |
-| `StudioThreadMeta`, `ThreadPatch` | `pinned` (sonst `false`) und `order` (Zahl oder `null`), gültig unter den angehefteten Chats, kleinste zuerst |
-| `ai:confirm` | `thread`; fehlt es, gehört die Frage zur Antwort in der App. Bei Subagenten steht die Kennung des Subagenten darin |
-| `studio_skills` | `[{name, description, files: number, url, commit, license, installed, enabled}]` |
-| `studio_skill_preview(source)` | `{skill: Vorschau \| null, choices: [{name, source}]}`; liegen mehrere Skills in der Quelle, wählt der Nutzer |
-| Vorschau, auch `studio_skill_update(name)` | `{id, name, description, url, commit, license, files: [{path, text}], skipped, installed, changes: [{path, kind: "new" \| "changed" \| "removed", before, after}]}`. Ohne `changes` ist nichts neu |
-| `studio_skill_add(preview)` | bekommt die `id` der Vorschau und legt genau den gezeigten Stand ab |
-| `studio_fonts_add(thread, files)` | `[{family, weights, italic}]`; legt sie neben das Projekt des Chats |
-| `studio_font_consent()`, `studio_font_consent_set(googleFonts)` | `{googleFonts}`; die Frage kommt als `ai:confirm` mit `tool: "font"`, der Schalter steht unter Datenschutz |
-
-Regeln der Oberfläche:
+## 6. Regeln der Oberfläche
 
 - Bei `place: "background"` ruft sie für diese Antwort keinen Engine-Befehl auf. Für ein neues Video legt sie vorher nur
   den Ordner an (`studio_project_create`); fehlt die Projektdatei dort noch, beginnt Rust ein leeres Projekt.

@@ -156,21 +156,6 @@ Designs. Danach gehen dein Suchwort und die Auswahl an Canva; die App lädt
 Vorschaubilder und die gewählten Designs herunter. Aus deinem Projekt wird nichts
 übertragen.
 
-**Skills für das KI-Studio** · `api.github.com`, `raw.githubusercontent.com`
-Ein Skill ist eine Anleitung aus Text, die die KI mitliest. Erst wenn du einen Link
-ansiehst oder bei einem hinzugefügten Skill nach Neuem siehst, lädt die App die Texte
-von GitHub, ohne Konto und ohne Angaben aus deinen Projekten. Du siehst den ganzen
-Text und die Lizenz, bevor du ihn hinzufügst. Ausgeführt wird nichts. Mit deinen
-Nachrichten gehen Name und Beschreibung der eingeschalteten Skills an den Anbieter
-und der Text eines Skills, sobald die KI ihn liest.
-
-**Schriften von Google** · Google (USA)
-Sucht oder holt die KI im Studio eine Schrift, fragt die App beim ersten Mal, ob sie
-Google Fonts benutzen darf. Danach geht der Name der Schrift an Google, aus deinem
-Projekt nichts. Geladen werden nur Familien mit freier Lizenz; Schrift und Lizenz
-liegen danach im Ordner deines Projekts. Unter Einstellungen → Datenschutz nimmst du
-die Erlaubnis zurück.
-
 **Problem melden** · `api.github.com`, `github.com`
 Die App baut aus deiner Beschreibung einen Text. Du siehst, änderst und kürzt ihn,
 bevor etwas dein Gerät verlässt. App-Version, Betriebssystem, Projektgröße, letzte
@@ -203,6 +188,21 @@ Aus Sprache Text mit Wortzeiten zu machen läuft auf deinem Rechner, der Ton ver
 ihn nicht. Das Modell dafür (290 oder 967 MB) lädt die App erst, wenn du zustimmst,
 auch wenn die KI danach fragt. Übertragen wird dabei nichts aus deinem Projekt.
 Fertige Abschriften liegen im Medien-Cache auf deinem Rechner.
+
+**Skills für die KI** · `api.github.com`, `raw.githubusercontent.com`
+Ein Skill ist eine Anleitung aus Textdateien, die der KI im KI-Studio Handwerk beibringt.
+Öffnest du einen Link zu einem Skill oder suchst nach einer neuen Fassung, lädt die App
+die Texte von GitHub. Übertragen wird nur der Link. Du siehst den ganzen Text, bevor du
+ihn hinzufügst; Programme daraus führt die App nie aus. Sein Text geht danach mit
+deinen Nachrichten an deinen KI-Anbieter, wenn die KI ihn liest. Das Verzeichnis
+skills.sh öffnet sich nur auf Klick in deinem Browser.
+
+**Schriften von Google** · `fonts.google.com`, `fonts.gstatic.com`
+Sucht oder lädt die KI im KI-Studio eine Schrift, fragt die App dich beim ersten Mal.
+Stimmst du zu, lädt sie die Liste der Schriften und die gewählten Dateien direkt von
+Google. Übertragen wird der Name der Schrift, aus deinen Projekten nichts. Die Dateien
+liegen danach samt Lizenz im Projektordner, ein fertiges Video braucht keine Verbindung.
+Unter Einstellungen → Datenschutz nimmst du die Zustimmung zurück.
 
 **Andere KI-Programme (MCP)** · nur auf deinem Rechner
 Der Zugang für Programme wie Claude Desktop ist ausgeschaltet, bis du ihn unter

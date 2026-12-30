@@ -48,6 +48,7 @@ pub struct Memory {
     changes: AtomicUsize,
     listed: AtomicBool,
     finished: AtomicBool,
+    no_fonts: AtomicBool,
     picks: Mutex<Picks>,
     marks: Mutex<Marks>,
 }
@@ -55,6 +56,14 @@ pub struct Memory {
 impl Memory {
     pub fn after(asked: u64) -> Self {
         Self { asked, ..Self::default() }
+    }
+
+    pub fn beside(other: &Self) -> Self {
+        let memory = Self { exported: Mutex::new(*other.exported.lock().unwrap_or_else(PoisonError::into_inner)), ..Self::default() };
+        if let Some(shown) = other.shown.get() {
+            memory.starts(*shown);
+        }
+        memory
     }
 
     pub fn starts(&self, shown: Shown) {
@@ -76,6 +85,14 @@ impl Memory {
 
     pub fn has_ended(&self) -> bool {
         self.ended.load(Ordering::Relaxed)
+    }
+
+    pub fn refuse_fonts(&self) {
+        self.no_fonts.store(true, Ordering::Relaxed);
+    }
+
+    pub fn fonts_refused(&self) -> bool {
+        self.no_fonts.load(Ordering::Relaxed)
     }
 
     pub fn tasks_shown(&self, input: &Value) {

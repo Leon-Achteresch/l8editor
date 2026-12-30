@@ -32,6 +32,20 @@ fn a_plan_only_gets_reading_tools() {
 }
 
 #[test]
+fn a_subagent_gets_looking_tools_and_no_way_to_insert() {
+    let child = child_rules(&[], &turn(false));
+    let mut given = names(&child);
+    given.sort();
+    let mut known: Vec<String> = CHILD_TOOLS.iter().map(ToString::to_string).collect();
+    known.sort();
+    assert_eq!(given, known);
+    assert!(!child.is_card(ASK_USER) && child.effort == Some(Effort::High) && child.calls < MAX_CALLS);
+    let scene = child.tools.iter().find(|tool| tool.name == CODE_SCENE).unwrap();
+    assert_eq!(scene.input_schema["properties"]["action"]["enum"], json!(CHILD_ACTIONS));
+    assert!(!scene.input_schema.to_string().contains("render"));
+}
+
+#[test]
 fn limits_are_higher_than_in_the_chat() {
     let studio = rules(&[], &turn(false));
     assert_eq!((studio.steps, studio.calls, studio.cli_calls, studio.images), (250, 250, 250, 12));

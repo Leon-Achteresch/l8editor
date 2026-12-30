@@ -9,6 +9,17 @@ const INVALID: &str = "Ungültige Anfrage";
 #[derive(Default)]
 pub struct AiRequests(Mutex<HashMap<String, oneshot::Sender<()>>>);
 
+struct Registered<'a> {
+    requests: &'a AiRequests,
+    id: &'a str,
+}
+
+impl Drop for Registered<'_> {
+    fn drop(&mut self) {
+        self.requests.finish(self.id);
+    }
+}
+
 impl AiRequests {
     fn register(&self, id: &str) -> Result<oneshot::Receiver<()>, String> {
         if id.is_empty() || id.len() > MAX_REQUEST_ID_CHARS {
@@ -27,6 +38,10 @@ impl AiRequests {
         self.0.lock().ok()?.remove(id)
     }
 
+    pub fn is_running(&self, id: &str) -> bool {
+        self.0.lock().is_ok_and(|requests| requests.contains_key(id))
+    }
+
     pub fn cancel(&self, id: &str) -> bool {
         self.finish(id).is_some_and(|cancel| cancel.send(()).is_ok())
     }
@@ -37,12 +52,11 @@ impl AiRequests {
         work: impl std::future::Future<Output = Result<T, String>>,
     ) -> Result<T, String> {
         let cancelled = self.register(id)?;
-        let result = tokio::select! {
+        let _registered = Registered { requests: self, id };
+        tokio::select! {
             result = work => result,
             _ = cancelled => Err(CANCELLED.to_string()),
-        };
-        self.finish(id);
-        result
+        }
     }
 }
 

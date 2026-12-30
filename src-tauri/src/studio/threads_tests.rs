@@ -34,7 +34,7 @@ fn every_field_the_interface_knows_survives() {
     let root = tempfile::tempdir().unwrap();
     let context = json!({"media": [{"item": 3, "name": "Clip.mp4", "kind": "video", "seconds": 4.5, "width": 1920, "height": 1080, "audio": true}], "notes": [{"id": "n", "comp": 1, "from": 1.25, "to": null, "x": 10.5, "y": null, "text": "Größer"}], "styles": [], "layers": []});
     let given = json!({
-        "id": "voll", "project": "C:/Videos/Film.ecproj", "title": "Titel", "createdAt": 1_767_000_000_000_u64, "updatedAt": 1_767_000_000_001_u64, "archived": true, "unread": true,
+        "id": "voll", "project": "C:/Videos/Film.ecproj", "title": "Titel", "createdAt": 1_767_000_000_000_u64, "updatedAt": 1_767_000_000_001_u64, "archived": true, "unread": true, "pinned": true, "order": 2.5, "parent": {"thread": "haupt", "call": "ruf"},
         "transcript": {"messages": [{"role": "user", "content": [{"type": "text", "text": "Hallo"}]}], "pendingResults": [{"type": "tool_result", "tool_use_id": "t", "content": "ok"}], "local": true},
         "queue": [{"id": "q", "state": "planned", "text": "Weiter", "context": context, "images": [{"type": "image", "media_type": "image/png", "data": "AAAA"}], "files": ["D:/a.mp4"], "plan": false}],
         "versions": [],
@@ -110,6 +110,37 @@ fn deleting_a_chat_leaves_the_project_alone() {
     delete(root.path(), "a").unwrap();
     delete(root.path(), "a").unwrap();
     assert!(project.is_file() && all(root.path()).is_empty());
+}
+
+#[test]
+fn deleting_a_chat_takes_its_subagents_along() {
+    let root = tempfile::tempdir().unwrap();
+    let child = |id: &str, parent: &str| {
+        let chat = thread(id, None, 1);
+        Thread { meta: ThreadMeta { parent: Some(crate::studio::types::Parent { thread: parent.into(), call: "a".into() }), ..chat.meta }, ..chat }
+    };
+    for chat in [thread("a", None, 1), thread("b", None, 1), child("a1", "a"), child("a2", "a"), child("b1", "b")] {
+        save(root.path(), chat).unwrap();
+    }
+    delete(root.path(), "a").unwrap();
+    let mut left: Vec<String> = all(root.path()).into_iter().map(|thread| thread.id).collect();
+    left.sort();
+    assert_eq!(left, ["b", "b1"]);
+}
+
+#[test]
+fn pinning_and_order_are_kept_and_old_files_stay_readable() {
+    let root = tempfile::tempdir().unwrap();
+    save(root.path(), thread("a", None, 5)).unwrap();
+    let old = json!({"id": "a", "project": null, "title": "Alt", "createdAt": 1, "updatedAt": 5, "archived": false, "unread": true});
+    std::fs::write(folder(root.path(), "a").unwrap().join("meta.json"), old.to_string()).unwrap();
+    let known = meta(root.path(), "a").unwrap();
+    assert_eq!((known.title.as_str(), known.unread, known.pinned, known.order, known.parent), ("Alt", true, false, None, None));
+    let patch = |value: Value| serde_json::from_value::<ThreadPatch>(value).unwrap();
+    let pinned = update(root.path(), "a", patch(json!({"pinned": true, "order": 1.5}))).unwrap();
+    assert_eq!((pinned.pinned, pinned.order, pinned.updated_at), (true, Some(1.5), 5));
+    assert_eq!(update(root.path(), "a", patch(json!({"title": "Neu"}))).unwrap().order, Some(1.5));
+    assert_eq!(update(root.path(), "a", patch(json!({"order": null}))).unwrap().order, None);
 }
 
 #[test]
