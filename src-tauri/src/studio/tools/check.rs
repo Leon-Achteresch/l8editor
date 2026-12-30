@@ -1,5 +1,5 @@
 use super::check_edges;
-use super::check_text::{self, Block, Bounds};
+use super::check_text::{self, Block, Bounds, Covered};
 use super::cuts::{Scenery, cut_times, is_clip};
 use super::input::{comp, footage, seconds};
 use crate::ai::agent::ToolOutput;
@@ -7,8 +7,10 @@ use crate::reference::command::CancelOnDrop;
 use crate::reference::composition::Composition;
 use crate::reference::film::Film;
 use crate::studio::host::StudioHost;
+use crate::studio::space::hidden_texts;
 use l8engine_engine::project::ItemId;
 use l8engine_engine::raster::Image;
+use l8engine_engine::time::Tick;
 use serde_json::{Value, json};
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
@@ -18,6 +20,8 @@ const CONTRAST_SIDE: u32 = 640;
 const SAMPLES_PER_SECOND: f64 = 10.0;
 const MAX_SAMPLES: f64 = 400.0;
 const MAX_CONTRAST: usize = 24;
+const MOST_LOOKS: usize = 12;
+const HIDDEN: f64 = 0.15;
 const MAX_FINDINGS: usize = 30;
 const DARK: f32 = 0.03;
 const FLAT: f32 = 0.015;
@@ -178,7 +182,7 @@ fn contrast(frame: &Image, bounds: Bounds, scale: f64) -> Option<f64> {
 }
 
 fn contrast_findings(film: &Composition, blocks: &[Block], cancel: &Arc<AtomicBool>) -> Result<Vec<String>, String> {
-    let chosen: Vec<&Block> = blocks.iter().filter(|block| !block.made).take(MAX_CONTRAST).collect();
+    let chosen: Vec<&Block> = blocks.iter().filter(|block| !block.made && block.covered.is_none()).take(MAX_CONTRAST).collect();
     let times: Vec<f64> = chosen.iter().map(|block| block.middle().at).collect();
     let frames = film.frames(&times, CONTRAST_SIDE, cancel).into_iter().collect::<Result<Vec<_>, _>>()?;
     let found = chosen.iter().zip(&frames).filter_map(|(block, frame)| {
@@ -186,6 +190,33 @@ fn contrast_findings(film: &Composition, blocks: &[Block], cancel: &Arc<AtomicBo
         (value < LEAST_CONTRAST).then(|| format!("FEHLER {} s {}: Kontrast nur {:.1}:1, nötig sind 4,5:1. Farbe ändern oder Fläche dahinter.", seconds(block.middle().at), block.name(), value))
     });
     Ok(found.collect())
+}
+
+fn mark_covered(captured: &mut Captured, cancel: &Arc<AtomicBool>) -> Result<(), String> {
+    let Captured { blocks, scenery, comp, .. } = captured;
+    let mut looked: Vec<(f64, Vec<(Vec<u64>, Covered)>)> = Vec::new();
+    let mut at_time = |time: f64, block: &Block| -> Result<Option<Covered>, String> {
+        let known = looked.iter().position(|(known, _)| (known - time).abs() < 1.0 / SAMPLES_PER_SECOND);
+        if known.is_none() && looked.len() >= MOST_LOOKS {
+            return Ok(None);
+        }
+        let place = match known {
+            Some(place) => place,
+            None => {
+                let hidden = hidden_texts(scenery, *comp, Tick::from_seconds_f64(time), cancel)?;
+                looked.push((time, hidden.into_iter().filter(|hidden| hidden.share >= HIDDEN).map(|hidden| (hidden.chain, Covered { share: hidden.share, by: hidden.by })).collect()));
+                looked.len() - 1
+            }
+        };
+        let same = |chain: &[u64]| chain.last() == Some(&block.layer) && chain.first() == Some(&block.within.unwrap_or(block.layer));
+        Ok(looked[place].1.iter().find(|(chain, _)| same(chain)).map(|(_, covered)| *covered))
+    };
+    for block in blocks.iter_mut().filter(|block| !block.made) {
+        let Some(covered) = at_time(block.middle().at, block)? else { continue };
+        let later = block.samples[block.samples.len() * 3 / 4].at;
+        block.covered = at_time(later, block)?.map(|_| covered);
+    }
+    Ok(())
 }
 
 pub fn sound_findings(measured: &Result<Value, String>) -> (String, Vec<String>) {
@@ -205,7 +236,8 @@ pub fn sound_findings(measured: &Result<Value, String>) -> (String, Vec<String>)
     (format!("{loudness:.1} LUFS, Spitze {peak:.1} dBFS"), out)
 }
 
-fn examine(captured: &Captured, sound: &Result<Value, String>, cancel: &Arc<AtomicBool>) -> Result<String, String> {
+fn examine(mut captured: Captured, sound: &Result<Value, String>, cancel: &Arc<AtomicBool>) -> Result<String, String> {
+    mark_covered(&mut captured, cancel)?;
     let film = &captured.film;
     let (width, height) = film.size();
     let head = format!("Geprüft: „{}“ (Komposition {}), {} s, {width}×{height}, {} B/s", film.name, captured.comp.0, seconds(film.duration()), seconds(film.frame_rate()));
@@ -259,7 +291,7 @@ pub async fn run(host: &StudioHost<'_>, input: &Value) -> Result<ToolOutput, Str
     .await?;
     let cancel = Arc::new(AtomicBool::new(false));
     let _guard = CancelOnDrop(cancel.clone());
-    let report = tauri::async_runtime::spawn_blocking(move || examine(&captured, &loudness().map_err(|error| error.to_string()), &cancel)).await.map_err(|_| INTERRUPTED.to_string())?;
+    let report = tauri::async_runtime::spawn_blocking(move || examine(captured, &loudness().map_err(|error| error.to_string()), &cancel)).await.map_err(|_| INTERRUPTED.to_string())?;
     report.map(ToolOutput::from)
 }
 

@@ -37,6 +37,13 @@ pub struct Block {
     pub graphic: Option<u64>,
     pub step: f64,
     pub samples: Vec<Sample>,
+    pub covered: Option<Covered>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Covered {
+    pub share: f64,
+    pub by: u64,
 }
 
 struct Walk<'a> {
@@ -132,7 +139,7 @@ impl<'a> Walk<'a> {
         let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
         if !text.is_empty() {
             let graphic = self.graphic(root, chain, (comp, layer), found[found.len() / 2].0.at);
-            self.blocks.push(Block { graphic, layer: layer.id.0, within: chain.first().map(|layer| layer.id.0), text, made, step, samples: found.into_iter().map(|(sample, _)| sample).collect() });
+            self.blocks.push(Block { graphic, layer: layer.id.0, within: chain.first().map(|layer| layer.id.0), text, made, step, samples: found.into_iter().map(|(sample, _)| sample).collect(), covered: None });
         }
     }
 }
@@ -204,7 +211,9 @@ pub fn findings(blocks: &[Block], width: f64, height: f64) -> Vec<String> {
         if block.size() < smallest {
             out.push(format!("FEHLER {at} s {}: Schrift {} px, mindestens {} px.", block.name(), block.size().round(), smallest.round()));
         }
-        if let Some(graphic) = block.graphic {
+        if let Some(Covered { share, by }) = block.covered {
+            out.push(format!("FEHLER {} s {}: zu {:.0} % von Ebene {by} verdeckt. Schrift nach vorn holen oder verschieben.", seconds(block.middle().at), block.name(), share * 100.0));
+        } else if let Some(graphic) = block.graphic {
             out.push(format!("HINWEIS {at} s {}: Die Grafik in Ebene {graphic} ragt in die Schrift. Mit look prüfen, Abstand schaffen.", block.name()));
         }
         let needed = reading_time(&block.text);

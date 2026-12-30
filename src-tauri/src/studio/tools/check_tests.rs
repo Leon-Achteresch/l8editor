@@ -168,3 +168,28 @@ fn levels_become_advice() {
     assert!(bad[0].contains("audio.normalize"));
     assert!(sound_findings(&Err("no sound".into())).1[0].contains("keinen Ton"));
 }
+
+#[test]
+fn text_behind_another_layer_is_reported_once() {
+    let lab = Lab::new();
+    lab.comp("Verdeckt", 1080, 1080, 3.0);
+    let title = text(&lab, "Kaum zu lesen", 110.0, [540.0, 500.0], [0.0, 3.0]);
+    let free = text(&lab, "Gut zu lesen", 110.0, [540.0, 900.0], [0.0, 3.0]);
+    let plate = lab.call("layer.newShape", json!({"kind": "rect", "size": [420, 300], "fill": "#d8452e", "position": [420, 480]}))["layer"].clone();
+    let report = check(&lab);
+    let about = |layer: u64| report.lines().filter(|line| line.contains(&format!("Ebene {layer} "))).count();
+    assert!(report.contains(&format!("% von Ebene {plate} verdeckt")), "{report}");
+    assert_eq!((about(title), about(free)), (1, 0), "{report}");
+    lab.call("layer.arrange", json!({"layers": [plate], "to": "back"}));
+    assert!(!check(&lab).contains("verdeckt"));
+}
+
+#[test]
+fn a_thin_veil_over_the_whole_picture_hides_no_text() {
+    let lab = Lab::new();
+    lab.comp("Schleier", 1080, 1080, 3.0);
+    text(&lab, "Gut zu lesen", 110.0, [540.0, 500.0], [0.0, 3.0]);
+    let veil = lab.call("layer.newSolid", json!({"color": "#000000"}))["layer"].clone();
+    lab.call("prop.set", json!({"layer": veil, "path": "transform/opacity", "value": 30}));
+    assert!(!check(&lab).contains("verdeckt"), "{}", check(&lab));
+}
