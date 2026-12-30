@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { Snapshot } from "../../types/editor";
 import type { ExecuteCommand, PropertyGroup } from "../../inspector/types/properties";
 import type { ViewerLayer } from "./scene";
@@ -21,6 +22,7 @@ export interface CompositionViewerProps {
   layerTree?: PropertyGroup;
   generation?: number;
   revision?: number;
+  title?: ReactNode;
 }
 
-export type ViewerHeadingProps = Pick<CompositionViewerProps, "comp" | "pin" | "busy" | "execute"> & { generation: number; revision: number };
+export type ViewerHeadingProps = Pick<CompositionViewerProps, "comp" | "pin" | "busy" | "execute" | "title"> & { generation: number; revision: number };

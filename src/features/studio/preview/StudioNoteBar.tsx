@@ -28,7 +28,7 @@ export function StudioNoteBar({ editor, notes, numbers, clock, time, duration, f
       <div className="studio-note-track" data-disabled={disabled || undefined} {...handlers}>
         {!notes.length && !drafted && hover === null && <span className="studio-note-hint">Klicken oder ziehen: Notiz für die KI</span>}
         <StudioNotePlayhead clock={clock} time={time} duration={duration} />
-        {hover !== null && <span className="studio-note-hover" style={{ left: `${percent(hover)}%` }} aria-hidden="true"><span>{noteTime(hover)}</span></span>}
+        {hover !== null && <span className="studio-note-hover" data-late={hover > duration * 0.8 || undefined} style={{ left: `${percent(hover)}%` }} aria-hidden="true"><span>{noteTime(hover)}</span></span>}
         {drafted && <span className="studio-note-draft" data-range={drafted.to === null ? undefined : true} style={{ left: `${percent(drafted.from)}%`, width: drafted.to === null ? undefined : `${percent(drafted.to) - percent(drafted.from)}%` }} aria-hidden="true" />}
         {notes.map((note) => <StudioNoteMarker key={note.id} note={note} number={numbers.get(note.id) ?? 0} duration={duration} frameRate={frameRate} open={edited?.note.id === note.id}
           onOpen={() => editor.open(note)} onMove={(moved) => updateNote({ ...note, ...moved })} />)}

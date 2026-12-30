@@ -9,7 +9,7 @@ function newestFirst(threads: StudioThreadMeta[]) {
 }
 
 function threadRows(parent: string, threads: StudioThreadMeta[]): ThreadRow[] {
-  return threads.map((thread, index) => ({ kind: "thread", id: thread.id, parent, thread, position: index + 1, count: threads.length }));
+  return threads.map((thread, index) => ({ kind: "thread", id: thread.id, parent, project: null, gap: false, thread, position: index + 1, count: threads.length }));
 }
 
 export function projectKey(project: Pick<StudioProject, "path">) {
@@ -26,7 +26,9 @@ export function sidebarRows(projects: StudioProject[], { query, closed, archiveO
     .map((project) => ({ project, threads: found(project, false) }))
     .filter(({ threads }) => threads.length > 0)
     .toSorted((left, right) => right.threads[0].updatedAt - left.threads[0].updatedAt);
-  const rows = groups.flatMap(({ project, threads }): SidebarRow[] => {
+  const lonely = (project: StudioProject) => project.threads.filter((thread) => !thread.archived).length === 1;
+  const rows = groups.flatMap(({ project, threads }, index): SidebarRow[] => {
+    if (lonely(project)) return [{ kind: "thread", id: threads[0].id, parent: null, project, gap: index > 0 && !lonely(groups[index - 1].project), thread: threads[0], position: 1, count: 1 }];
     const id = projectKey(project);
     const open = Boolean(words) || !closed.has(id);
     return [{ kind: "project", id, project, open, count: threads.length }, ...(open ? threadRows(id, threads) : [])];

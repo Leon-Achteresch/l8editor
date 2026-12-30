@@ -1,13 +1,16 @@
-.studio-note-bar { display: flex; align-items: center; flex-shrink: 0; height: 32px; margin-top: 6px; border: 1px solid var(--l8-line); border-radius: var(--l8-radius-sm); background: var(--l8-plate); }
+.studio-note-bar { display: flex; align-items: center; flex-shrink: 0; height: 32px; overflow: hidden; scrollbar-gutter: stable; margin-top: 6px; border: 1px solid var(--l8-line); border-radius: var(--l8-radius-sm); background: var(--l8-plate); }
 .studio-note-head { display: flex; align-items: center; flex: 0 0 220px; gap: var(--l8-space-1); min-width: 0; height: 100%; padding-inline: 6px var(--l8-space-2); border-right: 1px solid var(--l8-line); color: var(--l8-ink-3); font-size: var(--l8-type-xs); }
 .studio-note-track { position: relative; flex: 1; min-width: 0; height: 100%; margin-inline: 10px; cursor: text; touch-action: none; }
 .studio-note-track::before { content: ""; position: absolute; inset: 0; margin: auto; height: 1px; background: var(--l8-line-strong); pointer-events: none; }
 .studio-note-track[data-disabled] { cursor: default; opacity: .5; }
+.studio-preview .layer-timeline-scroll { scrollbar-gutter: stable; }
+.studio-preview .track-timeline .layer-timeline-content { min-width: 0; }
 .studio-note-hint { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; color: var(--l8-ink-3); font-size: var(--l8-type-xs); white-space: nowrap; pointer-events: none; }
 .studio-note-hint { background: linear-gradient(var(--l8-plate), var(--l8-plate)) center / 210px 100% no-repeat; }
 .studio-note-playhead, .studio-note-hover { position: absolute; top: 4px; bottom: 4px; width: 1px; margin-left: -.5px; background: var(--l8-accent); pointer-events: none; }
 .studio-note-hover { background: var(--l8-ink-3); }
-.studio-note-hover > span { position: absolute; bottom: calc(100% + 8px); left: 50%; padding: 3px 6px; border: 1px solid var(--l8-line-strong); border-radius: var(--l8-radius-xs); background: var(--l8-float); color: var(--l8-ink); font: var(--l8-type-2xs)/1.2 var(--l8-font-mono); translate: -50%; }
+.studio-note-hover > span { position: absolute; top: 50%; left: 5px; padding: 3px 6px; border: 1px solid var(--l8-line-strong); border-radius: var(--l8-radius-xs); background: var(--l8-float); color: var(--l8-ink); font: var(--l8-type-2xs)/1 var(--l8-font-mono); translate: 0 -50%; }
+.studio-note-hover[data-late] > span { right: 5px; left: auto; }
 .studio-note-draft { position: absolute; top: 6px; bottom: 6px; width: 2px; margin-left: -1px; border-radius: var(--l8-radius-2xs); background: var(--l8-accent); pointer-events: none; }
 .studio-note-draft[data-range] { margin-left: 0; border: 1px solid var(--l8-accent); background: var(--l8-accent-soft); }
 .studio-note-anchor { position: absolute; bottom: 0; width: 0; height: 100%; pointer-events: none; }

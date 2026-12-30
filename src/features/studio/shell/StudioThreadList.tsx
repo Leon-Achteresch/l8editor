@@ -13,6 +13,7 @@ import { StudioThreadRow } from "./StudioThreadRow";
 import type { SidebarRow, StudioThreadListProps } from "./types/studio-sidebar";
 
 const ARCHIVED_TOAST = "studio-thread-archived";
+const hasGap = (row: SidebarRow) => (row.kind === "thread" && row.gap) || undefined;
 
 export function StudioThreadList({ rows, query, onOpenThread, onNewThread, onToggleProject, onToggleArchive }: StudioThreadListProps) {
   const tree = useRef<HTMLDivElement>(null);
@@ -60,14 +61,14 @@ export function StudioThreadList({ rows, query, onOpenThread, onNewThread, onTog
       menuOpen={menu === thread.id} renaming={renaming === thread.id} onOpen={() => void onOpenThread(thread.id)} onMenu={(open) => setMenu(open ? thread.id : null)}
       onMenuClosed={() => { if (renaming === null) focusTree(); }} onRename={() => { setMenu(null); setRenaming(thread.id); }}
       onRenamed={(title) => { setRenaming(null); tree.current?.focus(); if (title) void renameThread(thread.id, title); }}
-      onArchive={() => void archive(thread.id, !thread.archived)} onDelete={() => setDeleting(thread)} />;
+      onArchive={() => void archive(thread.id, !thread.archived)} onDelete={() => setDeleting(thread)} onNewThread={() => void onNewThread(thread.project)} />;
   };
   return <>
     <div ref={tree} className="studio-tree" role="tree" aria-label="Projekte und Chats" tabIndex={0} aria-activedescendant={cursorId ? rowId(cursorId) : undefined} onKeyDown={onKeyDown}>
       <div role="none" className="studio-tree-rows" style={windowed ? { height: virtualizer.getTotalSize() } : undefined}>
         {windowed
-          ? virtualizer.getVirtualItems().map((item) => <div key={item.key} role="none" className="studio-tree-slot" style={{ transform: `translateY(${item.start}px)` }}>{renderRow(rows[item.index])}</div>)
-          : rows.map((row) => <div key={row.id} role="none">{renderRow(row)}</div>)}
+          ? virtualizer.getVirtualItems().map((item) => <div key={item.key} role="none" className="studio-tree-slot" data-gap={hasGap(rows[item.index])} style={{ transform: `translateY(${item.start}px)` }}>{renderRow(rows[item.index])}</div>)
+          : rows.map((row) => <div key={row.id} role="none" data-gap={hasGap(row)}>{renderRow(row)}</div>)}
       </div>
     </div>
     <StudioDeleteDialog thread={deleting} onClose={() => setDeleting(null)} onClosed={focusTree} onDelete={(id) => { leaveRow(id); void deleteThread(id); }} />

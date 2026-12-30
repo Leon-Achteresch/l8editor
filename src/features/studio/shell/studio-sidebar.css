@@ -9,6 +9,7 @@
 .studio-tree:focus-visible { outline: none; }
 .studio-tree-rows { position: relative; }
 .studio-tree-slot { position: absolute; inset: 0 0 auto; }
+.studio-tree-rows > [data-gap] { padding-top: 8px; }
 .studio-tree-row { position: relative; display: flex; align-items: center; gap: var(--l8-space-2); height: 30px; padding: 0 10px 0 8px; border-radius: var(--l8-radius-sm); cursor: default; transition: background-color var(--l8-duration-fast); }
 .studio-tree-row:hover { background: var(--l8-key); color: var(--l8-ink); }
 .studio-tree-row[data-current] { background: var(--l8-key-active); color: var(--l8-ink); }
@@ -27,8 +28,9 @@
 .studio-project-row > .studio-tree-actions { top: 7px; }
 .studio-project-row[data-current] > .studio-tree-actions { top: 3px; }
 .studio-tree-row:is(:hover, :focus-within, [data-menu]) > .studio-tree-actions { opacity: 1; }
-.studio-tree-row:is(:hover, :focus-within, [data-menu]) > .studio-thread-note { visibility: hidden; }
+.studio-tree-row:is(:hover, :focus-within, [data-menu]) > .studio-thread-note, .studio-thread-row:is(:hover, :focus-within, [data-menu]) > .studio-project-missing { visibility: hidden; }
 
+.studio-thread-row[data-nested] { padding-left: 18px; }
 .studio-thread-state { flex-shrink: 0; width: 12px; height: 6px; }
 .studio-thread-state::before { content: ""; display: block; width: 6px; height: 6px; margin: 0 auto; border-radius: 50%; }
 .studio-thread-state[data-state=unread]::before { background: var(--l8-accent); }

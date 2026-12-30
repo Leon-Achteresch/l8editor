@@ -7,3 +7,7 @@
 .studio-preview-notice > strong { max-width: 340px; margin-top: var(--l8-space-2); color: var(--l8-ink); font-size: var(--l8-type-lg); font-weight: var(--l8-weight-strong); letter-spacing: -.015em; overflow-wrap: anywhere; }
 .studio-preview-notice > p { max-width: 320px; color: var(--l8-ink-3); font-size: var(--l8-type-sm); overflow-wrap: anywhere; }
 .studio-preview-notice > button { margin-top: var(--l8-space-3); }
+.studio-composition-select { display: flex; min-width: 0; }
+.studio-composition-select > [data-slot=select-trigger][data-studio-control=field] { width: auto; max-width: 240px; padding-left: 8px; border-color: transparent; background: transparent; color: var(--l8-ink); font-size: var(--l8-type-md); font-weight: var(--l8-weight-medium); }
+.studio-composition-select > [data-slot=select-trigger][data-studio-control=field]:hover:not(:disabled) { background: var(--l8-key); }
+[data-slot=select-content] .studio-scene-option { padding-left: var(--l8-space-3); color: var(--l8-ink-2); }

@@ -44,6 +44,9 @@ export function Editor() {
   useEffect(() => { stopPlayback(); }, [studio]);
   const visibleError = exportOpen || overviewOpen ? null : error;
   const hinted = useErrorHint(visibleError);
+  const [dismissed, setDismissed] = useState<string | null>(null);
+  if (dismissed !== null && dismissed !== visibleError && dismissed !== playbackError) setDismissed(null);
+  const dismiss = (message: string) => studio ? () => setDismissed(message) : undefined;
   const root = useRef<HTMLDivElement>(null);
   useBusyAttribute(root, running, busy);
   const [inputGuard] = useState(() => repeatedInputGuard(running.get));
@@ -79,8 +82,8 @@ export function Editor() {
         execute={execute}
       />
       <AnimatePresence initial={false}>
-        {playbackError && <EditorErrorNotice key="playback-error" error={playbackError} />}
-        {visibleError && !hinted && <EditorErrorNotice key="engine-error" error={visibleError} />}
+        {playbackError && playbackError !== dismissed && <EditorErrorNotice key="playback-error" error={playbackError} onDismiss={dismiss(playbackError)} />}
+        {visibleError && !hinted && visibleError !== dismissed && <EditorErrorNotice key="engine-error" error={visibleError} onDismiss={dismiss(visibleError)} />}
       </AnimatePresence>
       {dialogsWanted && <Suspense fallback={null}><LazyEditorDialogs workspace={workspace} /></Suspense>}
       <OlderBackupNotice project={snapshot?.project} execute={execute} />

@@ -34,14 +34,17 @@ it("names projects, chats, their state and a missing project file", () => {
   useStudioStore.setState({ runningThreadId: "schnitt", waitingThreadIds: ["logo"], activeThreadId: "schnitt" });
   render(<StudioSidebar onOpenThread={openThread} onNewThread={async (project) => useStudioStore.getState().newThread(project)} />);
   expect(row(/^Film, 2 Chats$/).getAttribute("aria-expanded")).toBe("true");
-  expect(row(/^Intro, 1 Chat, Projektdatei fehlt$/)).toBeTruthy();
+  expect(screen.queryByRole("treeitem", { name: /^Intro/ })).toBeNull();
+  expect(row(/^Logo, wartet auf dich, Projektdatei fehlt, /).textContent).toContain("Datei fehlt");
+  expect(row(/^Logo/).getAttribute("aria-level")).toBe("1");
   expect(row(/^Schnitt, arbeitet, /).getAttribute("aria-selected")).toBe("true");
   expect(row(/^Titel, ungelesen, /).getAttribute("aria-posinset")).toBe("2");
-  expect(within(row(/^Logo, wartet auf dich, /)).getByText("wartet auf dich")).toBeTruthy();
-  act(() => useStudioStore.setState({ waitingThreadIds: [], failedThreadIds: ["logo"] }));
-  expect(within(row(/^Logo, Fehler, /)).getByText("Fehler")).toBeTruthy();
-  act(() => useStudioStore.setState({ failedThreadIds: [], queuedThreadIds: ["logo"] }));
-  expect(within(row(/^Logo, eingereiht, /)).getByText("eingereiht")).toBeTruthy();
+  act(() => useStudioStore.setState({ waitingThreadIds: ["titel"] }));
+  expect(within(row(/^Titel, wartet auf dich, /)).getByText("wartet auf dich")).toBeTruthy();
+  act(() => useStudioStore.setState({ waitingThreadIds: [], failedThreadIds: ["titel"] }));
+  expect(within(row(/^Titel, Fehler, /)).getByText("Fehler")).toBeTruthy();
+  act(() => useStudioStore.setState({ failedThreadIds: [], queuedThreadIds: ["titel"] }));
+  expect(within(row(/^Titel, eingereiht, /)).getByText("eingereiht")).toBeTruthy();
 });
 
 it("walks, opens and folds the tree with the keyboard and keeps the keys from the editor", async () => {
@@ -61,6 +64,8 @@ it("walks, opens and folds the tree with the keyboard and keeps the keys from th
   await user.keyboard("{ArrowRight}{ArrowRight}");
   expect(cursor()).toMatch(/^Schnitt/);
   await user.keyboard("{End}");
+  expect(cursor()).toMatch(/^Logo/);
+  await user.keyboard("{ArrowLeft}");
   expect(cursor()).toMatch(/^Logo/);
   await user.keyboard("{Home}");
   expect(cursor()).toMatch(/^Film/);
@@ -136,6 +141,18 @@ it("starts a new video or a new chat in a project whose file still exists", asyn
   expect(screen.queryByRole("button", { name: "Neuer Chat in Intro" })).toBeNull();
   await user.click(screen.getByRole("button", { name: "Neues Video" }));
   expect(useStudioStore.getState().newThreadProject).toBeNull();
+});
+
+it("offers a new chat in the menu of a project that has only one", async () => {
+  const user = userEvent.setup();
+  act(() => useStudioStore.setState({ projects: [sampleProject("Film", FILM, [sampleThread("schnitt", FILM, 5, { title: "Schnitt" })]), sampleProject("Intro", INTRO, [sampleThread("logo", INTRO, 30, { title: "Logo" })], false)] }));
+  render(<StudioSidebar onOpenThread={openThread} onNewThread={async (project) => useStudioStore.getState().newThread(project)} />);
+  await user.click(within(row(/^Logo/)).getByRole("button", { name: "Aktionen für Logo" }));
+  expect(screen.queryByRole("menuitem", { name: "Neuer Chat im Projekt" })).toBeNull();
+  await user.keyboard("{Escape}");
+  await user.click(within(row(/^Schnitt/)).getByRole("button", { name: "Aktionen für Schnitt" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Neuer Chat im Projekt" }));
+  expect(useStudioStore.getState()).toMatchObject({ activeThreadId: null, newThreadProject: FILM });
 });
 
 it("searches, clears the search with Escape and explains empty, loading and failed lists", async () => {

@@ -26,7 +26,9 @@ export interface ProjectRow {
 export interface ThreadRow {
   kind: "thread";
   id: string;
-  parent: string;
+  parent: string | null;
+  project: StudioProject | null;
+  gap: boolean;
   thread: StudioThreadMeta;
   position: number;
   count: number;
@@ -72,6 +74,7 @@ export interface ThreadRowActions {
   onRenamed: (title: string | null) => void;
   onArchive: () => void;
   onDelete: () => void;
+  onNewThread: () => void;
 }
 
 export interface StudioThreadRowProps extends SidebarRowFrame, ThreadRowActions {
@@ -89,6 +92,7 @@ export interface StudioThreadMenuProps extends Pick<ThreadRowActions, "onMenu" |
   reachable: boolean;
   title: string;
   archived: boolean;
+  onNewThread?: () => void;
   onClosed: () => void;
 }
 

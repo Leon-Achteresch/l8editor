@@ -14,7 +14,7 @@ const query = new URLSearchParams(location.search);
 const kind = query.get("state") ?? "chats";
 useUiStore.getState().change({ theme: query.get("theme") === "dark" ? "dark" : "light", motion: query.get("motion") === "reduced" ? "reduced" : "system" });
 
-const engine = studioEngine({ empty: kind === "empty" });
+const engine = studioEngine({ empty: kind === "empty", scenes: kind === "scenes" });
 let projects = studioProjects(kind);
 const patchThread = (id: string, patch: object) => {
   projects = projects.map((project) => ({ ...project, threads: project.threads.map((thread) => thread.id === id ? { ...thread, ...patch } : thread) }));

@@ -34,7 +34,7 @@ export function useThreadTree({ rows, query, tree, activeThreadId, rowId, onOpen
     else onToggle(row);
   };
   const collapse = () => {
-    if (row?.kind === "thread") goTo(row.parent);
+    if (row?.kind === "thread") { if (row.parent) goTo(row.parent); }
     else if (row?.open) onToggle(row);
   };
   const activate = () => {

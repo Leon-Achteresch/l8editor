@@ -4,13 +4,13 @@ import { GuideProfilesPopover } from "./guides/GuideProfilesPopover";
 import type { ViewerHeadingProps } from "./types/composition-viewer";
 import "./viewer-heading.css";
 
-export function ViewerHeading({ comp, pin, busy, execute, generation, revision }: ViewerHeadingProps) {
+export function ViewerHeading({ comp, pin, busy, execute, generation, revision, title }: ViewerHeadingProps) {
   return <div className="composition-heading">
     {pin && pin.comp !== comp?.id ? <div className="viewer-context" aria-live="polite">
       <div><small>Vorschau</small><h2 title={pin.name}>{pin.name}</h2></div>
       <div><small>Bearbeitung</small><p title={comp?.name}>{comp?.name ?? "Keine Komposition"}</p></div>
     </div> : <>
-      <h2 title={comp?.name}>{comp?.name ?? "Komposition"}</h2>
+      {title ?? <h2 title={comp?.name}>{comp?.name ?? "Komposition"}</h2>}
       <span>{comp ? `${comp.width} × ${comp.height} · ${Number(comp.frameRate.toFixed(2))} fps` : "Vorschau"}</span>
       {comp && execute && <GuideProfilesPopover key={`${generation}:${comp.id}`} target={comp} generation={generation} revision={revision} busy={busy} execute={execute} />}
     </>}

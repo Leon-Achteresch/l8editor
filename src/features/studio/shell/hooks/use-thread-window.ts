@@ -6,6 +6,7 @@ import type { SidebarRow } from "../types/studio-sidebar";
 
 const WINDOW_THRESHOLD = 80;
 const ROW_HEIGHTS = { project: 34, archive: 34, thread: 30 } as const;
+const GAP = 8;
 
 export function useThreadWindow(rows: SidebarRow[], cursor: number, tree: RefObject<HTMLDivElement | null>) {
   const windowed = rows.length > WINDOW_THRESHOLD;
@@ -17,7 +18,7 @@ export function useThreadWindow(rows: SidebarRow[], cursor: number, tree: RefObj
     enabled: windowed,
     count: rows.length,
     getScrollElement: () => tree.current,
-    estimateSize: (index) => ROW_HEIGHTS[rows[index].kind],
+    estimateSize: (index) => { const row = rows[index]; return ROW_HEIGHTS[row.kind] + (row.kind === "thread" && row.gap ? GAP : 0); },
     getItemKey: (index) => rows[index].id,
     rangeExtractor, overscan: 8, paddingEnd: 8, useFlushSync: false,
   });

@@ -10,6 +10,8 @@ import { PreviewControls } from "@/editor/viewer/PreviewControls";
 import { useStudioStore } from "../lib/studio-store";
 import { useNoteEditor } from "./hooks/use-note-editor";
 import { usePicturePin } from "./hooks/use-picture-pin";
+import { studioCompositions } from "./lib/studio-compositions";
+import { StudioCompositionSelect } from "./StudioCompositionSelect";
 import { StudioNoteBar } from "./StudioNoteBar";
 import { StudioNotePins } from "./StudioNotePins";
 import type { StudioWorkspaceProps } from "./types/studio-preview";
@@ -33,6 +35,9 @@ export function StudioPreviewWorkspace({ workspace, timelineSession }: StudioWor
   const allNotes = useStudioStore((state) => state.draft.notes);
   const notes = useMemo(() => allNotes.filter((note) => note.comp === comp?.id), [allNotes, comp?.id]);
   const numbers = useMemo(() => new Map(allNotes.map((note, index) => [note.id, index + 1])), [allNotes]);
+  const items = snapshot?.project.items;
+  const compositions = useMemo(() => studioCompositions(items), [items]);
+  const choosable = comp && compositions.videos.length + compositions.scenes.length > 1;
   const pin = usePicturePin(root, { comp: comp?.id ?? 0, shown: !pinnedAway, active: editor.edited !== null, width: comp?.width ?? 1, height: comp?.height ?? 1, onPin: editor.change });
   const scale = { duration: Math.max(comp?.duration ?? 1, 0.001), frameRate: comp?.frameRate || 30 };
   const place = { clock: previewClock ?? clock, time };
@@ -42,7 +47,8 @@ export function StudioPreviewWorkspace({ workspace, timelineSession }: StudioWor
         <section className="composition-panel studio-panel" aria-label="Kompositionsvorschau">
           <CompositionViewer generation={projectGeneration} revision={previewRevision} comp={comp ?? null} pin={snapshot?.viewerPin} frame={frame} busy={busy} playback={surface}
             onCreate={create} onDemo={demo} layers={scrub?.active ? [] : snapshot?.viewer ?? []} selectedLayers={snapshot?.project.selectedLayers ?? []} time={time} execute={execute}
-            cutTool={cutTool} layerTree={snapshot?.layer?.properties} />
+            cutTool={cutTool} layerTree={snapshot?.layer?.properties}
+            title={choosable ? <StudioCompositionSelect {...compositions} comp={comp.id} disabled={busy} onOpen={(id) => void execute("comp.open", { comp: id })} /> : undefined} />
           <PreviewControls pinnedAway={pinnedAway} comp={comp ?? null} {...place} busy={busy} playing={playing} execute={execute} onPlayback={togglePlayback}
             recording={<RecordingPopover key={`recording:${projectGeneration}`} open={recordingOpen} onOpenChange={setRecordingOpen} comp={comp?.id ?? null} time={time} busy={busy} playing={playing} preparing={surface.preparing} clock={clock} execute={execute} onPlayback={togglePlayback} />} />
         </section>

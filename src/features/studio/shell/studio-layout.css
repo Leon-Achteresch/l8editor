@@ -15,3 +15,5 @@
 .studio-preview-pane > * { flex: 1 1 auto; min-width: 0; min-height: 0; }
 .studio-conversation-pane + .studio-preview-pane { position: absolute; inset: 0; z-index: 2; background: var(--l8-ground); }
 .app-workspace-shell .editor:has(> .studio-workspace) { height: calc(100dvh - var(--app-header-height)); min-height: 0; }
+.editor:has(> .studio-workspace) { position: relative; }
+.editor:has(> .studio-workspace) > .editor-error { position: absolute; top: 8px; left: 50%; z-index: 30; width: min(620px, 100% - 24px); margin: 0; box-shadow: var(--l8-shadow-float); translate: -50%; }
