@@ -14,6 +14,7 @@ import { studioCompositions } from "./lib/studio-compositions";
 import { StudioCompositionSelect } from "./StudioCompositionSelect";
 import { StudioNoteBar } from "./StudioNoteBar";
 import { StudioNotePins } from "./StudioNotePins";
+import { StudioVideoLength } from "./StudioVideoLength";
 import type { StudioWorkspaceProps } from "./types/studio-preview";
 
 const STAGE_HEIGHT = { defaultSize: "62%", minSize: 240 } as const;
@@ -50,7 +51,7 @@ export function StudioPreviewWorkspace({ workspace, timelineSession }: StudioWor
             cutTool={cutTool} layerTree={snapshot?.layer?.properties}
             title={choosable ? <StudioCompositionSelect {...compositions} comp={comp.id} disabled={busy} onOpen={(id) => void execute("comp.open", { comp: id })} /> : undefined} />
           <PreviewControls pinnedAway={pinnedAway} comp={comp ?? null} {...place} busy={busy} playing={playing} execute={execute} onPlayback={togglePlayback}
-            recording={<RecordingPopover key={`recording:${projectGeneration}`} open={recordingOpen} onOpenChange={setRecordingOpen} comp={comp?.id ?? null} time={time} busy={busy} playing={playing} preparing={surface.preparing} clock={clock} execute={execute} onPlayback={togglePlayback} />} />
+            recording={<>{comp && <StudioVideoLength seconds={comp.duration} frameRate={comp.frameRate} />}<RecordingPopover key={`recording:${projectGeneration}`} open={recordingOpen} onOpenChange={setRecordingOpen} comp={comp?.id ?? null} time={time} busy={busy} playing={playing} preparing={surface.preparing} clock={clock} execute={execute} onPlayback={togglePlayback} /></>} />
         </section>
         <StudioNoteBar editor={editor} notes={notes} numbers={numbers} {...place} {...scale} disabled={!comp || pinnedAway} />
       </ResizablePanel>

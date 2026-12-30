@@ -28,3 +28,8 @@ export interface StudioPreviewNoticeProps {
   onOpen: (path: string) => void;
   onShowVideo?: () => void;
 }
+
+export interface StudioVideoLengthProps {
+  seconds: number;
+  frameRate: number;
+}
