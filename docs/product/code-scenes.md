@@ -108,6 +108,11 @@ Nachrichten über den `MessagePort` (Typen in `src/features/studio/stage/types/s
   erlaubt das Startskript über seine Prüfsumme statt über eine Nonce: Eine Nonce könnte die Szene auslesen und
   damit in einem eigenen `srcdoc`-Rahmen Skripte starten, denn `frame-src 'none'` gilt für `srcdoc` nicht.
   Nur das Startskript selbst kann dort laufen. Es sperrt dann zuerst die Brücken, CSP und Abschottung gelten weiter.
+- `window.webkit` lässt sich in WebKit nicht ersetzen. `boot.js` sperrt deshalb dort `messageHandlers` am Prototyp.
+- WebKit wendet die CSP nicht auf `<link rel="preconnect">` an: Es öffnet damit eine Verbindung zu einem beliebigen
+  Rechner und verrät dessen Namen, ohne dass eine Anfrage folgt. `boot.js` und die HTML-Flächen lehnen `<link>`
+  deshalb ab. Das ist nur eine erste Hürde nach bestem Bemühen, keine Grenze wie CSP und Abschottung: Wer es
+  darauf anlegt, findet womöglich einen anderen Weg, ein solches Element zu erzeugen.
 - Auf dem Mac bremst das System verdeckte Fenster stark. Solange ein Auftrag läuft, spielt die App dort
   deshalb einen kaum hörbaren Ton (`keep-awake.ts`) und schließt ihn danach immer.
 - Meldet sich eine Szene 90 s nicht, wird der Rahmen entfernt und die KI bekommt eine Fehlermeldung.

@@ -19,5 +19,5 @@ export function sceneSource(code: string): string {
   if (!named && !DEFAULT_VALUE.test(code)) throw new SceneProblem(NO_ENTRY);
   const body = named ? code.replace(DEFAULT_FUNCTION, "$1$2") : code.replace(DEFAULT_VALUE, "$1__entry.scene = ");
   const entry = named ? `\n;__entry.scene = ${named[3]};` : "\n;";
-  return `(function (__entry) { "use strict"; ${body}${entry}\n})\n//# sourceURL=${SCENE_FILE}`;
+  return `(function (__entry, console) { "use strict"; ${body}${entry}\n})\n//# sourceURL=${SCENE_FILE}`;
 }

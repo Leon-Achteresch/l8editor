@@ -125,7 +125,7 @@ Bei `transparent: true` werden Hohlkehle und Boden von selbst zum Schattenfänge
 - Zahlen, die zählen: `font-variant-numeric:tabular-nums`.
 - `data-name="Titel"` benennt einen Block für die Raumtabelle.
 - Schriften: Inter 400 bis 800 ist da, weitere über das Feld `fonts`. Bilder: `<img src="${media.foto.url}">`. Große Bilder als `<img>`, nicht als CSS-Hintergrund, sonst fehlen sie auf manchen Rechnern im ersten Bild.
-- Nicht möglich: `<script>`, `<video>`, `<canvas>`, CSS-Animationen, Adressen im Netz.
+- Nicht möglich: `<script>`, `<link>`, `<video>`, `<canvas>`, CSS-Animationen, Adressen im Netz.
 
 ## Ton
 

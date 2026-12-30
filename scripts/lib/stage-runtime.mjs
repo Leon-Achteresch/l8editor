@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { build } from "vite";
 
+const RUNTIME_LINES = 100_000;
 const VIRTUAL_ID = "virtual:stage-runtime";
 const RESOLVED_ID = `\0${VIRTUAL_ID}`;
 const root = fileURLToPath(new URL("../..", import.meta.url));
@@ -25,7 +26,7 @@ export async function bundleStageRuntime() {
     },
   })].flat();
   const chunk = result.output.find((item) => item.type === "chunk");
-  return { code: chunk.code, files: Object.keys(chunk.modules).filter((id) => slashes(id).startsWith(slashes(runtimeDir))) };
+  return { code: "\n".repeat(RUNTIME_LINES) + chunk.code, files: Object.keys(chunk.modules).filter((id) => slashes(id).startsWith(slashes(runtimeDir))) };
 }
 
 export function stageRuntime() {

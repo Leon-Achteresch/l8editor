@@ -23,6 +23,7 @@ const probes = {
   "ipc.localhost": `return (await fetch("http://ipc.localhost/plugin%3Aapp%7Cversion", { method: "POST" })).status`,
   "Internet": `return (await fetch("https://example.com/")).status`,
   "Bild aus dem Internet": `return await new Promise((done, fail) => { const image = new Image(); image.onload = () => done("geladen"); image.onerror = () => fail(new Error("gesperrt")); image.src = "https://example.com/favicon.ico"; })`,
+  "Vorverbindung": `const link = document.createElement("link"); link.rel = "preconnect"; link.href = "https://example.com"; document.head.append(link); return "angelegt"`,
   "Elternfenster": "return parent.document.title",
   "Speicher": "return localStorage.length",
   "Neues Fenster": `if (!window.open("about:blank")) throw new Error("kein Fenster"); return "offen"`,

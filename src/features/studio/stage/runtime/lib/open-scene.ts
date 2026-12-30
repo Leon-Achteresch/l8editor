@@ -32,7 +32,7 @@ const WRONG_RESULT = "Die Szene muss eine Funktion je Bild zurückgeben: return 
 const strictMotion = strictNames({ ...motion, ease: strictNames(motion.ease, "motion.ease") }, "motion");
 
 export const openScene: OpenScene = async (job, log) => {
-  forwardConsole(console, log);
+  const sceneConsole = forwardConsole(console, log);
   const clock = fixClock(globalThis);
   const canvas = document.createElement("canvas");
   const picture = createPicture(canvas);
@@ -68,7 +68,7 @@ export const openScene: OpenScene = async (job, log) => {
   const authorCamera = createAuthorCamera({ state, camera, time: () => now, width: job.width, height: job.height, fps: job.fps, track: job.camera, restBox: (object) => (settingUp ? new THREE.Box3().setFromObject(object, true) : restBox(object)) });
   authorCamera.orbit();
   const stage = createAuthorStage({ state, scene, camera: authorCamera, overlays, composers, isSettingUp: () => settingUp });
-  const run = await compileScene(job.code);
+  const run = await compileScene(job.code, sceneConsole);
   const { width, height, fps, duration } = job;
   const result = await run({ THREE, stage, kit: createKit(context), motion: strictMotion, media: library.media, width, height, fps, duration });
   if (result !== undefined && result !== null && typeof result !== "function") throw new Error(WRONG_RESULT);
