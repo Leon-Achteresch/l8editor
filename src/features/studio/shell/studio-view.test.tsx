@@ -26,7 +26,7 @@ import { LazyStudioPanels } from "./LazyStudioPanels";
 
 vi.mock("../chat/StudioConversation", async () => {
   const { MotionTextarea } = await import("@/components/interaction/MotionTextarea");
-  return { StudioConversation: () => <><p>Antwort der KI</p><MotionTextarea aria-label="Nachricht" /></> };
+  return { StudioConversation: () => <><p>Antwort der KI</p><div className="studio-composer"><MotionTextarea aria-label="Nachricht" /></div></> };
 });
 const playback = vi.hoisted(() => {
   const listeners = new Set<() => void>();
@@ -232,11 +232,77 @@ it("folds the chat list with Ctrl+B, also from the composer, and keeps the typed
   expect(screen.getByRole("textbox", { name: "Nachricht" })).toBe(composer);
   expect(composer).toHaveProperty("value", "Mach es kürzer");
   expect(screen.getByRole("button", { name: "Chatliste" }).getAttribute("aria-pressed")).toBe("false");
-  expect(JSON.parse(localStorage.getItem("l8editor:studio-layout") ?? "{}").state).toEqual({ sidebar: false, preview: true });
+  expect(JSON.parse(localStorage.getItem("l8editor:studio-layout") ?? "{}").state).toEqual({ sidebar: false, preview: true, timeline: true });
   await user.click(screen.getByRole("button", { name: "Chatliste" }));
   act(() => screen.getByRole("tree", { name: "Projekte und Chats" }).focus());
   await user.keyboard("{Control>}b{/Control}");
   expect(document.activeElement).toBe(screen.getByRole("region", { name: "Gespräch" }));
+});
+
+it("wears its own colours only while the studio is shown", async () => {
+  const user = userEvent.setup();
+  await openStudio();
+  expect(document.documentElement.dataset.view).toBe("studio");
+  await user.click(screen.getByRole("button", { name: "Editor" }));
+  await screen.findByRole("tab", { name: /Effekte/ });
+  expect(document.documentElement.dataset.view).toBeUndefined();
+});
+
+it("keeps settings and commands within reach when the chat list is hidden", async () => {
+  const user = userEvent.setup();
+  await openStudio();
+  expect(within(screen.getByRole("navigation", { name: "Chatliste" })).getByRole("button", { name: "Einstellungen" })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Chatliste" }));
+  expect(screen.getAllByRole("button", { name: "Einstellungen" })).toHaveLength(1);
+  expect(screen.getAllByRole("button", { name: "Befehle suchen …" })).toHaveLength(1);
+});
+
+it("writes into the message field as soon as the user types", async () => {
+  await openStudio();
+  const composer = screen.getByRole("textbox", { name: "Nachricht" });
+  const tree = screen.getByRole("tree", { name: "Projekte und Chats" });
+  act(() => tree.focus());
+  fireEvent.keyDown(tree, { key: "a", ctrlKey: true });
+  fireEvent.keyDown(tree, { key: "ArrowDown" });
+  expect(document.activeElement).toBe(tree);
+  fireEvent.keyDown(tree, { key: "m" });
+  expect(document.activeElement).toBe(composer);
+});
+
+it("steps through the chats with Alt and the arrow keys", async () => {
+  await openStudio();
+  const conversation = screen.getByRole("region", { name: "Gespräch" });
+  fireEvent.keyDown(conversation, { key: "ArrowDown", altKey: true });
+  await waitFor(() => expect(activeChat()).toBe("logo"));
+  fireEvent.keyDown(conversation, { key: "ArrowDown", altKey: true });
+  await settle();
+  expect(activeChat()).toBe("logo");
+  fireEvent.keyDown(conversation, { key: "ArrowUp", altKey: true });
+  await waitFor(() => expect(activeChat()).toBe("schnitt"));
+});
+
+it("fills the window with the video and brings conversation and timeline back", async () => {
+  const user = userEvent.setup();
+  await openStudio();
+  const conversation = screen.getByRole("region", { name: "Gespräch" });
+  expect(screen.getByRole("separator", { name: "Höhe Timeline" })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Video maximieren" }));
+  await waitFor(() => expect(conversation.hasAttribute("inert")).toBe(true));
+  expect(screen.queryByRole("separator", { name: "Höhe Timeline" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Video verkleinern" }));
+  await waitFor(() => expect(conversation.hasAttribute("inert")).toBe(false));
+  expect(screen.getByRole("separator", { name: "Höhe Timeline" })).toBeTruthy();
+});
+
+it("shows the versions as pictures and returns to the video when it plays", async () => {
+  const user = userEvent.setup();
+  await openStudio();
+  const thread = { ...sampleThread("schnitt", FILM, 5), transcript: { messages: [], pendingResults: [], local: false }, queue: [], answers: [], versions: [{ id: "v1", number: 1, createdAt: NOW, end: 2, image: null }] };
+  act(() => useStudioStore.setState({ threads: { schnitt: thread } }));
+  await user.click(screen.getByRole("button", { name: /^Versionen/ }));
+  expect(within(screen.getByRole("list", { name: "Versionen" })).getByRole("button", { name: /Version 1/ })).toBeTruthy();
+  act(() => playback.set(true));
+  await waitFor(() => expect(screen.queryByRole("list", { name: "Versionen" })).toBeNull());
 });
 
 it("covers the conversation with the preview only on demand in a narrow window", async () => {

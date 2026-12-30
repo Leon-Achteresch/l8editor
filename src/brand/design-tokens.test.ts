@@ -10,6 +10,9 @@ const themes = {
   light: css.slice(css.indexOf(":root {"), css.indexOf(".dark {")),
   dark: css.slice(css.indexOf(".dark {"), css.indexOf(":root, .dark")),
 };
+const studioLight = css.indexOf(":root[data-view=studio] {");
+const studioDark = css.indexOf(":root.dark[data-view=studio] {");
+Object.assign(themes, { "studio light": themes.light + css.slice(studioLight, studioDark), "studio dark": themes.dark + css.slice(studioDark) });
 
 const surfaces = ["ground", "plate", "well", "key", "key-hover", "float"];
 

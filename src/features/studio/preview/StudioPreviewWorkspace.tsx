@@ -1,6 +1,5 @@
 import { useEffect, useEffectEvent, useMemo, useRef } from "react";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
-import { usePersistedLayout } from "@/editor/layout/hooks/use-persisted-layout";
 import { RecordingPopover } from "@/editor/recording/RecordingPopover";
 import { TimelineWorkspace } from "@/editor/timeline/TimelineWorkspace";
 import { useTimelineCutTool } from "@/editor/timeline/hooks/use-timeline-cut-tool";
@@ -8,6 +7,8 @@ import { TimelineViewContext } from "@/editor/timeline/lib/timeline-view-context
 import { CompositionViewer } from "@/editor/viewer/CompositionViewer";
 import { PreviewControls } from "@/editor/viewer/PreviewControls";
 import { useStudioStore } from "../lib/studio-store";
+import { useStudioColumns } from "../shell/hooks/use-studio-columns";
+import { usePanelSize } from "../shell/hooks/use-panel-size";
 import { useNoteEditor } from "./hooks/use-note-editor";
 import { usePicturePin } from "./hooks/use-picture-pin";
 import { studioCompositions } from "./lib/studio-compositions";
@@ -27,7 +28,8 @@ export function StudioPreviewWorkspace({ workspace, timelineSession }: StudioWor
     surface, clock, cache, previewClock, commands, runCommand, recordingOpen, setRecordingOpen, addonDialog,
   } = workspace;
   const root = useRef<HTMLDivElement>(null);
-  const rows = usePersistedLayout("l8-studio-layout-rows");
+  const { timeline } = usePanelSize();
+  const rows = useStudioColumns(timeline ? ["studio-preview-stage", "studio-preview-timeline"] : ["studio-preview-stage"], "l8-studio-layout-rows");
   const time = snapshot?.project.time ?? 0;
   const cutTool = useTimelineCutTool({ comp: comp ?? null, busy: timelineBusy, execute, time, view: VIEW });
   const stopPlayback = useEffectEvent(() => { if (playing) togglePlayback("stop"); });
@@ -55,14 +57,14 @@ export function StudioPreviewWorkspace({ workspace, timelineSession }: StudioWor
         </section>
         <StudioNoteBar editor={editor} notes={notes} numbers={numbers} {...place} {...scale} disabled={!comp || pinnedAway} />
       </ResizablePanel>
-      <ResizableHandle className="studio-layout-separator" aria-label="Höhe Timeline" />
+      {timeline && <><ResizableHandle className="studio-layout-separator" aria-label="Höhe Timeline" />
       <ResizablePanel id="studio-preview-timeline" {...TIMELINE_HEIGHT} className="studio-preview-timeline">
         <TimelineViewContext value={timelineSession.states}>
           <TimelineWorkspace key={`${timelineSession.generation}:${comp?.id ?? "empty"}`} view={VIEW} onViewChange={() => {}} commands={commands} onCommand={runCommand} cutTool={cutTool}
             onTemplates={addonDialog.browse} revision={previewRevision} comp={comp ?? null} time={time} selectedLayers={snapshot?.project.selectedLayers ?? []} selectedKeys={snapshot?.project.selectedKeys}
             busy={timelineBusy} scrub={scrub} execute={execute} clock={clock} cache={cache} />
         </TimelineViewContext>
-      </ResizablePanel>
+      </ResizablePanel></>}
     </ResizablePanelGroup>
     {comp && <StudioNotePins stage={pin.stage} notes={notes} numbers={numbers} edited={editor.edited} {...place} {...scale} width={comp.width} height={comp.height} />}
   </div>;

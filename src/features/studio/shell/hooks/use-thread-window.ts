@@ -5,7 +5,7 @@ import type { Range } from "@tanstack/react-virtual";
 import type { SidebarRow } from "../types/studio-sidebar";
 
 const WINDOW_THRESHOLD = 80;
-const ROW_HEIGHTS = { project: 36, archive: 36, thread: 30 } as const;
+const ROW_HEIGHTS = { project: 40, archive: 40, thread: 32 } as const;
 const GAP = 8;
 
 export function useThreadWindow(rows: SidebarRow[], cursor: number, tree: RefObject<HTMLDivElement | null>) {

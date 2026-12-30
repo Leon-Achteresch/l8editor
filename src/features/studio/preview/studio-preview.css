@@ -2,7 +2,7 @@
 .studio-preview-stage, .studio-preview-timeline { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .studio-preview-stage > .composition-panel, .studio-preview-timeline > .timeline-workspace { flex: 1 1 auto; min-height: 0; }
 .studio-preview .timeline-panel-tabs { display: none; }
-.studio-preview-stage > .composition-panel { grid-template-rows: var(--l8-panel-bar) minmax(0, 1fr) 48px; border-bottom: 0; border-radius: var(--l8-radius-lg) var(--l8-radius-lg) 0 0; }
+.studio-preview-stage > .composition-panel { grid-template-rows: var(--l8-panel-bar) minmax(0, 1fr) 48px; }
 .studio-preview .composition-panel > .viewer { border-block: 0; background: var(--l8-stage); }
 .studio-preview .canvas-color > span { display: none; }
 .studio-preview .composition-panel > .preview-controls { position: relative; justify-self: stretch; gap: var(--l8-space-1); padding: 0 var(--l8-space-2) 0 14px; pointer-events: none; }

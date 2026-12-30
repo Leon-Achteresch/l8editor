@@ -1,20 +1,23 @@
-.studio-workspace { padding-top: 2px; }
+.editor-workspace.studio-workspace { padding: 0; }
+.studio-workspace .studio-panel { border: 0; border-radius: 0; background: var(--l8-plate); }
 .studio-layout { position: relative; flex: 1; }
 .studio-layout > .studio-layout-columns { position: absolute; inset: 0; }
-.studio-layout-pane { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.studio-layout-pane > * { flex: 1 1 auto; min-width: 0; min-height: 0; }
-.studio-layout .studio-layout-separator { z-index: 1; flex: 0 0 6px; width: 6px; background: transparent; }
-.studio-layout .studio-layout-separator[aria-orientation=horizontal] { width: 100%; height: 6px; }
-.studio-layout .studio-layout-separator::before { content: ""; position: absolute; inset: 0; margin: auto; width: 2px; height: 32px; border-radius: var(--l8-radius-pill); background: var(--l8-line-strong); opacity: 0; transition: opacity var(--l8-duration-fast) var(--l8-ease-out), background-color var(--l8-duration-fast) var(--l8-ease-out); }
-.studio-layout .studio-layout-separator[aria-orientation=horizontal]::before { width: 32px; height: 2px; }
-.studio-layout .studio-layout-separator:is([data-separator=hover], [data-separator=active], [data-separator=focus])::before { opacity: 1; }
-.studio-layout .studio-layout-separator:is([data-separator=active], [data-separator=focus])::before { background: var(--l8-accent); }
+.studio-layout-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.studio-layout-pane > * { min-width: 0; min-height: 0; }
+.studio-sidebar-pane { display: flex; flex: 1; flex-direction: column; background: var(--sidebar); }
+.studio-main { position: relative; display: flex; flex: 1; flex-direction: column; }
+.studio-conversation-pane { flex: 1; min-height: 0; user-select: text; }
 .studio-sidebar-pane:focus, .studio-conversation-pane:focus { outline: none; }
-.studio-conversation-pane { user-select: text; }
-.studio-preview-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.studio-preview-pane { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
 .studio-preview-pane > * { flex: 1 1 auto; min-width: 0; min-height: 0; }
-.studio-conversation-pane + .studio-preview-pane { position: absolute; inset: 0; z-index: 2; background: var(--l8-ground); }
-.app-workspace-shell .editor:has(> .studio-workspace) { height: calc(100dvh - var(--app-header-height)); min-height: 0; }
-.editor:has(> .studio-workspace) { position: relative; }
-.editor:has(> .studio-workspace) > .editor-errors { position: absolute; top: 8px; left: 50%; z-index: 30; display: grid; gap: 6px; width: min(620px, 100% - 24px); translate: -50%; }
-.editor-errors > .editor-error { margin: 0; box-shadow: var(--l8-shadow-float); }
+.studio-main > .studio-preview-pane { position: absolute; inset: 0; z-index: 2; background: var(--l8-ground); }
+.studio-preview-pane[data-maximized] { position: fixed; inset: 0; z-index: 10; background: var(--l8-ground); animation: studio-grow var(--l8-duration-base) var(--l8-ease-out); }
+.studio-layout .studio-layout-separator { z-index: 3; flex: 0 0 1px; width: 1px; background: var(--l8-line); transition: background-color var(--l8-duration-fast) var(--l8-ease-out); }
+.studio-layout .studio-layout-separator[aria-orientation=horizontal] { width: 100%; height: 1px; }
+.studio-layout .studio-layout-separator::before { content: ""; position: absolute; inset: 0; background: var(--l8-accent); opacity: 0; transition: opacity var(--l8-duration-fast) var(--l8-ease-out); }
+.studio-layout .studio-layout-separator[aria-orientation=vertical]::before { inset-inline: -1px; }
+.studio-layout .studio-layout-separator[aria-orientation=horizontal]::before { inset-block: -1px; }
+.studio-layout .studio-layout-separator:is([data-separator=active], [data-separator=focus])::before { opacity: 1; }
+.studio-layout .studio-layout-separator[data-separator=hover] { background: var(--l8-field-line-hover); }
+@keyframes studio-grow { from { opacity: 0; scale: .985; } }
+@media (prefers-reduced-motion: reduce) { .studio-preview-pane[data-maximized] { animation: none; } }

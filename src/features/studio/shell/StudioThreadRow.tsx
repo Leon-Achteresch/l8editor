@@ -1,4 +1,4 @@
-import { FileWarning } from "lucide-react";
+import { FileWarning, Film } from "lucide-react";
 import { fullTime, shortAge } from "./lib/relative-time";
 import { THREAD_STATE_LABELS } from "./lib/thread-state";
 import { StudioThreadMenu } from "./StudioThreadMenu";
@@ -16,7 +16,7 @@ export function StudioThreadRow({ id, row, state, now, cursor, active, menuOpen,
     title={renaming ? undefined : [thread.title, project?.name, fullTime(thread.updatedAt)].filter(Boolean).join("\n")}
     onClick={() => { onFocusRow(); if (!renaming) onOpen(); }} onDoubleClick={() => { if (!renaming) onRename(); }}
     onContextMenu={(event) => { event.preventDefault(); onFocusRow(); onMenu(true); }}>
-    <StudioThreadState state={state} />
+    {project && !state ? <Film className="studio-tree-icon" aria-hidden="true" /> : <StudioThreadState state={state} />}
     {renaming ? <StudioThreadTitleField title={thread.title} onDone={onRenamed} /> : <>
       <span className="studio-tree-title">{thread.title}</span>
       {missing ? <span className="studio-project-missing"><FileWarning size={12} aria-hidden="true" />Datei fehlt</span> : <span className="studio-thread-note">{note}</span>}
