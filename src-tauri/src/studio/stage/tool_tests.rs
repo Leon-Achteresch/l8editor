@@ -315,7 +315,7 @@ fn a_used_camera_survives_a_restart() {
     assert!(front.last_job().camera.unwrap() != used, "without the kept camera the object would jump");
     let told = front.scene("preview", json!({"times": [0], "camera": {"item": item, "from": 0.25}})).unwrap();
     assert!(told.contains("neu gelöst"), "{told}");
-    front.scene("preview", json!({"times": [0], "camera": null})).unwrap();
+    front.scene("preview", json!({"times": [0], "clear": ["camera"]})).unwrap();
     assert!(front.last_job().camera.is_none());
 }
 

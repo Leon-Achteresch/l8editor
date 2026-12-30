@@ -74,7 +74,7 @@ fn edited(mut code: String, edits: &[Value]) -> Result<String, String> {
 }
 
 fn is_removed(input: &Value, key: &str) -> bool {
-    input.get(key).is_some_and(Value::is_null)
+    list(input, "clear").iter().any(|name| name == key)
 }
 
 fn side(input: &Value, key: &str, before: Option<u32>) -> Result<Option<u32>, String> {
@@ -129,7 +129,7 @@ impl Scene {
         }
         if is_removed(input, "camera") {
             scene.camera = None;
-        } else if let Some(wish) = input.get("camera") {
+        } else if let Some(wish) = input.get("camera").filter(|wish| !wish.is_null()) {
             scene.camera = Some(camera(wish)?);
         }
         Ok(scene)

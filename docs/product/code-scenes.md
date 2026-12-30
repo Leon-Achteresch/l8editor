@@ -87,7 +87,7 @@ Nachrichten über den `MessagePort` (Typen in `src/features/studio/stage/types/s
   Der Ton liegt als eigene Ebene darunter und ist mit dem Bild gruppiert.
 - Eine übernommene Kamera liegt in `<hash>.json`. Solange Video, `from`, Bildrate und Länge passen, nimmt ein neuer
   Lauf genau diese Kamera; sonst löst er neu und weist darauf hin, dass sich Ursprung und Maßstab verschieben können.
-- `width`, `height` und `camera` verschwinden mit `null` wieder.
+- `clear: ["width", "height", "camera"]` entfernt diese Einstellungen wieder. Ein leeres Feld (`null`) ändert nichts.
 - Vor dem Rechnen prüft Rust den freien Platz (geschätzte Größe plus 1 GB). Ist der Ordner `Szenen` größer als 5 GB,
   steht das als Hinweis im Ergebnis. Gelöscht wird nie von selbst.
 - Scheitert das Einsetzen, nimmt `host.change` alle Teilschritte zurück. Wird mittendrin gestoppt, setzt die Engine
@@ -107,6 +107,7 @@ Nachrichten über den `MessagePort` (Typen in `src/features/studio/stage/types/s
 - Bevor Szenencode läuft, sperrt `boot.js` die Brücken der App (`chrome.webview`, `webkit`) und WebRTC. Die CSP
   erlaubt das Startskript über seine Prüfsumme statt über eine Nonce: Eine Nonce könnte die Szene auslesen und
   damit in einem eigenen `srcdoc`-Rahmen Skripte starten, denn `frame-src 'none'` gilt für `srcdoc` nicht.
+  Nur das Startskript selbst kann dort laufen. Es sperrt dann zuerst die Brücken, CSP und Abschottung gelten weiter.
 - Auf dem Mac bremst das System verdeckte Fenster stark. Solange ein Auftrag läuft, spielt die App dort
   deshalb einen kaum hörbaren Ton (`keep-awake.ts`) und schließt ihn danach immer.
 - Meldet sich eine Szene 90 s nicht, wird der Rahmen entfernt und die KI bekommt eine Fehlermeldung.
