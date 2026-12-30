@@ -11,7 +11,7 @@
 .studio-sidebar-search > [data-studio-control=field]:focus { background: var(--l8-field); }
 .studio-sidebar-notice { display: flex; flex-direction: column; align-items: flex-start; gap: var(--l8-space-2); padding: var(--l8-space-3); color: var(--l8-ink-3); font-size: var(--l8-type-sm); line-height: 1.5; }
 .studio-sidebar-loading { display: flex; flex-direction: column; gap: 18px; padding: 18px var(--l8-space-3); }
-.studio-sidebar-loading > [data-slot=skeleton] { height: 12px; border-radius: var(--l8-radius-2xs); background: var(--l8-key); }
+.studio-sidebar-loading > [data-slot=skeleton] { height: 12px; border-radius: var(--l8-radius-2xs); background: var(--l8-key-hover); }
 
 .studio-tree { flex: 1; min-height: 0; padding: 0 var(--l8-space-1) var(--l8-space-2); overflow: hidden auto; scrollbar-width: thin; }
 .studio-tree:focus-visible { outline: none; }

@@ -24,6 +24,8 @@ Eingabefeld: Dateien ablegen oder auswählen, Bilder einfügen, `@` für Medien 
 
 Sprechen statt tippen: Das Mikrofon im Eingabefeld oder Strg/Cmd+Umschalt+O hört sofort zu, höchstens fünf Minuten. „Senden“ (Enter) erkennt den Text und schickt ihn ab, „Text“ (oder noch einmal das Kürzel) legt ihn zum Ändern ins Feld, Escape verwirft. Wer das Kürzel gedrückt hält, sendet beim Loslassen. Vorhandener Text und Anhänge bleiben, das Gesprochene kommt dahinter. Wechselt man Chat oder Ansicht, endet die Aufnahme und der Text wartet im Feld ihres Chats. Lässt sich eine Nachricht gerade nicht senden, etwa weil eine Zustimmung fehlt, bleibt der Text im Feld. Läuft eine Antwort, kommt die Nachricht in die Warteschlange; eine Spracheingabe zählt nicht als Tonaufnahme (`useRecordingStore`). Fehlt das Sprachmodell, erscheint die Karte zum Laden, danach geht es mit derselben Aufnahme weiter. War nur Rauschen zu hören, sagt die Leiste „Nichts gehört“, statt Text zu erfinden. Code: `src/features/studio/voice/`.
 
+Ein neuer Chat stellt das Eingabefeld in die Mitte, darunter sechs Startpunkte vom Text-Video bis zur 3D-Szene. Ihre Punktbilder (`shell/StudioHalftone.tsx`) zeichnet der Code aus den Design-Tokens, sie bewegen sich nur unter dem Zeiger oder Fokus. Mit der ersten Nachricht rückt das Feld nach unten. Aufgaben und Warteschlange sitzen als eine Ablage direkt auf dem Eingabefeld.
+
 Es läuft immer nur eine Antwort, weil die Engine genau ein Projekt offen hat. Nachrichten an andere Chats warten; danach speichert das Studio, öffnet deren Projekt und macht weiter. Andere Chats lassen sich währenddessen lesen. Alter KI-Chat und Studio laufen nie gleichzeitig (`useAiActivityStore`).
 
 ## Ablauf einer Nachricht
