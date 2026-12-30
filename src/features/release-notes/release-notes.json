@@ -16,8 +16,16 @@
         "en": "Have talking videos cut for you: pauses, slips and repeated takes go, captions run along word by word."
       },
       {
-        "de": "Videos ganz ohne Material: Die KI zeichnet, gestaltet und bewegt alles selbst. Jede Form bleibt bearbeitbar.",
-        "en": "Videos without any footage: the AI draws, designs and animates everything itself. Every shape stays editable."
+        "de": "Videos ganz ohne Material: Die KI baut echte 3D-Szenen mit Licht, Glas, Spiegelungen und Kamerafahrten, dazu Handys, Logos, Produkte und Diagramme.",
+        "en": "Videos without any footage: the AI builds real 3D scenes with light, glass, reflections and camera moves, plus phones, logos, products and charts."
+      },
+      {
+        "de": "Musik und Geräusche macht die KI passend zum Schnitt selbst, wenn du keine eigene Musik ablegst.",
+        "en": "The AI makes music and sound effects to match the cut when you add no music of your own."
+      },
+      {
+        "de": "Die KI misst, was im Bild wo steht: Personen, Schrift, freie Flächen und die Tiefe im Raum. So landet Text dort, wo du ihn haben willst.",
+        "en": "The AI measures what is where in the picture: people, text, free areas and depth. Text ends up where you want it."
       },
       {
         "de": "Clips im Takt deiner Musik schneiden lassen, mit Titeln und Schluss.",
