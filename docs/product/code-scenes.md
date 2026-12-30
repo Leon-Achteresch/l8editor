@@ -36,6 +36,7 @@ bearbeitet werden soll. Code-Szenen sind für Bilder da, die nach Agentur ausseh
 | `times`, `count` | nur `preview`: Zeitpunkte oder Anzahl, höchstens 12, Vorgabe 6 |
 | `start` | nur `render`: Sekunde in der Komposition; fehlt sie bei einer schon eingesetzten Szene, bleiben alle Ebenen, wo sie sind |
 | `quality` | nur `render`: `schnell` oder `fein` (Vorgabe) |
+| `only` | nur `render`: `sound` rechnet nur den Ton und setzt nur eine Tonebene ein, für Musik und Geräusche über das ganze Video. Der Auftrag hat dann `indexes: []` |
 
 `guide`, `preview` und `read` sind lesend und im Plan-Modus erlaubt. `render` ändert das Projekt in einem
 Rückgängig-Schritt. Fehler im Szenencode kommen mit Meldung und Zeile im Code der KI zurück,
