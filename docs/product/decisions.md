@@ -445,3 +445,8 @@ Grund: Videos aus Formen und Text der Engine sahen im Nutzertest billig aus. Spr
 Folgen: Neue Pakete `three` und `opentype.js` (beide MIT), geladen erst beim ersten Auftrag. Code-Szenen sind in der Timeline ein Video: Änderungen am Inhalt gehen über den Chat, Zeit, Lage und Effekte wie bei jeder Ebene. Das Bild hängt beim Rendern leicht von der Grafikkarte ab, danach nicht mehr.
 Sicherheit: Der Code läuft ohne Netz, ohne eigene Herkunft und ohne Zugriff auf Tauri. Deshalb braucht er keine Zustimmung wie ein Skript.
 Verworfen: Remotion einbauen (Lizenz nicht frei, braucht Node und Chrome); den Code im Hauptfenster ausführen (Zugriff auf alle Befehle); die Szene erst beim Abspielen rechnen (ruckelt, anderes Bild auf anderem Gerät).
+
+**D68 · 2026-12-30 · Das KI-Studio verwaltet Chats wie T3 Code: mehrere Antworten zugleich, Subagenten als eigene Chats, Skills aus dem Web und nachladbare Schriften. Vertrag: [studio-threads.md](studio-threads.md).**
+Grund: Wunsch des Nutzers. Gleichzeitig arbeiten geht, weil die Engine als eigene Instanz ohne Fenster starten kann; jede Instanz hat genau ein Projekt offen, und kein Projekt ist in zwei Instanzen offen. Subagenten dürfen nur ansehen und entwerfen, weil Code-Szenen ohne Projekt entstehen; so gibt es keine Konflikte am selben Video.
+Sicherheit: Skills sind Text. Sie laden nur nach Ansicht und Klick, von festen Rechnern, und geben der KI kein Recht, das sie nicht schon hat.
+Verworfen: Subagenten, die gleichzeitig dasselbe Projekt ändern (überschreiben sich gegenseitig); Skripte aus Skills ausführen (fremder Code auf dem Rechner des Nutzers); Skills mitliefern (fremde Texte, die veralten).
