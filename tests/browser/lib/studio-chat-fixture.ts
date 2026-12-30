@@ -112,6 +112,14 @@ export function questionScript(): ChatMessage[] {
   ] })];
 }
 
+export function planScript(): ChatMessage[] {
+  return [
+    call("x1", "command_run", { command: "property.set" }), result("x1", "Unbekannter Wert", { is_error: true }), call("x2", "command_run", { command: "layer.newNull" }), result("x2"), call("x3", "command_run", { command: "property.set" }), result("x3"),
+    call("tp", "tasks", tasks(["done", "open", "open", "open", "open"])), result("tp"),
+    say("**Plan für 15 Sekunden im Querformat**\n\n| Zeit | Bild | Text | Ton |\n|---|:---:|---|---|\n| 0–4 s | Theke im Morgenlicht, langsame Fahrt auf die Tasse zu | **Herbst im Café** | Musik setzt leise ein |\n| 4–9 s | Vier schnelle Schnitte auf den Takt | `Kürbis-Latte` | Schlag auf jeden Schnitt |\n| 9–15 s | Logo auf Creme | Täglich ab 8 Uhr | Musik klingt aus |\n\nSoll ich es so bauen?"),
+  ];
+}
+
 export function studioStyles(): StudioStyle[] {
   const image = (words: string, tone: number) => picture(words, tone, 320, 180).toDataURL("image/jpeg");
   return [

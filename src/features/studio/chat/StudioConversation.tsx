@@ -8,7 +8,10 @@ import { useStudioStore } from "../lib/studio-store";
 import { useStudioStyles } from "../lib/studio-styles-store";
 import { useComposerFocus } from "./hooks/use-composer-focus";
 import { useFileDrop } from "./hooks/use-file-drop";
+import { useKeptFocus } from "./hooks/use-kept-focus";
 import { useThreadTasks } from "./hooks/use-thread-tasks";
+import { startedText } from "./lib/starting-points";
+import { typeOver } from "./lib/type-over";
 import { StudioComposer } from "./StudioComposer";
 import { StudioProviderSetup } from "./StudioProviderSetup";
 import { StudioQueue } from "./StudioQueue";
@@ -38,6 +41,7 @@ export function StudioConversation() {
   const recording = useRecordingStore((state) => state.recording);
   const tasks = useThreadTasks(thread, run);
   useComposerFocus(input);
+  const keptFocus = useKeptFocus(input);
   useEffect(() => { void loadStyles(); }, [loadStyles, managing]);
   const over = useFileDrop(visible, (paths) => {
     const { files } = useStudioStore.getState().draft;
@@ -46,12 +50,13 @@ export function StudioConversation() {
   });
   const queue = thread?.queue.filter((message) => message.id !== run?.message) ?? [];
   const blocked = recording && !run ? RECORDING : chatBusy ? CHAT_BUSY : run && run.thread !== thread?.id ? OTHER_CHAT : targeted || run ? null : NO_PROVIDER;
-  const pick = (text: string) => {
-    change({ text });
-    const gap = text.indexOf(": \n") >= 0 ? text.indexOf(": \n") + 2 : text.length;
-    requestAnimationFrame(() => { input.current?.focus(); input.current?.setSelectionRange(gap, gap); });
+  const pick = (start: string) => {
+    const written = useStudioStore.getState().draft.text;
+    const { insert, replaced, caret } = startedText(written, start);
+    if (!input.current || !typeOver(input.current, insert, replaced)) change({ text: insert + written.slice(replaced) });
+    requestAnimationFrame(() => { input.current?.focus(); input.current?.setSelectionRange(caret, caret); });
   };
-  return <div className="studio-chat" data-studio-drop={visible ? "on" : "off"}>
+  return <div className="studio-chat" data-studio-drop={visible ? "on" : "off"} {...keptFocus}>
     <StudioTalk onPick={pick} loginLabel={provider.viaCli ? "Anmeldung prüfen" : "Zugang ändern"} onLogin={provider.changeLogin} />
     <div className="studio-dock">
       <StudioProviderSetup provider={provider} />

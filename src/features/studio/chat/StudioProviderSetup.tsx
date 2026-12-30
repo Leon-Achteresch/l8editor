@@ -18,7 +18,7 @@ export function StudioProviderSetup({ provider }: StudioProviderProps) {
         : custom && ai.current && (!endpointSaved || editing) ? <AiChatEndpointForm key={String(endpointSaved)} baseUrl={endpointSaved ? ai.current.baseUrl : null} error={endpoint.error} onSave={provider.saveEndpoint}
           onCancel={() => { endpoint.dismissError(); provider.setEditing(false); }} onRemove={() => void provider.removeEndpoint().then((failure) => { if (failure) toast.error(failure); })} />
           : ready && models.error ? <AiChatNotice message={models.error} onAction={models.retry} />
-            : notice.pending ? <AiDataNotice recipient={notice.pending} onAccept={() => { notice.accept(); document.querySelector<HTMLElement>(".studio-composer textarea")?.focus(); }} />
+            : notice.pending ? <AiDataNotice recipient={notice.pending} onAccept={notice.accept} />
               : ready && tools.missing ? <AiChatNotice message={NO_TOOLS} onAction={tools.recheck} /> : null;
   return contents && <section className="studio-setup" aria-label="KI einrichten">{contents}</section>;
 }

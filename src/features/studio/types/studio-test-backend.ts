@@ -32,6 +32,7 @@ export interface FakeStudio {
   turns: FakeTurn[];
   threads: Map<string, StudioThread>;
   versions: StudioVersion[];
+  current: string | null;
   calls: [string, unknown][];
   failing: Map<string, string>;
   holding: Map<string, Promise<void>>;

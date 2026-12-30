@@ -2,10 +2,7 @@ import { useEffect, useLayoutEffect } from "react";
 import type { RefObject } from "react";
 import { useEditorVisible } from "@/editor/hooks/use-editor-visible";
 import { useStudioStore } from "../../lib/studio-store";
-
-function focusIsLost() {
-  return document.activeElement === null || document.activeElement === document.body;
-}
+import { focusIsLost } from "../lib/focus-is-lost";
 
 export function useComposerFocus(input: RefObject<HTMLTextAreaElement | null>) {
   const visible = useEditorVisible();

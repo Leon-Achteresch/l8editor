@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { KeyboardEvent, RefObject } from "react";
 import { useStudioStore } from "../../lib/studio-store";
+import { useStudioStyles } from "../../lib/studio-styles-store";
 import { composerToken, withoutToken } from "../lib/composer-token";
 import type { ComposerOption } from "../types/composer-menu";
 import { useComposerOptions } from "./use-composer-options";
@@ -15,6 +16,9 @@ export function useComposerMenu(input: RefObject<HTMLTextAreaElement | null>, on
   const found = focused ? composerToken(text, Math.min(caret, text.length)) : null;
   const token = found && closed !== `${found.trigger}${found.start}` ? found : null;
   const options = useComposerOptions(token, onManageStyles);
+  const loadStyles = useStudioStyles((state) => state.load);
+  const showsStyles = token?.trigger === "#";
+  useEffect(() => { if (showsStyles) void loadStyles(); }, [showsStyles, loadStyles]);
   const query = token ? `${token.trigger}${token.query}` : "";
   const selected = choice.query === query ? Math.min(choice.index, Math.max(0, options.length - 1)) : 0;
 

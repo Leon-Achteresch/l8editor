@@ -13,8 +13,16 @@ export interface StudioStyleItemProps {
   onRemove: () => void;
 }
 
-export interface StudioStyleFormProps {
+export interface StyleForm {
   style: StudioStyle | null;
+  name: string;
+  description: string;
+  instructions: string;
+}
+
+export interface StudioStyleFormProps {
+  form: StyleForm;
+  onChange: (form: StyleForm) => void;
   onSave: (style: StudioStyle) => Promise<void>;
   onCancel: () => void;
 }

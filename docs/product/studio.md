@@ -46,6 +46,7 @@ Daten unter `<App-Datenordner>/studio/`. Zeiten in Millisekunden seit 1970, JSON
 | `studio_thread_delete` | `id` | – ; löscht Chat und Versionen, nie das Projekt oder Medien |
 | `studio_project_create` | `name` | `{path}`; neuer Ordner `Videos/L8 Studio/<Name>/`, bei Gleichstand „Name 2“ |
 | `studio_version_create` | `thread, end` | `StudioVersion` oder `null`, wenn sich nichts geändert hat oder es noch keine Komposition gibt |
+| `studio_version_current` | `thread` | `string` oder `null`; Nummer (`id`) der neuesten Version, deren Inhalt dem offenen Projekt gleicht. Liest nur, Fehler bei anderem offenen Projekt. Die Karte zeigt danach „Aktueller Stand“ oder „Seitdem von Hand geändert“ |
 | `studio_version_restore` | `thread, version` | `StudioVersion` der Sicherung vor dem Zurücksetzen; öffnet das Projekt neu und meldet `engine:changed` |
 | `studio_thread_fork` | `thread, version, title` | `StudioThread` mit eigener Projektdatei im selben Ordner |
 | `studio_styles` | – | `StudioStyle[]`, mitgelieferte und eigene |

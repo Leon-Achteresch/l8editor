@@ -7,7 +7,7 @@ import type { StudioThread } from "../../src/features/studio/types/studio-thread
 import { MotionProvider } from "../../src/providers/motion-provider";
 import { useProjectStore } from "../../src/stores/project-store";
 import { useUiStore } from "../../src/stores/ui-store";
-import { finishedScript, longThread, PROJECT, questionScript, queued, studioStyles, studioThreadFixture, workScript } from "./lib/studio-chat-fixture";
+import { finishedScript, longThread, planScript, PROJECT, questionScript, queued, studioStyles, studioThreadFixture, workScript } from "./lib/studio-chat-fixture";
 import "../../src/App.css";
 import "../../src/features/shell/app-shell.css";
 import "../../src/editor/workspace-cascade.css";
@@ -26,7 +26,7 @@ if (state !== "notice") localStorage.setItem("l8editor:ai-notices", JSON.stringi
 const listeners = new Map<number, (event: { payload: unknown }) => void>();
 const confirmations: number[] = [];
 const wait = (milliseconds: number) => new Promise((resolve) => { setTimeout(resolve, milliseconds); });
-const SCRIPTS: Record<string, () => ChatMessage[]> = { running: workScript, queue: workScript, approval: workScript, question: questionScript, limit: () => workScript().slice(0, 5), speech: () => workScript().slice(0, 5) };
+const SCRIPTS: Record<string, () => ChatMessage[]> = { running: workScript, queue: workScript, approval: workScript, question: questionScript, plan: planScript, limit: () => workScript().slice(0, 5), speech: () => workScript().slice(0, 5) };
 const ERRORS: Record<string, string> = { limit: "Dein ChatGPT-Kontingent ist aufgebraucht.", login: "Melde dich bei Codex an: Öffne ein Terminal und führe „codex login“ aus." };
 const HANGS = new Set(["running", "queue", "approval"]);
 let cancel = () => {};
@@ -87,6 +87,7 @@ const REPLIES: Record<string, (args: Record<string, never>) => unknown> = {
   studio_thread_save: () => { if (state === "full") throw "Der Datenträger ist voll."; return null; },
   studio_version_create: ({ end }) => ({ id: `v-${String(end)}`, number: 3, createdAt: Date.now(), end, image: stored.versions[0]?.image ?? null }),
   studio_version_restore: () => stored.versions.at(-1),
+  studio_version_current: () => state === "edited" ? null : useStudioStore.getState().threads[stored.id]?.versions.at(-1)?.id ?? null,
   studio_styles: () => studioStyles(),
   studio_style_save: ({ style }) => style,
 };
@@ -103,7 +104,7 @@ const NEW = new Set(["empty", "setup", "missing", "notice", "locked", "chips"]);
 if (!NEW.has(state)) void store.openThread(stored.id).then(() => {
   const start = () => {
     if (!useStudioStore.getState().target) { setTimeout(start, 50); return; }
-    if (["finished", "long", "interrupted", "local"].includes(state)) return;
+    if (["finished", "edited", "long", "interrupted", "local"].includes(state)) return;
     store.changeDraft({ text: state === "question" ? "Bau noch einen Abspann." : "Mach daraus ein schnelles Reel im Takt der Musik, mit Untertiteln." });
     store.send();
     if (state === "queue") for (const text of ["Danach bitte dieselbe Fassung in 16:9 anlegen", "Den Titel oben links statt mittig", "Exportieren"]) { store.changeDraft({ text, files: text.startsWith("Den") ? ["C:/Roh/logo.png"] : [] }); store.send(); }

@@ -16,7 +16,9 @@ import { askedMessages, withoutLooseEnds } from "./studio-messages";
 import { withLiveAnswer } from "./studio-partial";
 import { answerProblem } from "./studio-problems";
 import { watchStudioProject } from "./studio-project-watch";
+import { useStudioStyles } from "./studio-styles-store";
 import { hasAutomaticTitle, suggestedTitle } from "./studio-title";
+import { SAVE_STYLE_TOOL } from "./studio-tools";
 
 const SAVE_EVERY_MS = 3_000;
 const PROJECT_REPLACED = "Ein anderes Projekt wurde geöffnet. Die Antwort wurde angehalten.";
@@ -79,6 +81,7 @@ export async function respondTo(desk: StudioDesk, answer: string, id: string, me
     transcript: history, updatedAt: Date.now(), queue: queue.filter((queued) => queued.id !== message.id),
     answers: [...answers, { end: history.messages.length, startedAt: run.startedAt, workedUntil: run.workedUntil, finishedAt: Date.now() }],
   }));
+  if (history.messages.slice(asked.messages.length).some(({ content }) => content.some((block) => block.type === "tool_use" && block.name === SAVE_STYLE_TOOL))) void useStudioStyles.getState().load();
   const answered = desk.read().threads[id];
   if ((cause !== null && cause !== CANCELLED) || (answered && threadCard(answered))) control.hold();
   await desk.save(id).catch(() => undefined);

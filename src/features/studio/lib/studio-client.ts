@@ -40,6 +40,10 @@ export async function createStudioVersion(thread: string, end: number): Promise<
   return versionSchema.nullable().parse(await invoke<unknown>("studio_version_create", { thread, end }));
 }
 
+export async function currentStudioVersion(thread: string): Promise<string | null> {
+  return z.string().nullable().parse(await invoke<unknown>("studio_version_current", { thread }));
+}
+
 export async function restoreStudioVersion(thread: string, version: string): Promise<StudioVersion> {
   return versionSchema.parse(await invoke<unknown>("studio_version_restore", { thread, version }));
 }

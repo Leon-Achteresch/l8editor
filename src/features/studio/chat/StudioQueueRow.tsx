@@ -26,7 +26,7 @@ export function StudioQueueRow({ message, position, count, running, onGrab }: St
     <span className="studio-queue-text" title={label}>{label}{files.length > 0 && <small>{files.length === 1 ? fileName(files[0]) : `${files.length} Dateien`}</small>}</span>
     {state === "failed" && <small className="studio-queue-state">Fehlgeschlagen</small>}
     <IconButton icon={<CornerDownLeft size={13} />} title="Jetzt senden" tooltip={running ? "Stoppt die laufende Antwort" : "Sofort senden"} tooltipSide="top" size="icon-xs" onClick={() => sendNow(id)} />
-    {kind === "message" && <IconButton icon={<Pencil size={13} />} title="Bearbeiten" tooltip="Zurück ins Eingabefeld" tooltipSide="top" size="icon-xs" onClick={() => { edit(id); document.querySelector<HTMLElement>(".studio-composer textarea")?.focus(); }} />}
-    <IconButton icon={<Trash2 size={13} />} title="Löschen" tooltip="Aus der Warteschlange nehmen" tooltipSide="top" size="icon-xs" onClick={() => { remove(id); document.querySelector<HTMLElement>(".studio-composer textarea")?.focus(); }} />
+    {kind === "message" && <IconButton icon={<Pencil size={13} />} title="Bearbeiten" tooltip="Zurück ins Eingabefeld" tooltipSide="top" size="icon-xs" onClick={() => edit(id)} />}
+    <IconButton icon={<Trash2 size={13} />} title="Löschen" tooltip="Aus der Warteschlange nehmen" tooltipSide="top" size="icon-xs" onClick={() => remove(id)} />
   </li>;
 }

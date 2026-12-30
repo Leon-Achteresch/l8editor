@@ -9,7 +9,7 @@ const CANCELLED: AgentTurn = { ...FINISHED, messages: [], error: "Anfrage abgebr
 
 export function createFakeStudio(): FakeStudio {
   return {
-    path: null, dirty: false, epoch: 1, items: [], layers: {}, turns: [], threads: new Map(), versions: [],
+    path: null, dirty: false, epoch: 1, items: [], layers: {}, turns: [], threads: new Map(), versions: [], current: null,
     calls: [], failing: new Map(), holding: new Map(), dialog: "Speichern", confirm: null,
   };
 }
@@ -81,8 +81,11 @@ export async function answerInvoke(studio: FakeStudio, command: string, args: Re
     studio.dirty = false;
     const version = { id: `v${studio.versions.length + 1}`, number: studio.versions.length + 1, createdAt: 1, end: Number(args.end), image: null };
     studio.versions.push(version);
+    studio.current = version.id;
     return version;
   }
+  if (command === "studio_version_current") return studio.current;
+  if (command === "studio_version_restore") studio.current = String(args.version);
   if (command === "studio_version_restore") return { id: "sicherung", number: 9, createdAt: 1, end: 2, image: null };
   return null;
 }

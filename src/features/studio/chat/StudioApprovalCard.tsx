@@ -5,6 +5,7 @@ import { MotionDisclosure } from "@/components/interaction/MotionDisclosure";
 import { Button } from "@/components/ui/button";
 import { confirmDetails } from "@/features/ai-chat/lib/confirm-details";
 import { confirmSteps } from "@/features/ai-chat/lib/tool-labels";
+import { focusIsLost } from "./lib/focus-is-lost";
 import type { StudioApprovalCardProps } from "./types/studio-chat-props";
 
 const UNLOCK_MS = 600;
@@ -18,7 +19,7 @@ export function StudioApprovalCard({ approval, onAnswer }: StudioApprovalCardPro
   const { effects, paths, unclear } = confirmDetails(tool, args);
   const total = steps.reduce((sum, step) => sum + step.count, 0);
   useEffect(() => {
-    if (document.activeElement === null || document.activeElement === document.body) decline.current?.focus();
+    if (focusIsLost()) decline.current?.focus();
     const timer = setTimeout(() => setLocked(false), UNLOCK_MS);
     return () => clearTimeout(timer);
   }, []);

@@ -6,11 +6,9 @@ import { Input } from "@/components/ui/input";
 import { errorMessage } from "@/lib/error-message";
 import type { StudioStyleFormProps } from "./types/studio-styles";
 
-export function StudioStyleForm({ style, onSave, onCancel }: StudioStyleFormProps) {
+export function StudioStyleForm({ form, onChange, onSave, onCancel }: StudioStyleFormProps) {
   const id = useId();
-  const [name, setName] = useState(style?.name ?? "");
-  const [description, setDescription] = useState(style?.description ?? "");
-  const [instructions, setInstructions] = useState(style?.instructions ?? "");
+  const { style, name, description, instructions } = form;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const complete = Boolean(name.trim() && instructions.trim());
@@ -24,11 +22,11 @@ export function StudioStyleForm({ style, onSave, onCancel }: StudioStyleFormProp
   };
   return <form className="studio-style-form" onSubmit={(event) => void submit(event)}>
     <label htmlFor={`${id}-name`}>Name</label>
-    <Input id={`${id}-name`} data-studio-control="field" autoFocus value={name} maxLength={60} onChange={(event) => setName(event.target.value)} />
+    <Input id={`${id}-name`} data-studio-control="field" autoFocus value={name} maxLength={60} onChange={(event) => onChange({ ...form, name: event.target.value })} />
     <label htmlFor={`${id}-text`}>Kurz beschrieben</label>
-    <Input id={`${id}-text`} data-studio-control="field" value={description} maxLength={120} onChange={(event) => setDescription(event.target.value)} />
+    <Input id={`${id}-text`} data-studio-control="field" value={description} maxLength={120} onChange={(event) => onChange({ ...form, description: event.target.value })} />
     <label htmlFor={`${id}-rules`}>Regeln für die KI</label>
-    <MotionTextarea id={`${id}-rules`} rows={7} value={instructions} placeholder="Farben, Schriften, Tempo, Übergänge …" onChange={(event) => setInstructions(event.target.value)} />
+    <MotionTextarea id={`${id}-rules`} rows={7} value={instructions} placeholder="Farben, Schriften, Tempo, Übergänge …" onChange={(event) => onChange({ ...form, instructions: event.target.value })} />
     {error && <p role="alert">{error}</p>}
     <footer><Button type="button" size="sm" variant="ghost" onClick={onCancel}>Abbrechen</Button><Button type="submit" size="sm" disabled={!complete || saving}>Speichern</Button></footer>
   </form>;

@@ -11,7 +11,8 @@ import { useRecordingStore } from "@/stores/recording-store";
 import { initialStudioData } from "../lib/studio-state";
 import { useStudioStore } from "../lib/studio-store";
 import { useStudioStyles } from "../lib/studio-styles-store";
-import { answerInvoke, createFakeStudio } from "../test/fake-studio";
+import { answerInvoke, createFakeStudio, showOpenProject } from "../test/fake-studio";
+import type { StudioStyle } from "../types/studio-style";
 import type { FakeStudio } from "../types/studio-test-backend";
 import { StudioConversation } from "./StudioConversation";
 
@@ -22,13 +23,15 @@ vi.mock("@tauri-apps/api/webview", () => ({ getCurrentWebview: () => ({ onDragDr
 vi.mock("@tauri-apps/plugin-dialog", () => ({ message: vi.fn(), save: vi.fn(async () => null), open: vi.fn() }));
 vi.mock("@/lib/toast", () => ({ toast: Object.assign(mocks.toast, { error: mocks.toast, info: mocks.toast, success: mocks.toast, warning: mocks.toast }) }));
 
-const STYLES = [
+const STYLES: StudioStyle[] = [
   { id: "warm", name: "Warm", description: "Ruhig", instructions: "Creme", builtin: true, image: null },
   { id: "eigen", name: "Café", description: "Eigener", instructions: "Links", builtin: false, image: null },
 ];
 const PROJECT = "C:\\Videos\\Eins\\Eins.ecproj";
 
 let studio: FakeStudio;
+let styles: StudioStyle[];
+let models: string[];
 let cli: { ready: boolean; hint: string | null; command: string | null };
 
 const state = () => useStudioStore.getState();
@@ -58,15 +61,18 @@ beforeEach(() => {
   localStorage.setItem("l8editor:ai-profile", "codex");
   localStorage.setItem("l8editor:ai-notices", JSON.stringify(["studio:codex"]));
   studio = createFakeStudio();
+  styles = STYLES;
+  models = ["default"];
   cli = { ready: true, hint: null, command: null };
   mocks.invoke.mockImplementation(async (command: string, args: Record<string, unknown> = {}) => {
     if (command === "ai_profiles") return [{ id: "codex", label: "ChatGPT (über Codex)", needsKey: false, ready: true, baseUrl: null, defaultModel: "default" }];
-    if (command === "ai_models") return ["default"];
+    if (command === "ai_models") return models;
     if (command === "ai_cli_status") return cli;
     if (command === "ai_key_status") return { set: false, last4: null };
     if (command === "license_status") return { state: "trial", daysLeft: 14 };
-    if (command === "studio_styles") return STYLES;
-    if (command === "studio_style_save") return args.style;
+    if (command === "studio_styles") return styles;
+    if (command === "studio_style_save") { styles = [...styles.filter((style) => style.id !== (args.style as StudioStyle).id), args.style as StudioStyle]; return args.style; }
+    if (command === "studio_style_delete") { styles = styles.filter((style) => style.id !== args.id); return null; }
     return answerInvoke(studio, command, args);
   });
   vi.mocked(askUser).mockImplementation(async () => studio.dialog);
@@ -89,6 +95,32 @@ describe("writing", () => {
     await user.click(await screen.findByRole("button", { name: "Sprechvideo schneiden" }));
     expect((await field()).value).toContain("Untertitel Wort für Wort");
     expect(studio.turns).toHaveLength(0);
+  });
+
+  it("puts a starting point in front of what is already written and replaces only an untouched one", async () => {
+    const user = await show();
+    const input = await field();
+    await user.type(input, "Für mein Café in Köln");
+    await user.click(screen.getByRole("button", { name: "Motion-Video aus Text" }));
+    expect(input.value).toBe("Mach ein Motion-Video, 15 Sekunden, 16:9.\nThema: \nAussage am Ende: \nFür mein Café in Köln");
+    await waitFor(() => expect(input.selectionStart).toBe(input.value.indexOf("Thema: ") + "Thema: ".length));
+    await user.clear(input);
+    await user.click(screen.getByRole("button", { name: "Motion-Video aus Text" }));
+    await user.click(screen.getByRole("button", { name: "Clips im Takt der Musik" }));
+    expect(input.value).toMatch(/^Bau aus meinen Clips eine Montage[^\n]*$/);
+  });
+
+  it("types a starting point like the user would, so the field can undo it", async () => {
+    const typed = vi.fn(() => true);
+    Object.defineProperty(document, "execCommand", { value: typed, configurable: true });
+    try {
+      const user = await show();
+      const input = await field();
+      await user.type(input, "Mein Text");
+      await user.click(screen.getByRole("button", { name: "Clips im Takt der Musik" }));
+      expect(typed).toHaveBeenCalledWith("insertText", false, expect.stringMatching(/^Bau aus meinen Clips .*\n$/));
+      expect(state().draft.text).toBe("Mein Text");
+    } finally { Reflect.deleteProperty(document, "execCommand"); }
   });
 
   it("sends with Enter, keeps Shift and Enter for a new line and recalls the last message with the arrow", async () => {
@@ -128,6 +160,88 @@ describe("writing", () => {
     expect(state().draft.files).toEqual(["C:\\Roh\\musik.mp3"]);
     act(() => mocks.drop?.({ payload: { type: "drop", paths: ["C:\\Film.ecproj"], position: { x: 1, y: 1 } } }));
     expect(state().draft.files).toHaveLength(1);
+  });
+});
+
+describe("words", () => {
+  it("shows models by the names people know", async () => {
+    models = ["sonnet", "opus", "eigenes-modell"];
+    localStorage.setItem("l8editor:ai-model:codex", "sonnet");
+    const user = await show();
+    await user.click(await screen.findByRole("button", { name: /^KI-Modell: ChatGPT, Claude Sonnet/ }));
+    await user.click(await screen.findByRole("combobox", { name: "Modell" }));
+    expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual(["Claude Sonnet", "Claude Opus", "eigenes-modell"]);
+  });
+
+  it("explains the plan mode and both ways to work in one sentence each", async () => {
+    const user = await show();
+    const plan = screen.getByRole("button", { name: "Erst planen" });
+    expect(plan.getAttribute("aria-description")).toMatch(/ändert noch nichts/);
+    await user.hover(plan);
+    expect((await screen.findByRole("tooltip")).textContent).toMatch(/ändert noch nichts/);
+    await user.unhover(plan);
+    const approval = screen.getByRole("combobox", { name: "Freigabe" });
+    await user.hover(approval);
+    await waitFor(() => expect(screen.getByRole("tooltip").textContent).toMatch(/fragt dich, bevor/));
+    await user.click(approval);
+    await user.hover(await screen.findByRole("option", { name: /Selbstständig/ }));
+    await waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull());
+    await user.click(await screen.findByRole("option", { name: /Selbstständig.*ohne zu fragen/ }));
+    expect(state().settings.approval).toBe("auto");
+  });
+});
+
+describe("focus", () => {
+  const attach = () => act(() => state().changeDraft({
+    files: ["C:\\Roh\\clip.mp4"], images: [{ type: "image", media_type: "image/png", data: "" }], media: [{ item: 4, name: "theke.mp4", kind: "video", seconds: 9, width: 1920, height: 1080, audio: true }],
+    notes: [{ id: "n", comp: 1, from: 1, to: null, x: null, y: null, text: "Größer" }],
+    layers: [{ comp: 1, layer: 2, name: "Titel" }], styles: [{ id: "warm", name: "Warm", instructions: "Creme" }],
+  }));
+
+  it("returns to the message after any chip is removed", async () => {
+    const user = await show();
+    attach();
+    for (const name of [/^clip.mp4 e/, /^Bild 1 e/, /^theke.mp4 e/, /^1 · .* entfernen/, /^Titel e/, /^Warm e/]) {
+      await user.click(screen.getByRole("button", { name }));
+      expect(document.activeElement, String(name)).toBe(await field());
+    }
+    expect(screen.queryByRole("group", { name: "Angehängt" })).toBeNull();
+  });
+
+  it("does the same where a click does not focus a button", async () => {
+    await show();
+    attach();
+    act(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); });
+    fireEvent.click(screen.getByRole("button", { name: "clip.mp4 entfernen" }));
+    await waitFor(async () => expect(document.activeElement).toBe(await field()));
+  });
+
+  it("returns to the message when a clicked button disappears or is switched off", async () => {
+    const { user } = await sent("Eins");
+    await user.type(await field(), "Zwei{Enter}");
+    await user.click(screen.getByRole("button", { name: "Stoppen" }));
+    expect(document.activeElement).toBe(await field());
+    await user.click(await screen.findByRole("button", { name: "Fortsetzen" }));
+    expect(document.activeElement).toBe(await field());
+    await turn(2);
+  });
+
+  it("leaves the focus alone when the user is somewhere else", async () => {
+    const user = await show();
+    attach();
+    screen.getByRole("button", { name: "Warm entfernen" }).focus();
+    await user.click(document.body);
+    act(() => state().changeDraft({ styles: [] }));
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("stays inside the style dialog when a row disappears", async () => {
+    const user = await show();
+    await user.click(screen.getByRole("button", { name: "Stile" }));
+    const dialog = await screen.findByRole("dialog", { name: "Stile" });
+    await user.click(await within(dialog).findByRole("button", { name: "Café löschen" }));
+    await waitFor(() => expect(within(dialog).queryByRole("button", { name: "Café löschen" })).toBeNull());
+    expect(dialog.contains(document.activeElement)).toBe(true);
   });
 });
 
@@ -197,6 +311,47 @@ describe("menus", () => {
     expect(await within(dialog).findByText("Neon")).toBeTruthy();
     await user.click(within(dialog).getByRole("button", { name: "Café löschen" }));
     await waitFor(() => expect(within(dialog).queryByText("Café")).toBeNull());
+    await user.click(await within(dialog).findByRole("button", { name: "Rückgängig" }));
+    expect(await within(dialog).findByText("Café")).toBeTruthy();
+    expect(styles.find((style) => style.id === "eigen")).toEqual(STYLES[1]);
+    expect(within(dialog).queryByRole("button", { name: "Rückgängig" })).toBeNull();
+  });
+
+  it("keeps an unfinished style when the dialog is closed", async () => {
+    const user = await show();
+    await user.click(screen.getByRole("button", { name: "Stile" }));
+    await user.click(await screen.findByRole("button", { name: "Neuer Stil" }));
+    await user.type(screen.getByLabelText("Name"), "Neon");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await user.click(screen.getByRole("button", { name: "Stile" }));
+    expect((await screen.findByLabelText<HTMLInputElement>("Name")).value).toBe("Neon");
+    await user.click(screen.getByRole("button", { name: "Abbrechen" }));
+    await user.click(await screen.findByRole("button", { name: "Neuer Stil" }));
+    expect(screen.getByLabelText<HTMLInputElement>("Name").value).toBe("");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await user.click(screen.getByRole("button", { name: "Stile" }));
+    expect(await screen.findByRole("button", { name: "Neuer Stil" })).toBeTruthy();
+  });
+
+  it("finds a style that was saved somewhere else as soon as the menu opens", async () => {
+    const user = await show();
+    await waitFor(() => expect(useStudioStyles.getState().status).toBe("ready"));
+    styles = [...STYLES, { ...STYLES[1], id: "neu", name: "Herbstlook" }];
+    await user.type(await field(), "#herbst");
+    expect(await screen.findByRole("option", { name: /Herbstlook/ })).toBeTruthy();
+  });
+
+  it("knows a style right after the AI saved it", async () => {
+    const { answer } = await sent("Speichere den Look");
+    styles = [...STYLES, { ...STYLES[1], id: "neu", name: "Herbstlook" }];
+    act(() => answer.finish({ messages: [
+      { role: "assistant", content: [use("s", "save_style", { name: "Herbstlook" })] },
+      { role: "user", content: [{ type: "tool_result", tool_use_id: "s", content: "{\"id\":\"neu\",\"name\":\"Herbstlook\"}" }] },
+      { role: "assistant", content: [{ type: "text", text: "Gespeichert." }] },
+    ] }));
+    await waitFor(() => expect(useStudioStyles.getState().styles.map((style) => style.name)).toContain("Herbstlook"));
   });
 });
 
@@ -342,12 +497,66 @@ describe("answers", () => {
     const second = await turn(2);
     act(() => second.finish());
     await waitFor(() => expect(state().run).toBeNull());
+    act(() => showOpenProject(studio));
     const first = screen.getByRole("region", { name: "Version 1" });
     const restore = within(first).getByRole("button", { name: "Zurück zu diesem Stand" });
     await user.click(restore);
     expect(await within(first).findByText("Aktueller Stand")).toBeTruthy();
     expect(document.activeElement).toBe(restore);
     expect(screen.getByText("Version 1 zurückgeholt")).toBeTruthy();
+  });
+
+  it("offers the way back once the user changed the video by hand, also after the project was opened again", async () => {
+    const { user, answer } = await sent("Eins");
+    act(() => answer.finish());
+    await waitFor(() => expect(state().run).toBeNull());
+    const card = screen.getByRole("region", { name: "Version 1" });
+    const path = state().threads[state().activeThreadId ?? ""]?.project ?? null;
+    const edit = (current: string | null) => act(() => { studio.current = current; useProjectStore.getState().setProject(path, studio.epoch); });
+    edit("v1");
+    expect(await within(card).findByRole("button", { name: "Aktueller Stand" })).toBeTruthy();
+    edit(null);
+    expect(await within(card).findByText("Seitdem von Hand geändert")).toBeTruthy();
+    expect(within(card).queryByText("Aktueller Stand")).toBeNull();
+    act(() => useProjectStore.getState().setProject(null, 7));
+    expect(within(card).queryByText("Aktueller Stand")).toBeNull();
+    edit(null);
+    expect(await within(card).findByText("Seitdem von Hand geändert")).toBeTruthy();
+    edit("v1");
+    expect(await within(card).findByRole("button", { name: "Aktueller Stand" })).toBeTruthy();
+    expect(within(card).queryByText("Seitdem von Hand geändert")).toBeNull();
+    edit(null);
+    await user.click(await within(card).findByRole("button", { name: "Zurück zu diesem Stand" }));
+    expect(await screen.findByText("Version 1 zurückgeholt")).toBeTruthy();
+    expect(await within(card).findByRole("button", { name: "Aktueller Stand" })).toBeTruthy();
+  });
+
+  it("never claims a state it could not check", async () => {
+    studio.failing.set("studio_version_current", "Nicht lesbar");
+    const { answer } = await sent("Eins");
+    act(() => answer.finish());
+    const card = await screen.findByRole("region", { name: "Version 1" });
+    act(() => useProjectStore.getState().setProject(state().threads[state().activeThreadId ?? ""]?.project ?? null, studio.epoch));
+    expect(await within(card).findByRole("button", { name: "Zurück zu diesem Stand" })).toBeTruthy();
+    expect(within(card).queryByText("Seitdem von Hand geändert")).toBeNull();
+  });
+
+  it("hides the open tasks once a plan is delivered and keeps them after a stop or an error", async () => {
+    const planned = [
+      { role: "assistant" as const, content: [use("t", "tasks", { tasks: [{ title: "Idee", state: "done" }, { title: "Bauen", state: "open" }] })] },
+      { role: "user" as const, content: [{ type: "tool_result" as const, tool_use_id: "t", content: "{}" }] },
+    ];
+    const { user, answer } = await sent("Mach einen Plan");
+    act(() => planned.forEach((message) => answer.emit(message.role === "assistant" ? { type: "message", message } : { type: "result", result: message.content[0] })));
+    expect(await screen.findByText("1 von 2")).toBeTruthy();
+    act(() => { studio.path = null; answer.finish({ messages: [...planned, { role: "assistant", content: [{ type: "text", text: "Das ist der Plan." }] }] }); });
+    await waitFor(() => expect(state().run).toBeNull());
+    expect(screen.queryByText("1 von 2")).toBeNull();
+    await user.type(await field(), "Bau es{Enter}");
+    const second = await turn(2);
+    act(() => second.finish({ messages: planned, error: "Der Anbieter antwortet nicht." }));
+    await waitFor(() => expect(state().run).toBeNull());
+    expect(screen.queryByText("1 von 2")).toBeTruthy();
   });
 
   it("keeps the draft and the focus when the user switches chats", async () => {

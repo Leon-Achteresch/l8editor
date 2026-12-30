@@ -8,6 +8,7 @@ import type { StudioExport, StudioRequest, StudioTurnItem, StudioTurnModel, Stud
 export interface StudioTurnViewProps {
   turn: StudioTurnModel;
   currentVersion: string | null;
+  changedVersion: string | null;
   openCard: string | null;
   queuedAnswer: StudioQueuedMessage | null;
   locked: boolean;
@@ -87,6 +88,7 @@ export interface StudioApprovalCardProps {
 export interface StudioVersionCardProps {
   version: StudioVersion;
   current: boolean;
+  changed: boolean;
   locked: boolean;
 }
 
