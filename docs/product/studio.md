@@ -51,11 +51,16 @@ Daten unter `<App-Datenordner>/studio/`. Zeiten in Millisekunden seit 1970, JSON
 | `studio_project_create` | `name` | `{path}`; neuer Ordner `Videos/L8 Studio/<Name>/`, bei Gleichstand „Name 2“ |
 | `studio_version_create` | `thread, end` | `StudioVersion` oder `null`, wenn sich nichts geändert hat oder es noch keine Komposition gibt |
 | `studio_version_current` | `thread` | `string` oder `null`; Nummer (`id`) der neuesten Version, deren Inhalt dem offenen Projekt gleicht. Liest nur, Fehler bei anderem offenen Projekt. Die Karte zeigt danach „Aktueller Stand“ oder „Seitdem von Hand geändert“ |
-| `studio_version_restore` | `thread, version` | `StudioVersion` der Sicherung vor dem Zurücksetzen; öffnet das Projekt neu und meldet `engine:changed` |
+| `studio_version_restore` | `thread, version` | `StudioVersion` der Sicherung vor dem Zurücksetzen; öffnet das Projekt neu und meldet `engine:changed`. Ändert sich das Projekt währenddessen, bleibt alles, wie es ist, und der Fehler sagt es |
 | `studio_thread_fork` | `thread, version, title` | `StudioThread` mit eigener Projektdatei im selben Ordner |
+| `studio_media_check` | `paths` | `[{path, problem}]`, ein Eintrag je Pfad in derselben Reihenfolge. `problem` ist `missing`, `empty`, `damaged`, `unsupported`, `locked` (ein anderes Programm hält die Datei) oder `null`. Gedacht für Dateien, die `file.import` ablehnt |
 | `studio_styles` | – | `StudioStyle[]`, mitgelieferte und eigene |
 | `studio_style_save` | `style` | `StudioStyle` |
 | `studio_style_delete` | `id` | – ; mitgelieferte bleiben |
+
+Version 0 ist der unberührte Stand: Bevor die KI in einem Chat zum ersten Mal etwas an einem Projekt mit Komposition ändert, speichert Rust ihn; gelingt das nicht, ändert die KI nichts. `end` zählt die Bitte mit, die Karte steht also bei der ersten Antwort. Sie kommt nur in `versions` von `studio_thread_load`, nicht als Ergebnis von `studio_version_create`. Eine Variante davon beginnt vor der Bitte.
+
+Nach jeder Antwort und nach dem Zurückholen ist das ganze Video offen, nie eine Szene daraus. Die Zeitmarke steht wieder dort, wo der Nutzer sie hatte, bei einem neuen Video am Anfang.
 
 `ai_agent` bekommt zusätzlich `studio: StudioTurn | null`. `null` verhält sich genau wie bisher.
 
@@ -103,7 +108,7 @@ Form, die das Gespräch liest (`src/features/studio/lib/studio-tool-schemas.ts`)
 
 `end` in `versions` und `answers` ist die Zahl der Nachrichten bis dahin. Lange Schritte melden sich über den Kanal von `ai_agent` mit `{type: "progress", text, share}`; das nächste Ergebnis beendet die Anzeige.
 
-Schutz in Rust, nicht nur im Prompt: `ai_agent` und die Versionsbefehle arbeiten nur, wenn das offene Projekt das des Chats ist; wechselt es während einer Antwort, ändert die KI nichts mehr. Projekt öffnen, neu anlegen und „Speichern unter“ sind für die KI gesperrt. „Selbstständig“ gilt nur für neue Dateien im Projektordner, das Ersetzen vorhandener Dateien fragt. `save_style` fragt immer. SVG darf nur Formen enthalten.
+Schutz in Rust, nicht nur im Prompt: `ai_agent` und die Versionsbefehle arbeiten nur, wenn das offene Projekt das des Chats ist; wechselt es während einer Antwort, ändert die KI nichts mehr. Projekt öffnen, neu anlegen und „Speichern unter“ sind für die KI gesperrt. „Selbstständig“ gilt nur für neue Dateien im Projektordner, das Ersetzen vorhandener Dateien fragt; geprüft wird der Name, den die Engine wirklich schreibt. Eine Freigabe gilt nur für das Projekt, in dem gefragt wurde. Pfade außerhalb der erlaubten Ordner lehnt schon der Name ab, sie werden nie aufgerufen. Unbekannte Befehle werden abgelehnt, bevor jemand gefragt wird. `save_style` fragt immer. SVG darf nur Formen enthalten.
 
 Grenzen je Antwort: 250 Aufrufe, 15 Minuten ohne Lebenszeichen. Rückfragen warten neun Minuten. „Selbstständig“ gibt nur Schreiben im Projektordner frei; Downloads, Skripte und fremde Ordner fragen immer. „Erst planen“ erlaubt nur lesende Werkzeuge, `tasks` und `ask_user`.
 
