@@ -1,9 +1,10 @@
 import { fileURLToPath, URL } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
+import { stageRuntime } from "./scripts/lib/stage-runtime.mjs";
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), stageRuntime()],
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
   },
