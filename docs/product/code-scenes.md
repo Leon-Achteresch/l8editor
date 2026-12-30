@@ -1,0 +1,107 @@
+# Code-Szenen im KI-Studio
+
+Die KI baut Einstellungen als Programm: echtes 3D mit three.js, HTML, CSS und SVG je Bild,
+Federn und Zeitkurven wie bei Remotion. l8editor rendert die Szene Bild für Bild in einem
+abgeschotteten Rahmen und legt sie als normales Video ins Projekt. Entscheidung: D67.
+
+Der Weg über die Engine (`scene3d.*`, Keyframes, `motion.apply`) bleibt für alles, was von Hand
+bearbeitet werden soll. Code-Szenen sind für Bilder da, die nach Agentur aussehen sollen.
+
+## Ablauf
+
+1. Die KI ruft das Studio-Werkzeug `code_scene` auf.
+2. Rust legt einen Auftrag an und sendet das Ereignis `studio-stage-job` mit der Auftragsnummer.
+3. Das Frontend (`src/features/studio/stage/host/`) holt den Auftrag, öffnet einen unsichtbaren
+   `<iframe sandbox="allow-scripts">` auf das eigene Protokoll `l8scene` und schickt ihm Laufzeit,
+   Szenencode und Auftrag über einen `MessagePort`.
+4. Die Laufzeit (`src/features/studio/stage/runtime/`) liefert Bilder als RGBA. Das Frontend reicht
+   sie als Rohdaten an Rust.
+5. Rust schreibt daraus einen Bilderbogen für die KI (`preview`) oder eine Videodatei im
+   Projektordner und legt sie als Ebene in die Komposition (`render`).
+
+## Werkzeug `code_scene`
+
+| Feld | Bedeutung |
+| --- | --- |
+| `action` | `preview` (ansehen, nichts am Projekt ändern), `render` (fertig rechnen und einsetzen), `read` (Code und Einstellungen lesen) |
+| `scene` | Name der Szene, eindeutig im Projekt |
+| `code` | vollständiger Code, beim ersten Mal Pflicht |
+| `edits` | `[{find, replace}]` auf den letzten Stand; jedes `find` muss genau einmal vorkommen |
+| `duration` | Sekunden, 0,2 bis 60, beim ersten Mal Pflicht |
+| `comp` | Ziel, sonst die Hauptkomposition; gibt Breite, Höhe und Bildrate vor |
+| `width`, `height` | nur wenn die Szene kleiner als das Bild sein soll |
+| `transparent` | Hintergrund durchsichtig |
+| `media` | `{name: Nummer}` aus dem Studio-Kontext: Bilder, SVG, Videos, 3D-Modelle (glb) |
+| `fonts` | `["Inter:700", "Playfair Display:600"]`, Vorgabe Inter 400 bis 800 |
+| `times`, `count` | nur `preview`: Zeitpunkte oder Anzahl, höchstens 12, Vorgabe 6 |
+| `start` | nur `render`: Sekunde in der Komposition; fehlt sie bei einer schon eingesetzten Szene, bleiben alle Ebenen, wo sie sind |
+| `quality` | nur `render`: `schnell` oder `fein` (Vorgabe) |
+
+`preview` und `read` sind lesend und im Plan-Modus erlaubt. `render` ändert das Projekt in einem
+Rückgängig-Schritt. Fehler im Szenencode kommen mit Meldung und Zeile im Code der KI zurück,
+Ausgaben von `console.log` und `console.warn` bis 20 Zeilen.
+
+Dateien: `<Projektordner>/Szenen/<name>/<hash>.mp4` (undurchsichtig, H.264) oder `<hash>.mov`
+(transparent, ProRes 4444), daneben `<hash>.json` mit Code und Einstellungen und, wenn die Szene
+Ton hat, `<hash>.wav`. Eine Datei wird nie überschrieben: Ältere Versionen des Projekts zeigen
+weiter auf ihre eigene Datei samt Code.
+
+## Auftrag und Nachrichten
+
+Rust-Befehle für das Frontend:
+
+- `studio_stage_job(id)` → `{id, kind: "preview"|"render", code, width, height, fps, duration, transparent, samples, indexes: number[]|null, media: [{name, url, kind: "image"|"svg"|"video"|"model", width, height, duration}], fonts: [{family, weight, url}]}`.
+  `indexes` nennt bei `preview` die gewünschten Bilder, `null` heißt alle.
+- `studio_stage_frame` → Rohkörper RGBA (Breite × Höhe × 4, oberste Zeile zuerst, Alpha nicht
+  vormultipliziert), Kopfzeilen `x-stage-job`, `x-stage-index`, `x-stage-width`, `x-stage-height`. Antwort `{go: boolean}`; `false`
+  heißt aufhören.
+- `studio_stage_sound` → Rohkörper Float32 Stereo verschränkt, 48 kHz, Kopfzeile `x-stage-job`.
+- `studio_stage_done(id, {error?: {message, line?}, log: string[]})`.
+- Ereignis `studio-stage-cancel` mit der Auftragsnummer: Rahmen sofort entfernen.
+
+Nachrichten über den `MessagePort` (Typen in `src/features/studio/stage/types/stage-messages.ts`):
+
+- hinein: `{type: "start", job}`, `{type: "frame", index, width?, height?}`, `{type: "sound"}`
+- heraus: `{type: "ready", frames, hasSound}`, `{type: "frame", index, width, height, pixels}`,
+  `{type: "sound", samples: Float32Array | null}`, `{type: "failed", message, line?}`, `{type: "log", line}`
+
+## Abschottung
+
+- `l8scene` liefert drei Dinge: die Startseite des Rahmens, Medien und Schriften eines laufenden
+  Auftrags unter einer zufälligen Kennung. Alles andere ist 404. Nach dem Auftrag gilt die Kennung nicht mehr.
+- Eigene CSP der Startseite: kein Netz außer `l8scene`, kein Formular, kein Fenster, kein eingebetteter Rahmen.
+- Der Rahmen hat keine eigene Herkunft (`sandbox="allow-scripts"`), sieht weder App noch Speicher und
+  darf keinen Tauri-Befehl aufrufen. Ein Test belegt das in der echten App.
+- Meldet sich eine Szene 90 s nicht, wird der Rahmen entfernt und die KI bekommt eine Fehlermeldung.
+- Die Laufzeit lädt nie etwas aus dem Internet. `TTFLoader` aus three.js ist verboten: er holt
+  opentype.js von einem CDN. Schriften liest das mitgelieferte Paket `opentype.js`.
+
+## Was der Szenencode schreibt
+
+```js
+export default async function scene({ THREE, stage, kit, motion, media, width, height, fps, duration }) {
+  const { spring, interpolate, ease, stagger } = motion;
+  stage.look({ environment: "studio", aperture: 0.05 });
+  kit.backdrop({ color: "#d8452e" });
+  const title = await kit.text("Frisch", { size: 1.3, material: kit.material.satin({ color: "#fff3e2" }) });
+  stage.add(title);
+  stage.focus(title);
+  stage.html((t) => `<div style="...">${Math.round(interpolate(t, [0, 1], [0, 98], ease.out))} %</div>`);
+  stage.sound((audio) => { audio.whoosh(0); audio.hit(0.4); audio.music({ mood: "warm", bpm: 96 }); });
+  return (t) => {
+    title.letters.forEach((letter, i) => { letter.position.y = (1 - spring(t, { delay: stagger(i, 0.05) })) * 3; });
+    stage.camera.orbit({ angle: interpolate(t, [0, duration], [-18, 12]), height: 1.2, distance: 9 });
+  };
+}
+```
+
+Regeln: `t` in Sekunden. Gleiche Zeit ergibt gleiches Bild: `Math.random` und die Uhr sind durch
+feste Werte ersetzt. Die Funktion darf für beliebige Zeiten in beliebiger Reihenfolge aufgerufen
+werden, auch mehrmals je Bild (Bewegungsunschärfe). Namen und Vorgaben des Baukastens stehen in
+`src-tauri/src/studio/stage/guide.md`; diese Datei bekommt die KI zu lesen.
+
+## Bildqualität
+
+Jedes Bild entsteht aus mehreren Teilbildern, die leicht versetzt gerechnet und gemittelt werden.
+Daraus kommen Kantenglättung, Bewegungsunschärfe, Tiefenschärfe, weiche Schatten und
+Umgebungsschatten zugleich. Danach folgen Leuchten, Tonwertkurve, Vignette und feines Korn.
