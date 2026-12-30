@@ -1,9 +1,13 @@
-use super::input::{comp, one_of, text};
+use super::input::{comp, given, one_of, text};
 use crate::agent_wait::{self, Call};
 use crate::ai::agent::ToolOutput;
 use crate::studio::files::explain;
-use crate::studio::host::{StudioHost, read};
-use crate::studio::names::{file_name, first_free};
+use crate::studio::host::StudioHost;
+use crate::studio::main_video::main_of;
+use crate::studio::names::{FALLBACK, file_name, first_free};
+use l8engine_engine::Session;
+use l8engine_engine::project::ItemId;
+use l8engine_engine::project::render_queue::OutputFormat;
 use serde_json::{Value, json};
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
@@ -16,17 +20,18 @@ const UNREADABLE: &str = "Die fertige Datei ist nicht lesbar. Versuche den Expor
 const NO_FOLDER: &str = "Der Ordner Export lässt sich nicht anlegen";
 const TOLERANCE: f64 = 0.25;
 
+#[derive(Clone)]
 struct Film {
     comp: u64,
     name: String,
     seconds: f64,
 }
 
-struct Partial(Option<PathBuf>);
+struct Partial(Vec<PathBuf>);
 
 impl Drop for Partial {
     fn drop(&mut self) {
-        if let Some(path) = self.0.take() {
+        for path in std::mem::take(&mut self.0) {
             std::thread::spawn(move || {
                 for _ in 0..20 {
                     match std::fs::remove_file(&path) {
@@ -39,16 +44,44 @@ impl Drop for Partial {
     }
 }
 
-fn free_path(folder: &Path, name: &str) -> Result<PathBuf, String> {
-    let taken = |path: &Path| if path.exists() { Err(ErrorKind::AlreadyExists.into()) } else { Ok(()) };
-    std::fs::create_dir_all(folder).and_then(|()| first_free(folder, &file_name(name), EXTENSION, taken)).map_err(|error| explain(NO_FOLDER, &error))
+fn film_name(name: &str) -> String {
+    let mut name = file_name(name);
+    loop {
+        let bare = file_name(OutputFormat::H264.output_stem(&name));
+        if bare == name || bare == FALLBACK {
+            return bare;
+        }
+        name = bare;
+    }
+}
+
+fn order(film: &Film, quality: &str, path: &Path) -> Value {
+    let mut output = json!({"format": "h264", "output": path.to_string_lossy()});
+    if quality == "high" {
+        output["quality"] = json!(95);
+    }
+    json!({"comp": film.comp, "outputs": [output], "wait": true})
+}
+
+fn plan(session: &mut Session, folder: &Path, name: &str, order: impl Fn(&Path) -> Value) -> Result<(Value, Vec<PathBuf>), String> {
+    let mut written = Vec::new();
+    let path = first_free(folder, name, EXTENSION, |path| {
+        let files = session.export_files(&order(path)).map_err(std::io::Error::other)?;
+        written = files.written.into_iter().map(PathBuf::from).collect();
+        let taken = !files.replaced.is_empty() || written.iter().any(|path| path.symlink_metadata().is_ok());
+        if taken { Err(ErrorKind::AlreadyExists.into()) } else { Ok(()) }
+    });
+    path.map(|path| (order(&path), written)).map_err(|error| error.to_string())
 }
 
 pub async fn run(host: &StudioHost<'_>, input: &Value) -> Result<ToolOutput, String> {
     let quality = one_of(input, "quality", &["standard", "high"])?;
     let wanted = input.clone();
-    let film = read(host.engine(), move |session| {
-        let (id, comp) = comp(session, &wanted)?;
+    let known = host.memory.known_videos();
+    let film = host.read(move |session| {
+        let (chosen, _) = comp(session, &wanted)?;
+        let id = if given(&wanted, "comp") { chosen } else { main_of(&session.project, chosen, &known) };
+        let comp = session.project.comp(id).ok_or(EMPTY)?;
         if comp.layers.iter().next().is_none() {
             return Err(EMPTY.into());
         }
@@ -58,14 +91,14 @@ pub async fn run(host: &StudioHost<'_>, input: &Value) -> Result<ToolOutput, Str
     .await?;
     let folder = host.project_folder().await?.join(FOLDER);
     host.ask_unless_auto(super::EXPORT_VIDEO, input).await?;
-    let path = free_path(&folder, text(input, "name").unwrap_or(&film.name))?;
-    let mut partial = Partial(Some(path.clone()));
-    let mut output = json!({"format": "h264", "output": path.to_string_lossy()});
-    if quality == "high" {
-        output["quality"] = json!(95);
-    }
-    let args = json!({"id": "renderQueue.export", "params": {"comp": film.comp, "outputs": [output], "wait": true}});
-    let call = Call { name: "command_run".into(), args, undo: host.tools.undo.clone(), stopped: Arc::new(|| false) };
+    std::fs::create_dir_all(&folder).map_err(|error| explain(NO_FOLDER, &error))?;
+    let name = film_name(text(input, "name").unwrap_or(&film.name));
+    let (wanted, quality) = (film.clone(), quality.to_string());
+    let (params, written) = host.read(move |session| plan(session, &folder, &name, |path| order(&wanted, &quality, path))).await?;
+    let path = written.first().cloned().ok_or(UNREADABLE)?;
+    let mut partial = Partial(written);
+    let args = json!({"id": "renderQueue.export", "params": params});
+    let call = Call { name: "command_run".into(), args, undo: host.tools.undo.clone(), epoch: host.epoch, stopped: Arc::new(|| false) };
     let done = agent_wait::run(host.engine(), call).await;
     (host.tools.changed)();
     let reply = done?;
@@ -73,7 +106,8 @@ pub async fn run(host: &StudioHost<'_>, input: &Value) -> Result<ToolOutput, Str
         Some(reason) => format!("Export fehlgeschlagen: {reason}"),
         None => error,
     })?;
-    partial.0 = None;
+    partial.0.clear();
+    host.memory.exports(ItemId(film.comp));
     Ok(result.to_string().into())
 }
 

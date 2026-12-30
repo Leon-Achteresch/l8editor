@@ -90,6 +90,44 @@ fn a_scene_that_leaves_an_edge_open_is_found() {
     assert!(!check(&lab).contains("Rand"), "{}", check(&lab));
 }
 
+fn scale_from_to(lab: &Lab, layer: &Value, from: f64, to: f64) {
+    for (time, value) in [(0.0, from), (2.9, to)] {
+        lab.call("prop.addKey", json!({"layer": layer, "path": "transform/scale", "time": time, "value": [value, value]}));
+    }
+}
+
+#[test]
+fn a_strip_of_color_beside_a_moving_scene_is_found() {
+    let lab = Lab::new();
+    let scene = lab.comp("Szene", 1080, 1920, 3.0);
+    lab.call("layer.newSolid", json!({"color": "#f3e9d8"}));
+    let film = lab.comp("Film", 1080, 1920, 3.0);
+    lab.call("layer.newSolid", json!({"color": "#c4572e"}));
+    let layer = lab.call("layer.addItem", json!({"comp": film, "item": scene, "time": 0}))["layer"].clone();
+    scale_from_to(&lab, &layer, 90.0, 90.0);
+    assert!(!check(&lab).contains("Farbstreifen"), "a steady frame is a choice");
+    scale_from_to(&lab, &layer, 104.0, 94.0);
+    let report = check(&lab);
+    assert!(report.contains(&format!("Ebene {layer}: deckt das Bild nicht, am Rand ist ein Farbstreifen")), "{report}");
+}
+
+#[test]
+fn an_open_edge_inside_a_scene_is_found() {
+    let lab = Lab::new();
+    let scene = lab.comp("1 Hook", 1080, 1920, 3.0);
+    let ground = lab.call("layer.newShape", json!({"kind": "rect", "size": [1080, 1920], "position": [540, 960], "fill": "#c4572e"}))["layer"].clone();
+    let film = lab.comp("Film", 1080, 1920, 3.0);
+    lab.call("layer.addItem", json!({"comp": film, "item": scene, "time": 0}));
+    assert!(!check(&lab).contains("Rand"), "{}", check(&lab));
+    lab.call("comp.open", json!({"comp": scene}));
+    for (time, x) in [(0.0, 540), (2.9, 620)] {
+        lab.call("prop.addKey", json!({"layer": ground, "path": "transform/position", "time": time, "value": [x, 960]}));
+    }
+    lab.call("comp.open", json!({"comp": film}));
+    let report = check(&lab);
+    assert!(report.contains(&format!("Ebene {ground} in „1 Hook“: deckt das Bild nicht")) && report.contains("links"), "{report}");
+}
+
 #[test]
 fn a_graphic_that_cuts_into_a_title_is_named() {
     let lab = Lab::new();

@@ -214,7 +214,7 @@ fn selected(lab: &Lab) -> Vec<u64> {
 fn the_selection_of_the_ai_goes_and_the_one_of_the_user_stays() {
     let lab = Lab::new();
     lab.comp("Film", 320, 180, 1.0);
-    let release = || tauri::async_runtime::block_on(lab.memory.release(&lab.engine));
+    let release = || tauri::async_runtime::block_on(lab.memory.settle(&lab.engine));
     let text = json!({"id": "layer.newText", "params": {"text": "Hallo"}});
     lab.tool("command_run", text.clone()).unwrap();
     assert_eq!(selected(&lab).len(), 1);
@@ -248,4 +248,170 @@ fn own_captions_need_no_speech_model() {
     assert!(made.text.contains("2 Gruppen"), "{}", made.text);
     lab.tool("captions", own).unwrap();
     assert_eq!(lab.call("comp.info", json!({}))["layers"].as_array().unwrap().len(), 1, "a new call replaces the old captions");
+}
+
+fn export(outputs: &[(&str, PathBuf)]) -> Value {
+    let outputs: Vec<Value> = outputs.iter().map(|(format, path)| json!({"format": format, "output": path})).collect();
+    json!({"id": "renderQueue.export", "params": {"outputs": outputs, "wait": true}})
+}
+
+#[test]
+fn an_export_that_would_replace_a_file_always_asks() {
+    let mut lab = Lab::new();
+    solid(&lab);
+    lab.approve = Some(false);
+    let place = |name: &str| lab.videos.path().join(name);
+    std::fs::write(place("Film.mp4"), "alt").unwrap();
+    std::fs::write(place("Bild_00003.png"), "alt").unwrap();
+    let risky = [
+        export(&[("h264", place("Film"))]),
+        export(&[("h264", place("Film.mov"))]),
+        export(&[("h264", place("Film.mp4.ecproj"))]),
+        export(&[("gif", place("Neu.gif")), ("h264", place("Film.mp4"))]),
+        export(&[("png", place("Bild_[#####].png"))]),
+        json!({"id": "renderQueue.export", "params": {"jobs": [export(&[("h264", place("Neu.mp4"))])["params"], export(&[("h264", place("Film"))])["params"]]}}),
+    ];
+    for command in risky {
+        let before = lab.asked.lock().unwrap().len();
+        assert_eq!(lab.tool("command_run", command.clone()).unwrap_err(), DECLINED, "{command}");
+        assert_eq!(lab.asked.lock().unwrap().len(), before + 1, "{command}");
+        let batch = json!({"steps": [{"command": "layer.newNull", "params": {}}, command]});
+        assert_eq!(lab.tool("command_batch", batch).unwrap_err(), DECLINED);
+    }
+    assert_eq!((std::fs::read(place("Film.mp4")).unwrap(), std::fs::read(place("Bild_00003.png")).unwrap()), (b"alt".to_vec(), b"alt".to_vec()));
+    let asked = lab.asked.lock().unwrap().len();
+    lab.tool("command_run", export(&[("h264", place("Neu"))])).unwrap();
+    assert!(place("Neu.mp4").is_file() && lab.asked.lock().unwrap().len() == asked, "a new file needs no question");
+}
+
+#[cfg(windows)]
+#[test]
+fn a_foreign_path_is_refused_before_anything_contacts_it() {
+    use tokio::net::windows::named_pipe::ServerOptions;
+    for approval in [Approval::Ask, Approval::Auto] {
+        let mut lab = Lab::new();
+        solid(&lab);
+        lab.turn.approval = approval;
+        lab.approve = Some(true);
+        lab.host(async |host| {
+            let pipe = format!(r"\\.\pipe\l8-studio-{}-{approval:?}", std::process::id());
+            let server = ServerOptions::new().create(&pipe).unwrap();
+            for path in [pipe.clone(), pipe.replace(r"\\.\", r"\\localhost\"), pipe.replace('\\', "/"), r"\\192.0.2.1\share\a.png".to_string()] {
+                let begun = std::time::Instant::now();
+                let calls = [
+                    ("command_run", save_frame(Path::new(&path))),
+                    ("command_run", json!({"id": "file.save", "params": {"path": path}})),
+                    ("command_run", json!({"id": "file.import", "params": {"paths": [path]}})),
+                    ("command_run", export(&[("h264", PathBuf::from(&path))])),
+                    ("command_run", json!({"id": "mediaBrowser.fileInfo", "params": {"path": path}})),
+                    ("command_batch", json!({"steps": [save_frame(Path::new(&path))]})),
+                    ("save_project", json!({"path": path})),
+                    ("render_preview", json!({"path": path})),
+                ];
+                for (name, input) in calls {
+                    assert!(host.run(name, &input).await.is_err(), "{name} {input}");
+                }
+                assert!(begun.elapsed() < Duration::from_secs(3), "{path} was looked up");
+            }
+            assert!(tokio::time::timeout(Duration::from_millis(300), server.connect()).await.is_err(), "the pipe was opened");
+        });
+        assert!(lab.asked.lock().unwrap().is_empty());
+    }
+}
+
+fn kept(lab: &Lab) -> Vec<crate::studio::types::Version> {
+    versions::list(&threads::folder(&lab.root(), "chat").unwrap()).unwrap()
+}
+
+#[test]
+fn the_untouched_project_is_kept_before_the_first_change() {
+    let mut lab = Lab::new();
+    lab.memory = Memory::after(1);
+    lab.comp("Original", 320, 180, 1.0);
+    lab.tool("look", json!({"count": 1})).unwrap();
+    assert!(kept(&lab).is_empty(), "looking keeps nothing");
+    let text = json!({"id": "layer.newText", "params": {"text": "Neu"}});
+    lab.tool("command_run", text.clone()).unwrap();
+    lab.tool("command_run", text).unwrap();
+    let first = kept(&lab);
+    assert_eq!(first.iter().map(|version| (version.number, version.end)).collect::<Vec<_>>(), [(0, 1)]);
+    let made = versions::create(&lab.engine, &lab.root(), "chat", 2).unwrap().unwrap();
+    assert_eq!(made.number, 1);
+    versions::restore(&lab.engine, &lab.root(), "chat", &first[0].id).unwrap();
+    assert_eq!(lab.call("comp.info", json!({}))["layers"].as_array().unwrap().len(), 0);
+}
+
+#[test]
+fn without_a_kept_original_nothing_is_changed() {
+    let lab = Lab::new();
+    lab.comp("Original", 320, 180, 1.0);
+    std::fs::write(threads::folder(&lab.root(), "chat").unwrap().join("versions"), "im Weg").unwrap();
+    assert!(lab.tool("command_run", json!({"id": "layer.newNull"})).is_err());
+    assert!(lab.tool("add_graphic", json!({"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 9 9\"><circle cx=\"4\" cy=\"4\" r=\"4\"/></svg>"})).is_err());
+    assert_eq!(lab.call("comp.info", json!({}))["layers"].as_array().unwrap().len(), 0);
+}
+
+#[test]
+fn a_change_saved_by_hand_during_the_answer_is_still_a_version() {
+    let mut lab = Lab::new();
+    lab.tool("command_run", json!({"id": "comp.new", "params": {"name": "Film", "duration": 1}})).unwrap();
+    lab.call("file.save", json!({}));
+    assert_eq!(versions::create(&lab.engine, &lab.root(), "chat", 2).unwrap().unwrap().number, 1);
+    assert_eq!(versions::create(&lab.engine, &lab.root(), "chat", 4).unwrap(), None);
+    lab.memory = Memory::default();
+    lab.tool("save_project", json!({})).unwrap();
+    assert_eq!(versions::create(&lab.engine, &lab.root(), "chat", 6).unwrap(), None);
+}
+
+#[test]
+fn an_approval_counts_only_for_the_project_it_was_asked_in() {
+    let mut lab = Lab::new();
+    lab.turn.approval = Approval::Ask;
+    solid(&lab);
+    lab.approve = Some(true);
+    lab.meanwhile = Some(|lab| {
+        lab.call("file.newProject", json!({}));
+        lab.comp("Fremd", 320, 180, 1.0);
+        lab.call("layer.newText", json!({"text": "Fremd"}));
+    });
+    let path = lab.videos.path().join("Bild.png");
+    let calls = [("command_run", save_frame(&path)), ("export_video", json!({"name": "Film"}))];
+    for (name, input) in calls {
+        assert_eq!(lab.tool(name, input).unwrap_err(), OTHER_PROJECT, "{name}");
+        lab.call("file.open", json!({"path": lab.project()}));
+        lab.call("comp.new", json!({"name": "Film", "duration": 1}));
+        lab.call("layer.newNull", json!({}));
+    }
+    let chat = lab.host(async |host| host.tools.run("command_run", &save_frame(&path)).await);
+    assert_eq!(chat.unwrap_err(), REPLACED);
+    assert!(!path.exists() && !lab.videos.path().join("Export").join("Film.mp4").exists());
+}
+
+#[test]
+fn an_unknown_command_never_reaches_the_user() {
+    let mut lab = Lab::new();
+    solid(&lab);
+    lab.approve = Some(true);
+    let wrong = json!({"id": "property.set", "params": {"path": "transform/opacity", "value": 1}});
+    for (name, input) in [("command_run", wrong.clone()), ("command_batch", json!({"steps": [{"id": "layer.newNull"}, wrong]}))] {
+        let error = lab.tool(name, input).unwrap_err();
+        assert!(error.contains("set_property"), "{error}");
+    }
+    assert!(lab.asked.lock().unwrap().is_empty());
+    assert_eq!(lab.call("comp.info", json!({}))["layers"].as_array().unwrap().len(), 0);
+}
+
+#[test]
+fn prices_reach_texts_and_captions_unchanged() {
+    let lab = Lab::new();
+    lab.comp("Film", 640, 360, 4.0);
+    let steps = json!({"steps": [{"id": "layer.newText", "params": {"text": "$20"}}, {"id": "layer.setText", "params": {"layer": "$1.layer", "text": "$3.99"}}]});
+    lab.tool("command_batch", steps).unwrap();
+    assert_eq!(lab.call("comp.info", json!({}))["layers"].as_array().unwrap().len(), 1);
+    let cues = json!([{"start": 0, "end": 1, "text": "$1"}, {"start": 1.5, "end": 2, "text": "$20"}, {"start": 2.5, "end": 3, "text": "$3.99"}]);
+    lab.tool("captions", json!({"cues": cues})).unwrap();
+    let project = lab.engine.with(|backend| backend.session().unwrap().project.to_file_json_with_view(&Default::default(), false).unwrap()).unwrap().recv().unwrap();
+    for price in ["$1", "$20", "$3.99"] {
+        assert!(project.contains(&format!("\"{price}\"")), "{price}");
+    }
 }

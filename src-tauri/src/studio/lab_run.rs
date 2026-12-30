@@ -43,6 +43,11 @@ fn note(started: Instant, event: &TurnEvent) -> Option<String> {
     }
 }
 
+fn used_memory() -> String {
+    let ask = format!("Get-Process -Id {} | ForEach-Object {{ '{{0:N0}} MB, Spitze {{1:N0}} MB' -f ($_.PrivateMemorySize64/1MB), ($_.PeakPagedMemorySize64/1MB) }}", std::process::id());
+    std::process::Command::new("powershell").args(["-NoProfile", "-Command", &ask]).output().map(|told| String::from_utf8_lossy(&told.stdout).trim().to_string()).unwrap_or_default()
+}
+
 fn write(folder: &Path, name: &str, lines: &[String]) {
     std::fs::write(folder.join(name), lines.join("\n\n")).unwrap();
 }
@@ -96,7 +101,7 @@ fn cuts_and_captions_a_real_recording() {
     let show = |name: &str, input: serde_json::Value| {
         let started = Instant::now();
         let made = lab.tool(name, input).unwrap_or_else(|error| panic!("{name}: {error}"));
-        println!("== {name} nach {} s\n{}\n", started.elapsed().as_secs(), made.text);
+        println!("== {name} nach {} s, {}\n{}\n", started.elapsed().as_secs(), used_memory(), made.text);
         made.text
     };
     let speech = show("transcript", json!({"item": item}));
@@ -114,4 +119,23 @@ fn cuts_and_captions_a_real_recording() {
     std::fs::write(folder.join("sprechvideo.png"), l8engine_automation::base64::decode(&sheet.image.unwrap()).unwrap()).unwrap();
     let export: serde_json::Value = serde_json::from_str(&show("export_video", json!({}))).unwrap();
     std::fs::copy(export["path"].as_str().unwrap(), folder.join("sprechvideo.mp4")).unwrap();
+}
+
+#[test]
+#[ignore = "braucht L8_STUDIO_TALK als Sprechvideo, zeigt den Speicher vor und nach einem Export"]
+fn shows_the_memory_of_an_export() {
+    let lab = super::lab::Lab::new();
+    let item = lab.call("file.import", json!({"paths": [std::env::var("L8_STUDIO_TALK").unwrap()]}))["items"][0].clone();
+    let clips: Vec<serde_json::Value> = (0..6).map(|index| json!({"item": item, "from": index * 4, "to": index * 4 + 2})).collect();
+    lab.tool("rough_cut", json!({"format": "9:16", "fit": "blur", "clips": clips})).unwrap();
+    println!("Anfang: {}", used_memory());
+    for round in 0..3 {
+        lab.tool("export_video", json!({})).unwrap();
+        println!("Export {round}: {}", used_memory());
+    }
+    std::thread::sleep(Duration::from_secs(5));
+    println!("Nach 5 s: {}", used_memory());
+    lab.call("edit.purge", json!({"what": "all"}));
+    std::thread::sleep(Duration::from_secs(5));
+    println!("Nach edit.purge: {}", used_memory());
 }

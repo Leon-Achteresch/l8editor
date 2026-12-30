@@ -67,7 +67,7 @@ fn own() -> Vec<Tool> {
                 }},
                 "comp": comp,
                 "at": {"type": "number", "description": "nur mit comp: Start in s, sonst nach dem letzten Clip"},
-                "replace": {"type": "boolean", "description": "nur mit comp: vorhandene Videoclips vorher entfernen, Titel und Musik bleiben"},
+                "replace": {"type": "boolean", "description": "nur mit comp: den vorigen Schnitt von rough_cut ersetzen, alles andere bleibt"},
                 "name": {"type": "string"},
                 "format": {"type": "string", "enum": ["9:16", "16:9", "1:1", "4:5"], "description": "neue Komposition, sonst wie der erste Clip"},
                 "fit": {"type": "string", "enum": ["fill", "fit", "blur"], "description": "fill beschneidet, fit zeigt Ränder, blur füllt Ränder unscharf"},
@@ -126,7 +126,7 @@ fn own() -> Vec<Tool> {
             EXPORT_VIDEO,
             "Schreibt ein fertiges MP4 in den Ordner Export neben dem Projekt und prüft die Datei. Überschreibt nie etwas.",
             json!({
-                "comp": comp,
+                "comp": {"type": ["string", "integer"], "description": "Name oder Nummer, sonst das ganze Video, nie eine einzelne Szene"},
                 "name": {"type": "string", "description": "Dateiname ohne Endung, sonst Name der Komposition"},
                 "quality": {"type": "string", "enum": ["standard", "high"]}
             }),

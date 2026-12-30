@@ -26,6 +26,30 @@ fn an_export_lands_beside_the_project_and_never_replaces_one() {
 }
 
 #[test]
+fn a_name_with_an_ending_replaces_nothing() {
+    let lab = lab();
+    let folder = lab.videos.path().join(FOLDER);
+    std::fs::create_dir(&folder).unwrap();
+    std::fs::write(folder.join("Film.mp4"), "alt").unwrap();
+    for (name, expected) in [("Film.mp4", "Film 2.mp4"), ("Film.MP4.mov", "Film 3.mp4"), ("Film.mp4.ecproj", "Film 4.mp4"), ("Teil 3.99", "Teil 3.99.mp4")] {
+        let made: Value = serde_json::from_str(&lab.tool("export_video", json!({"name": name})).unwrap().text).unwrap();
+        assert_eq!(Path::new(made["path"].as_str().unwrap()), folder.join(expected), "{name}");
+    }
+    assert_eq!(std::fs::read(folder.join("Film.mp4")).unwrap(), b"alt");
+    assert!(lab.asked.lock().unwrap().is_empty());
+}
+
+#[test]
+fn a_name_the_engine_extends_is_found_and_never_taken_twice() {
+    let lab = lab();
+    lab.engine.with(|backend| backend.session().unwrap().prefs.export.append_bits_to_name = true).unwrap().recv().unwrap();
+    let export = || serde_json::from_str::<Value>(&lab.tool("export_video", json!({"name": "Film"})).unwrap().text).unwrap()["path"].as_str().unwrap().to_string();
+    let first = export();
+    assert!(first.ends_with("bpc.mp4") && Path::new(&first).is_file(), "{first}");
+    assert_ne!(export(), first);
+}
+
+#[test]
 fn names_stay_inside_the_export_folder() {
     let lab = lab();
     let made: Value = serde_json::from_str(&lab.tool("export_video", json!({"name": "../../Windows/CON"})).unwrap().text).unwrap();

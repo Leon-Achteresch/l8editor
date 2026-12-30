@@ -6,7 +6,7 @@ use crate::ai::agent::ToolOutput;
 use crate::reference::command::CancelOnDrop;
 use crate::reference::composition::Composition;
 use crate::reference::film::Film;
-use crate::studio::host::{StudioHost, read};
+use crate::studio::host::StudioHost;
 use l8engine_engine::raster::Image;
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -238,12 +238,12 @@ fn examine(captured: &Captured, sound: &Result<Value, String>, cancel: &Arc<Atom
 
 pub async fn run(host: &StudioHost<'_>, input: &Value) -> Result<ToolOutput, String> {
     let wanted = input.clone();
-    let captured = read(host.engine(), move |session| {
+    let (captured, loudness) = host.read(move |session| {
         let (id, comp) = comp(session, &wanted)?;
         let mut missing: Vec<String> = comp.layers.iter().filter_map(|layer| session.project.item(layer.source.item()?)).filter(|item| footage(item).is_some_and(|footage| footage.missing)).map(|item| item.name.clone()).collect();
         missing.sort();
         missing.dedup();
-        Ok(Captured {
+        let captured = Captured {
             film: Composition::capture(session, Some(&json!(id.0)))?,
             blocks: check_text::blocks(session, id, comp),
             cuts: cut_times(&session.project, comp),
@@ -252,14 +252,13 @@ pub async fn run(host: &StudioHost<'_>, input: &Value) -> Result<ToolOutput, Str
             comp: id.0,
             empty: comp.layers.iter().next().is_none(),
             drawn: !comp.layers.iter().any(|layer| is_clip(&session.project, layer)),
-        })
+        };
+        Ok((captured, session.loudness_job(id)))
     })
     .await?;
-    let comp = captured.comp;
-    let sound = read(host.engine(), move |session| session.execute("audio.loudness", json!({"comp": comp})).map_err(|error| error.to_string())).await;
     let cancel = Arc::new(AtomicBool::new(false));
     let _guard = CancelOnDrop(cancel.clone());
-    let report = tauri::async_runtime::spawn_blocking(move || examine(&captured, &sound, &cancel)).await.map_err(|_| INTERRUPTED.to_string())?;
+    let report = tauri::async_runtime::spawn_blocking(move || examine(&captured, &loudness().map_err(|error| error.to_string()), &cancel)).await.map_err(|_| INTERRUPTED.to_string())?;
     report.map(ToolOutput::from)
 }
 

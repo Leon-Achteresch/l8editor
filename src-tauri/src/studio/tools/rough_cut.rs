@@ -1,4 +1,4 @@
-use super::cuts::is_clip;
+use super::cuts::{is_backdrop, is_clip};
 use super::input::{comp, flag, footage, given, item, list, number, one_of, seconds, text};
 use crate::ai::agent::ToolOutput;
 use crate::studio::host::StudioHost;
@@ -16,6 +16,7 @@ const STILL_SECONDS: f64 = 3.0;
 const TRACK: &str = "studio-cut";
 const BACK_TRACK: &str = "studio-cut-background";
 const MAX_TRACK_NAME: usize = 60;
+const NO_CUT: &str = "Hier liegt noch kein Schnitt von rough_cut, replace hat nichts zu ersetzen. Nimm die alten Clips selbst mit edit.clear weg und ruf rough_cut ohne replace auf.";
 const DEFAULT_RATE: f64 = 30.0;
 const DEFAULT_NAME: &str = "Video";
 const LONGEST_SIDE: f64 = 3_840.0;
@@ -58,7 +59,7 @@ struct Steps(Vec<Value>);
 
 impl Steps {
     fn add(&mut self, command: &str, params: Value) -> usize {
-        self.0.push(json!({"command": command, "params": params}));
+        self.0.push(json!({"command": command, "params": params, "literalParams": ["name"]}));
         self.0.len()
     }
 }
@@ -168,48 +169,95 @@ fn is_sound(session: &Session, layer: &Layer) -> bool {
     item.and_then(footage).is_some_and(|footage| footage.kind == FootageKind::Audio)
 }
 
-fn tracks(session: &Session, comp: Option<&Comp>, removed: &HashSet<u64>, clips: &[String], backs: &[String]) -> Value {
-    let kept = |id: &LayerId| !removed.contains(&id.0);
+enum Slot {
+    Cut,
+    Backs,
+    Other { track: Value, backdrop: bool },
+}
+
+fn own_layers(comp: &Comp) -> Vec<&Layer> {
+    let own = comp.timeline_tracks.iter().filter(|track| [TRACK, BACK_TRACK].contains(&track.id.as_str()));
+    let ids: HashSet<LayerId> = own.flat_map(|track| track.layers.iter().copied()).collect();
+    comp.layers.iter().filter(|layer| ids.contains(&layer.id)).collect()
+}
+
+fn tracks(session: &Session, existing: Option<(ItemId, &Comp)>, removed: &HashSet<u64>, clips: &[String], backs: &[String]) -> Value {
+    let kept = |id: &&LayerId| !removed.contains(&id.0);
     let mut seen: HashSet<LayerId> = HashSet::new();
-    let (mut front, mut sounds) = (Vec::new(), Vec::new());
+    let (mut slots, mut sounds) = (Vec::new(), Vec::new());
     let (mut own, mut own_backs) = (Vec::new(), Vec::new());
-    let saved = || comp.into_iter().flat_map(|comp| comp.timeline_tracks.iter());
-    for layer in comp.into_iter().flat_map(|comp| comp.layers.iter()).filter(|layer| kept(&layer.id)) {
+    for (id, comp, layer) in existing.into_iter().flat_map(|(id, comp)| comp.layers.iter().map(move |layer| (id, comp, layer))) {
         if seen.contains(&layer.id) {
             continue;
         }
-        let track = saved().find(|track| track.layers.contains(&layer.id));
-        let layers: Vec<LayerId> = track.map_or_else(|| vec![layer.id], |track| track.layers.iter().filter(|id| kept(id)).copied().collect());
+        let track = comp.timeline_tracks.iter().find(|track| track.layers.contains(&layer.id));
+        let layers = track.map_or_else(|| vec![layer.id], |track| track.layers.clone());
         seen.extend(&layers);
-        let ids: Vec<Value> = layers.iter().map(|id| json!(id.0)).collect();
+        let ids: Vec<Value> = layers.iter().filter(kept).map(|id| json!(id.0)).collect();
         match track.map(|track| track.id.as_str()) {
-            Some(TRACK) => own.extend(ids),
-            Some(BACK_TRACK) => own_backs.extend(ids),
+            Some(TRACK) => {
+                own.extend(ids);
+                slots.push(Slot::Cut);
+            }
+            Some(BACK_TRACK) => {
+                own_backs.extend(ids);
+                slots.push(Slot::Backs);
+            }
             _ => {
                 let sound = track.map_or_else(|| is_sound(session, layer), |track| track.kind == TimelineTrackKind::Audio);
                 let label: String = track.map_or(layer.name.as_str(), |track| track.name.as_str()).chars().filter(|letter| !letter.is_control()).take(MAX_TRACK_NAME).collect();
                 let label = if label.trim().is_empty() { "Ebene".to_string() } else { label };
-                let id = track.map_or_else(|| format!("layer-{}", layer.id.0), |track| track.id.clone());
-                let entry = json!({"id": id, "name": label, "kind": if sound { "audio" } else { "video" }, "layers": ids});
-                if sound { sounds.push(entry) } else { front.push(entry) }
+                let track_id = track.map_or_else(|| format!("layer-{}", layer.id.0), |track| track.id.clone());
+                let entry = json!({"id": track_id, "name": label, "kind": if sound { "audio" } else { "video" }, "layers": ids});
+                if sound { sounds.push(entry) } else { slots.push(Slot::Other { track: entry, backdrop: is_backdrop(session, (id, comp), layer) }) }
             }
         }
     }
     own.extend(clips.iter().map(|layer| json!(layer)));
     own_backs.extend(backs.iter().map(|layer| json!(layer)));
-    front.push(json!({"id": TRACK, "name": "Schnitt", "kind": "video", "layers": own}));
-    if !own_backs.is_empty() {
-        front.push(json!({"id": BACK_TRACK, "name": "Hintergrund", "kind": "video", "layers": own_backs}));
+    if !slots.iter().any(|slot| matches!(slot, Slot::Cut)) {
+        let behind = slots.iter().position(|slot| matches!(slot, Slot::Backs));
+        let above_ground = || slots.iter().rposition(|slot| !matches!(slot, Slot::Other { backdrop: true, .. })).map_or(0, |index| index + 1);
+        slots.insert(behind.unwrap_or_else(above_ground), Slot::Cut);
     }
-    front.extend(sounds);
-    Value::Array(front)
+    if !slots.iter().any(|slot| matches!(slot, Slot::Backs)) {
+        let cut = slots.iter().position(|slot| matches!(slot, Slot::Cut)).unwrap_or_default();
+        slots.insert(cut + 1, Slot::Backs);
+    }
+    let own_track = |id: &str, name: &str, layers: &Vec<Value>| (!layers.is_empty()).then(|| json!({"id": id, "name": name, "kind": "video", "layers": layers}));
+    let ordered = slots.into_iter().filter_map(|slot| match slot {
+        Slot::Cut => own_track(TRACK, "Schnitt", &own),
+        Slot::Backs => own_track(BACK_TRACK, "Hintergrund", &own_backs),
+        Slot::Other { track, .. } => Some(track),
+    });
+    ordered.chain(sounds).collect()
+}
+
+fn last_clip(session: &Session, comp: &Comp) -> f64 {
+    let own = own_layers(comp);
+    let is_film = |layer: &&Layer| is_clip(&session.project, layer) && layer.switches.video && layer.source.item().and_then(|id| session.project.item(id)).and_then(footage).is_some_and(|footage| footage.kind != FootageKind::Still);
+    let ends = |layer: &Layer| layer.out_point.seconds();
+    if own.is_empty() { comp.layers.iter().filter(is_film).map(ends).fold(0.0, f64::max) } else { own.into_iter().map(ends).fold(0.0, f64::max) }
+}
+
+fn replaced(session: &Session, comp: &Comp) -> Result<HashSet<u64>, String> {
+    let own = own_layers(comp);
+    let names = |layers: &[&Layer]| layers.iter().map(|layer| layer.id.0.to_string()).collect::<Vec<_>>().join(", ");
+    if own.is_empty() {
+        let clips: Vec<&Layer> = comp.layers.iter().filter(|layer| is_clip(&session.project, layer)).collect();
+        return if clips.is_empty() { Ok(HashSet::new()) } else { Err(format!("{NO_CUT} Clips und Bilder liegen in den Ebenen {}.", names(&clips))) };
+    }
+    let locked: Vec<&Layer> = own.iter().copied().filter(|layer| layer.switches.locked).collect();
+    if !locked.is_empty() {
+        return Err(format!("Im Schnitt sind Ebenen gesperrt: {}. Nur der Nutzer entsperrt sie. Leg den neuen Schnitt in eine neue Komposition.", names(&locked)));
+    }
+    Ok(own.into_iter().map(|layer| layer.id.0).collect())
 }
 
 fn stage(session: &Session, input: &Value, cuts: &[Cut], replace: bool, steps: &mut Steps) -> Result<Stage, String> {
     if given(input, "comp") {
         let (id, comp) = comp(session, input)?;
-        let clips = comp.layers.iter().filter(|layer| is_clip(&session.project, layer) && layer.switches.video);
-        let after = if replace { 0.0 } else { clips.map(|layer| layer.out_point.seconds()).fold(0.0, f64::max) };
+        let after = if replace { 0.0 } else { last_clip(session, comp) };
         let at = number(input, "at").unwrap_or(after).max(0.0);
         return Ok(Stage { comp: json!(id.0), width: f64::from(comp.width), height: f64::from(comp.height), rate: comp.frame_rate.as_f64(), at, existing: Some(id) });
     }
@@ -238,13 +286,7 @@ fn build(backend: &mut Backend, input: &Value) -> Result<String, String> {
     let mut steps = Steps::default();
     let stage = stage(session, input, &cuts, replace, &mut steps)?;
     let existing = stage.existing.and_then(|id| session.project.comp(id));
-    let removed: HashSet<u64> = existing
-        .into_iter()
-        .filter(|_| replace)
-        .flat_map(|comp| comp.layers.iter())
-        .filter(|layer| is_clip(&session.project, layer) && !layer.switches.locked)
-        .map(|layer| layer.id.0)
-        .collect();
+    let removed = existing.filter(|_| replace).map(|comp| replaced(session, comp)).transpose()?.unwrap_or_default();
     let end = stage.at + length(&cuts, stage.rate);
     if let Some(comp) = existing {
         if !removed.is_empty() {
@@ -266,7 +308,7 @@ fn build(backend: &mut Backend, input: &Value) -> Result<String, String> {
         spans.push(span);
         at = next;
     }
-    let tracks = tracks(session, existing, &removed, &clips, &backs);
+    let tracks = tracks(session, stage.existing.zip(existing), &removed, &clips, &backs);
     steps.add("comp.setTimelineTracks", json!({"comp": stage.comp, "tracks": tracks}));
     steps.add("comp.open", json!({"comp": stage.comp}));
     let done = backend.exec("engine.batch", json!({"steps": steps.0, "label": "Rohschnitt"})).map_err(|error| error.to_string())?;

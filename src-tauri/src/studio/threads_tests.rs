@@ -143,3 +143,32 @@ fn a_new_project_never_takes_an_existing_folder() {
     assert!(first.parent().unwrap().is_dir() && !first.exists());
     assert!(projects::create(&[], "x").is_err());
 }
+
+#[cfg(windows)]
+#[test]
+fn a_locked_chat_is_an_error_and_never_an_empty_chat() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let root = tempfile::tempdir().unwrap();
+    let mut saved = thread("a", None, 7);
+    saved.transcript.messages = vec![text(Role::User, "Wichtig")];
+    save(root.path(), saved).unwrap();
+    let folder = folder(root.path(), "a").unwrap();
+    let lock = |name: &str| std::fs::OpenOptions::new().read(true).share_mode(0).open(folder.join(name)).unwrap();
+    let held = lock(CHAT_FILE);
+    let freed = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(120));
+        drop(held);
+    });
+    assert_eq!(load(root.path(), "a").unwrap().transcript.messages.len(), 1, "a short lock is waited for");
+    freed.join().unwrap();
+    for name in [CHAT_FILE, META_FILE] {
+        let held = lock(name);
+        assert!(load(root.path(), "a").unwrap_err().contains("benutzt die Datei"), "{name}");
+        drop(held);
+    }
+    let held = lock(META_FILE);
+    assert_ne!(meta(root.path(), "a").unwrap_err(), GONE);
+    drop(held);
+    assert_eq!(load(root.path(), "a").unwrap().transcript.messages.len(), 1);
+    assert!(!folder.join("chat.damaged").exists());
+}

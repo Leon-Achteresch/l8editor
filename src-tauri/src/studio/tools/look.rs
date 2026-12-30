@@ -6,7 +6,7 @@ use crate::reference::composition::Composition;
 use crate::reference::film::Film;
 use crate::reference::footage::Clip;
 use crate::reference::sheet::{columns, compose};
-use crate::studio::host::{StudioHost, read};
+use crate::studio::host::StudioHost;
 use l8engine_automation::{base64, encode_png};
 use l8engine_engine::Session;
 use l8engine_engine::project::{FootageKind, ItemKind};
@@ -123,7 +123,7 @@ pub async fn run(host: &StudioHost<'_>, input: &Value) -> Result<ToolOutput, Str
         return Err(ONLY_COMPS.into());
     }
     let wanted = input.clone();
-    let view = read(host.engine(), move |session| view(session, &wanted)).await?;
+    let view = host.read(move |session| view(session, &wanted)).await?;
     let (input, cancel) = (input.clone(), Arc::new(AtomicBool::new(false)));
     let _guard = CancelOnDrop(cancel.clone());
     tauri::async_runtime::spawn_blocking(move || match view {

@@ -28,7 +28,7 @@ fn own(root: &Path) -> Vec<Style> {
     let mut styles: Vec<Style> = entries
         .filter_map(|entry| {
             let id = entry.file_name().to_string_lossy().strip_suffix(".json").filter(|id| valid_id(id).is_ok())?.to_string();
-            let style: Style = read_json(&entry.path()).ready()?;
+            let style: Style = read_json(&entry.path()).ok()?.ready()?;
             Some(Style { id, builtin: false, ..style })
         })
         .collect();

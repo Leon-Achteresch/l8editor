@@ -5,6 +5,7 @@ use l8engine_automation::tools::{self, Reply};
 use l8engine_engine::Session;
 use l8engine_engine::commands::scripts::RUNS_SCRIPTS;
 use l8engine_engine::project::ItemKind;
+use l8engine_engine::{command_specs, find_command};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
@@ -36,7 +37,11 @@ const READ_TOOLS: &[&str] = &[
 const CONFIRM_TOOLS: &[&str] = &["open_project", "save_project", "run_script"];
 const COMMAND_TOOLS: &[&str] = &["execute_command", "command_run", "batch", "command_batch"];
 const FILE_TOOLS: &[(&str, &str)] = &[("run_script", "script.run"), ("open_project", "file.open"), ("save_project", "file.save"), ("render_frame", "comp.saveFrameAs"), ("render_preview", "comp.saveFrameAs")];
+const PROPERTY_WORDS: &[&str] = &["propert", "key", "attribute", "transform"];
+const SHORTEST_WORD: usize = 3;
+const MAX_SIMILAR: usize = 4;
 const COMP_FROM_MEDIA: &str = "file.newCompFromSelection";
+const EXPORT: &str = "renderQueue.export";
 const LASTING_COMMANDS: &[&str] = &[
     "anim.clearRecentPresets",
     "comp.deletePreset",
@@ -132,15 +137,72 @@ fn confirms_command(id: &str, params: &Value) -> bool {
     beyond_project || LASTING_COMMANDS.contains(&id) || id == "renderQueue.render" || writes_files(id) || names_files(params) || RUNS_SCRIPTS.contains(&id)
 }
 
-pub async fn may_ask(engine: &Engine, name: &str, args: &Value) -> Result<(), String> {
+pub async fn may_ask(engine: &Engine, name: &str, args: &Value) -> Result<u64, String> {
     let (name, args) = (name.to_string(), args.clone());
-    let checked = engine.with(move |backend| refused_anyway(backend.session().ok_or("Keine lokale Engine-Sitzung")?, &name, &args))?;
+    let checked = engine.with(move |backend| {
+        let session = backend.session().ok_or("Keine lokale Engine-Sitzung")?;
+        refused_anyway(session, &name, &args).map(|()| session.script_ui.project_epoch)
+    })?;
     crate::ai::answer_undo::reply(checked).await?
 }
 
+fn words(id: &str) -> Vec<String> {
+    let mut words = vec![String::new()];
+    for letter in id.chars() {
+        if !letter.is_ascii_alphanumeric() || letter.is_ascii_uppercase() {
+            words.push(String::new());
+        }
+        if let (true, Some(word)) = (letter.is_ascii_alphanumeric(), words.last_mut()) {
+            word.push(letter.to_ascii_lowercase());
+        }
+    }
+    words.retain(|word| word.len() >= SHORTEST_WORD);
+    words
+}
+
+fn similar(id: &str) -> Vec<&'static str> {
+    let wanted = words(id);
+    let shares = |word: &String| wanted.iter().any(|wanted| wanted.starts_with(word.as_str()) || word.starts_with(wanted.as_str()));
+    let mut found: Vec<(usize, &str)> = command_specs().iter().map(|spec| (words(spec.id).iter().filter(|word| shares(word)).count(), spec.id)).filter(|(score, _)| *score > 0).collect();
+    found.sort_by_key(|(score, id)| (std::cmp::Reverse(*score), id.len()));
+    found.into_iter().take(MAX_SIMILAR).map(|(_, id)| id).collect()
+}
+
+fn unknown_command(id: &str) -> String {
+    if tools::find(id).is_some() {
+        return format!("`{id}` ist ein eigenes Werkzeug und kein Befehl. Ruf es direkt auf.");
+    }
+    let group = id.split('.').next().unwrap_or_default().to_ascii_lowercase();
+    let tool = PROPERTY_WORDS.iter().any(|word| group.starts_with(word)).then_some(" Eigenschaften setzt das Werkzeug set_property, Bewegungen add_keyframe.");
+    let similar = similar(id);
+    let near = if similar.is_empty() { String::new() } else { format!(" Ähnliche Befehle: {}.", similar.join(", ")) };
+    format!("Den Befehl `{id}` gibt es nicht.{}{near} command_list mit filter zeigt alle.", tool.unwrap_or_default())
+}
+
+pub fn check_known(name: &str, args: &Value) -> Result<(), String> {
+    if !COMMAND_TOOLS.contains(&name) {
+        return Ok(());
+    }
+    let known = |id: &str| if find_command(id).is_some() { Ok(()) } else { Err(unknown_command(id)) };
+    let steps = |value: &Value| unpacked(value.get("steps")).as_array().cloned().unwrap_or_default();
+    let mut open: Vec<Value> = steps(args);
+    if let Some(id) = command_of(args) {
+        known(id)?;
+        open.extend(steps(&unpacked(args.get("params"))));
+    }
+    while let Some(step) = open.pop() {
+        if let Some(id) = command_of(&step) {
+            known(id)?;
+            open.extend(steps(&unpacked(step.get("params"))));
+        }
+    }
+    Ok(())
+}
+
 fn refused_anyway(session: &Session, name: &str, args: &Value) -> Result<(), String> {
+    check_known(name, args)?;
     let (read, write) = roots(session);
-    let limits = Confinement::new(&read, &write).map_err(|error| error.to_string())?.by_name(&read, &write);
+    let limits = Confinement::new(&read, &write).map_err(|error| error.to_string())?.by_name();
     let check = |id: &str, params: &Value| limits.check_command(id, params).map_err(|error| plain_refusal(error.to_string()));
     let alone = |id: &str, params: &Value| {
         let project = json!({"path": session.path});
@@ -198,29 +260,30 @@ fn folder_of(path: &str) -> Option<PathBuf> {
     Path::new(path).parent().map(Path::to_path_buf)
 }
 
-fn is_new_target(params: &Value) -> bool {
-    let jobs = params["jobs"].as_array().into_iter().flatten().chain([params]);
-    let outputs = jobs.flat_map(|job| job["outputs"].as_array().into_iter().flatten()).filter_map(|output| output["output"].as_str());
-    outputs.chain(params["path"].as_str()).all(|path| !Path::new(path).exists())
+fn replaces_nothing(session: &mut Session, id: &str, params: &Value, alone: bool) -> bool {
+    if id == EXPORT {
+        return alone && session.export_files(params).is_ok_and(|files| files.replaced.is_empty());
+    }
+    params["path"].as_str().is_none_or(|path| Path::new(path).symlink_metadata().is_err())
 }
 
-pub fn stays_in_project(session: &Session, name: &str, args: &Value) -> bool {
+pub fn stays_in_project(session: &mut Session, name: &str, args: &Value) -> bool {
     let Some(folder) = session.path.as_deref().and_then(folder_of).filter(|folder| folder.is_dir()) else { return false };
     let Ok(limits) = Confinement::new(&[], &[folder]) else { return false };
-    let harmless = |id: &str, params: &Value| {
+    let mut harmless = |id: &str, params: &Value, alone: bool| {
         !confirms_command(id, params)
-            || (PROJECT_WRITES.contains(&id) && limits.check_command(id, params).is_ok() && (READS_OR_OWN_FILE.contains(&id) || is_new_target(params)))
+            || (PROJECT_WRITES.contains(&id) && limits.check_command(id, params).is_ok() && (READS_OR_OWN_FILE.contains(&id) || replaces_nothing(session, id, params, alone)))
     };
     if let Some((tool, id)) = FILE_TOOLS.iter().find(|(tool, _)| *tool == name) {
         let params = args.get("path").filter(|path| !path.is_null()).map_or_else(|| json!({}), |path| json!({"path": path}));
-        return PROJECT_TOOLS.contains(tool) && harmless(id, &params);
+        return PROJECT_TOOLS.contains(tool) && harmless(id, &params, true);
     }
     let steps = unpacked(args.get("steps"));
     let calls: Vec<(&str, Value)> = std::iter::once(args)
         .chain(steps.as_array().into_iter().flatten())
         .filter_map(|step| command_of(step).map(|id| (id, unpacked(step.get("params")))))
         .collect();
-    !calls.is_empty() && calls.iter().all(|(id, params)| harmless(id, params))
+    !calls.is_empty() && calls.iter().all(|(id, params)| harmless(id, params, calls.len() == 1))
 }
 
 fn usable_roots(folders: impl Iterator<Item = PathBuf>) -> Vec<PathBuf> {

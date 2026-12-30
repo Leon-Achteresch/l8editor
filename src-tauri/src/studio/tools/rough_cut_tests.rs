@@ -66,6 +66,59 @@ fn an_existing_composition_keeps_its_titles_and_gets_a_new_cut() {
     assert_eq!(lab.call("comp.info", json!({}))["duration"], 1.0);
 }
 
+fn order(lab: &Lab) -> Vec<String> {
+    layers(lab).iter().map(|layer| layer["name"].as_str().unwrap().to_string()).collect()
+}
+
+fn logo(lab: &Lab) -> Value {
+    let picture = lab.videos.path().join("Logo.png");
+    image::RgbaImage::from_pixel(40, 40, image::Rgba([10, 200, 30, 255])).save(&picture).unwrap();
+    lab.call("file.import", json!({"paths": [picture]}))["items"][0].clone()
+}
+
+#[test]
+fn a_cut_goes_between_the_titles_and_the_ground_and_spares_the_logo() {
+    let lab = Lab::new();
+    let (item, logo) = (lab.video("Clip", 320, 180, 2.0), logo(&lab));
+    lab.comp("Film", 320, 180, 4.0);
+    lab.call("layer.newSolid", json!({"color": "#0000ff", "name": "Grund"}));
+    lab.call("layer.addItem", json!({"item": logo, "time": 0}));
+    lab.call("layer.newText", json!({"text": "Titel", "name": "Titel"}));
+    let before = order(&lab);
+    assert_eq!(before.len(), 3);
+    let cut = |input: Value| lab.tool("rough_cut", input).unwrap_or_else(|error| panic!("{error}"));
+    cut(json!({"comp": "Film", "clips": [{"item": item, "to": 1}]}));
+    let placed = order(&lab);
+    assert_eq!((&placed[..2], &placed[3]), (&before[..2], &before[2]), "{placed:?}");
+    assert_eq!(spans(&lab).iter().filter(|span| **span == (0.0, 1.0)).count(), 1, "the logo does not count as a clip");
+    cut(json!({"comp": "Film", "replace": true, "clips": [{"item": item, "from": 1, "to": 1.5}, {"item": item, "to": 1}]}));
+    let replaced = order(&lab);
+    assert_eq!((replaced.len(), &replaced[..2], &replaced[4]), (5, &before[..2], &before[2]), "{replaced:?}");
+    let error = {
+        lab.comp("Von Hand", 320, 180, 2.0);
+        lab.call("layer.addItem", json!({"item": item, "time": 0}));
+        lab.tool("rough_cut", json!({"replace": true, "comp": "Von Hand", "clips": [{"item": item}]})).unwrap_err()
+    };
+    assert!(error.contains("edit.clear") && layers(&lab).len() == 1, "{error}");
+}
+
+#[test]
+fn a_cut_of_compositions_can_be_replaced_and_continued() {
+    let lab = Lab::new();
+    let scenes: Vec<u64> = (0..2)
+        .map(|index| {
+            let scene = lab.comp(&format!("Szene {index}"), 320, 180, 2.0);
+            lab.call("layer.newSolid", json!({"color": "#ff0000"}));
+            scene
+        })
+        .collect();
+    lab.tool("rough_cut", json!({"clips": [{"item": scenes[0]}, {"item": scenes[1]}]})).unwrap();
+    lab.tool("rough_cut", json!({"comp": "Video", "replace": true, "clips": [{"item": scenes[1], "to": 1}]})).unwrap_or_else(|error| panic!("{error}"));
+    assert_eq!(spans(&lab), [(0.0, 1.0)]);
+    lab.tool("rough_cut", json!({"comp": "Video", "clips": [{"item": scenes[0], "to": 1}]})).unwrap_or_else(|error| panic!("{error}"));
+    assert_eq!(spans(&lab), [(0.0, 1.0), (1.0, 2.0)]);
+}
+
 #[test]
 fn stills_zoom_volume_and_mute_are_possible() {
     let lab = Lab::new();

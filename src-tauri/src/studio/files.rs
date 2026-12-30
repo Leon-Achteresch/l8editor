@@ -3,13 +3,18 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const FOLDER: &str = "studio";
 const ID_BYTES: usize = 12;
 const MAX_ID_CHARS: usize = 64;
 const DISK_FULL: &str = "Der Datenträger ist voll. Gib Speicherplatz frei und versuche es erneut.";
 const BAD_ID: &str = "Ungültige Kennung.";
+const UNREADABLE: &str = "Die Studio-Daten sind gerade nicht lesbar";
+const TRIES: u32 = 6;
+const PAUSE: Duration = Duration::from_millis(60);
+const SHARING: [i32; 2] = [32, 33];
+const LASTING: [ErrorKind; 4] = [ErrorKind::NotFound, ErrorKind::StorageFull, ErrorKind::QuotaExceeded, ErrorKind::ReadOnlyFilesystem];
 
 pub fn root(config: &Path) -> PathBuf {
     config.join(FOLDER)
@@ -30,8 +35,23 @@ pub fn now() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |elapsed| elapsed.as_millis() as u64)
 }
 
+fn is_locked(error: &std::io::Error) -> bool {
+    cfg!(windows) && error.raw_os_error().is_some_and(|code| SHARING.contains(&code))
+}
+
+fn patiently<T>(mut work: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
+    for _ in 1..TRIES {
+        match work() {
+            Err(error) if !LASTING.contains(&error.kind()) => std::thread::sleep(PAUSE),
+            done => return done,
+        }
+    }
+    work()
+}
+
 pub fn explain(what: &str, error: &std::io::Error) -> String {
     match error.kind() {
+        _ if is_locked(error) => format!("{what}: Ein anderes Programm benutzt die Datei gerade."),
         ErrorKind::StorageFull | ErrorKind::QuotaExceeded => DISK_FULL.into(),
         ErrorKind::PermissionDenied | ErrorKind::ReadOnlyFilesystem => format!("{what}: kein Schreibrecht oder die Datei ist gerade gesperrt."),
         _ => format!("{what}: {error}"),
@@ -39,7 +59,7 @@ pub fn explain(what: &str, error: &std::io::Error) -> String {
 }
 
 pub fn write(path: &Path, bytes: &[u8]) -> Result<(), String> {
-    write_private(path, bytes).map_err(|error| {
+    patiently(|| write_private(path, bytes)).map_err(|error| {
         let _ = std::fs::remove_file(path.with_extension("tmp"));
         explain("Nicht gespeichert", &error)
     })
@@ -64,11 +84,11 @@ impl<T> Found<T> {
     }
 }
 
-pub fn read_json<T: DeserializeOwned>(path: &Path) -> Found<T> {
-    match std::fs::read(path) {
-        Ok(bytes) => serde_json::from_slice(&bytes).map_or(Found::Damaged, Found::Ready),
-        Err(error) if error.kind() == ErrorKind::NotFound => Found::Missing,
-        Err(_) => Found::Damaged,
+pub fn read_json<T: DeserializeOwned>(path: &Path) -> Result<Found<T>, String> {
+    match patiently(|| std::fs::read(path)) {
+        Ok(bytes) => Ok(serde_json::from_slice(&bytes).map_or(Found::Damaged, Found::Ready)),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(Found::Missing),
+        Err(error) => Err(explain(UNREADABLE, &error)),
     }
 }
 

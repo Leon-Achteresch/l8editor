@@ -77,10 +77,18 @@ pub fn same_file(a: &str, b: &str) -> bool {
     key(a) == key(b)
 }
 
+pub fn same_name(open: &str, given: &str) -> bool {
+    let given = spelled(given.to_string());
+    given == spelled(open.to_string()) || given == key(open)
+}
+
 pub fn key(path: &str) -> String {
     let given = Path::new(path);
     let real = given.canonicalize().ok().or_else(|| Some(given.parent()?.canonicalize().ok()?.join(given.file_name()?)));
-    let text = real.map_or_else(|| path.to_string(), |path| path.to_string_lossy().into_owned());
+    spelled(real.map_or_else(|| path.to_string(), |path| path.to_string_lossy().into_owned()))
+}
+
+fn spelled(text: String) -> String {
     if !cfg!(windows) {
         return text;
     }

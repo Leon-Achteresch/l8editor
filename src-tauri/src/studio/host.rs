@@ -1,8 +1,9 @@
 use super::versions::NOT_OPEN;
-use super::{Studio, files, threads};
+use super::{Studio, files, threads, versions};
 use super::adapt::{self, BATCH, COMMAND_BATCH, LIST_FONTS};
+use super::main_video::Shown;
 use super::memory::{Memory, Pick};
-use super::names::same_file;
+use super::names::{same_file, same_name};
 use super::tools::input::text;
 use super::tools::{self, ADD_GRAPHIC, ASK_USER, CAPTIONS, EXPORT_VIDEO, OWN_TOOLS, ROUGH_CUT, TASKS, TRANSCRIPT};
 use super::turn::{APPROVAL_TIME, Approval, StudioTurn, reads_only};
@@ -10,6 +11,7 @@ use crate::agent_tools::{self, Tier};
 use crate::ai::agent::{Asking, EngineTools, ToolHost, ToolOutput};
 use crate::ai::answer_undo::reply;
 use crate::ai::style_tool::COMPARE_STYLE_TOOL;
+use crate::agent_wait::REPLACED;
 use crate::ai::turn_log::TurnEvent;
 use crate::l8engine::Engine;
 use crate::reference::compare;
@@ -22,8 +24,9 @@ use std::time::Duration;
 const FIRST_LOOK: Duration = Duration::from_millis(1_500);
 const NEXT_LOOK: Duration = Duration::from_millis(700);
 const NO_SESSION: &str = "Keine lokale Engine-Sitzung";
+const INTERRUPTED: &str = "Der Auftrag wurde unterbrochen.";
 pub const UNANSWERED: &str = "Nicht ausgeführt: Die Rückfrage blieb neun Minuten unbeantwortet. Mach ohne diesen Schritt weiter und sag das am Ende.";
-pub const PLAN_ONLY: &str = "Nicht ausgeführt: Der Nutzer will zuerst einen Plan. Erlaubt sind jetzt nur lesende Werkzeuge, tasks und ask_user.";
+pub const PLAN_ONLY: &str = "Nicht ausgeführt: Der Nutzer will zuerst einen Plan. Das Bauen ist absichtlich aus und kein Fehler. Erlaubt sind jetzt nur lesende Werkzeuge, tasks und ask_user.";
 pub const OTHER_PROJECT: &str = "Das offene Projekt gehört nicht zu diesem Chat. Die Antwort ändert nichts mehr daran.";
 pub const ONE_PROJECT: &str = "Das geht im KI-Studio nicht: Jeder Chat gehört zu genau einem Projekt. Arbeite im offenen Projekt weiter.";
 pub const SPEECH_MODEL_MISSING: &str = "Das Sprachmodell fehlt noch. l8editor zeigt dem Nutzer bereits einen Knopf zum Laden. Beende diese Antwort jetzt mit einem kurzen Satz. Frag nicht selbst, lade nichts und umgehe es nicht: Nach dem Laden kommt die Bitte von allein wieder.";
@@ -59,7 +62,7 @@ pub fn commands_of(name: &str, input: &Value) -> Vec<(String, Value)> {
 
 fn leaves_project(name: &str, input: &Value, open: Option<&str>) -> bool {
     commands_of(name, input).iter().any(|(id, params)| {
-        let elsewhere = || params.get("path").and_then(Value::as_str).is_some_and(|path| !open.is_some_and(|open| same_file(open, path)));
+        let elsewhere = || params.get("path").and_then(Value::as_str).is_some_and(|path| !open.is_some_and(|open| same_name(open, path)));
         SWITCHING.contains(&id.as_str()) || (id == "file.save" && elsewhere())
     })
 }
@@ -70,25 +73,48 @@ pub async fn read<T: Send + 'static>(engine: &Engine, work: impl FnOnce(&mut Ses
 
 impl<'a> StudioHost<'a> {
     pub async fn open(tools: &'a EngineTools<'a>, config: &Path, (studio, memory): (&'a Studio, &'a Memory), turn: &'a StudioTurn, report: &'a (dyn Fn(TurnEvent) + Sync)) -> Result<Self, String> {
-        let (epoch, open) = read(tools.engine, |session| Ok((session.script_ui.project_epoch, session.path.clone()))).await?;
+        let (shown, open) = read(tools.engine, |session| Ok((Shown::of(session), session.path.clone()))).await?;
+        memory.starts(shown);
         let root = files::root(config);
-        let project = threads::meta(&root, &turn.thread).ok().and_then(|meta| meta.project);
+        let project = threads::find(&root, &turn.thread)?.and_then(|meta| meta.project);
         if project.is_some_and(|project| !open.is_some_and(|open| same_file(&project, &open))) {
             return Err(NOT_OPEN.into());
         }
-        Ok(Self { tools, folder: config.to_path_buf(), root, studio, turn, epoch: Some(epoch), memory, report })
+        Ok(Self { tools, folder: config.to_path_buf(), root, studio, turn, epoch: Some(shown.epoch), memory, report })
     }
 
     pub fn engine(&self) -> &Engine {
         self.tools.engine
     }
 
+    pub async fn read<T: Send + 'static>(&self, work: impl FnOnce(&mut Session) -> Result<T, String> + Send + 'static) -> Result<T, String> {
+        let epoch = self.epoch;
+        read(self.engine(), move |session| same_project(session, epoch).and_then(work)).await
+    }
+
+    async fn keep_original(&self) -> Result<(), String> {
+        let keep = || async {
+            let (engine, root, studio) = (self.engine().clone(), self.root.clone(), self.studio.clone());
+            let (thread, asked) = (self.turn.thread.clone(), self.memory.asked);
+            let kept = tokio::task::spawn_blocking(move || {
+                let _turn = studio.turn();
+                versions::prepare(&engine, &root, &thread, asked)
+            });
+            kept.await.map_err(|_| INTERRUPTED.to_string())?
+        };
+        self.memory.original.get_or_try_init(keep).await.map(|()| ())
+    }
+
     pub async fn change<T: Send + 'static>(&self, work: impl FnOnce(&mut Backend) -> Result<T, String> + Send + 'static) -> Result<T, String> {
         agent_tools::may_change(self.engine(), Tier::Edit)?;
-        let undo = self.tools.undo.clone();
-        let changed = reply(self.engine().with(move |backend| match undo {
-            Some(undo) => undo.join(backend, work),
-            None => work(backend),
+        self.keep_original().await?;
+        let (undo, epoch) = (self.tools.undo.clone(), self.epoch);
+        let changed = reply(self.engine().with(move |backend| {
+            same_project(backend.session().ok_or(NO_SESSION)?, epoch)?;
+            match undo {
+                Some(undo) => undo.join(backend, work),
+                None => work(backend),
+            }
         })?)
         .await?;
         (self.tools.changed)();
@@ -103,7 +129,7 @@ impl<'a> StudioHost<'a> {
                 done = &mut work => return done,
                 () = tokio::time::sleep(pause) => pause = NEXT_LOOK,
             }
-            let share = read(self.engine(), |session| Ok(session.jobs().into_iter().find_map(|job| job.fraction.filter(|_| job.running))));
+            let share = self.read(|session| Ok(session.jobs().into_iter().find_map(|job| job.fraction.filter(|_| job.running))));
             tokio::select! {
                 done = &mut work => return done,
                 found = share => if let Ok(Some(share)) = found {
@@ -114,12 +140,12 @@ impl<'a> StudioHost<'a> {
     }
 
     pub async fn project_folder(&self) -> Result<PathBuf, String> {
-        let path = read(self.engine(), |session| session.path.clone().ok_or_else(|| NOT_SAVED.to_string())).await?;
+        let path = self.read(|session| session.path.clone().ok_or_else(|| NOT_SAVED.to_string())).await?;
         Path::new(&path).parent().filter(|folder| folder.is_dir()).map(Path::to_path_buf).ok_or_else(|| super::versions::FOLDER_GONE.to_string())
     }
 
     pub async fn ask_first(&self, name: &str, input: &Value) -> Result<(), String> {
-        self.tools.approve(name, input, &asking(false)).await
+        self.tools.approve(name, input, &self.asking(false)).await
     }
 
     pub async fn ask_unless_auto(&self, name: &str, input: &Value) -> Result<(), String> {
@@ -128,8 +154,16 @@ impl<'a> StudioHost<'a> {
 
     async fn stays_in_project(&self, name: &str, input: &Value) -> Result<bool, String> {
         let (name, input) = (name.to_string(), input.clone());
-        read(self.engine(), move |session| Ok(agent_tools::stays_in_project(session, &name, &input))).await
+        self.read(move |session| Ok(agent_tools::stays_in_project(session, &name, &input))).await
     }
+
+    fn asking(&self, approved: bool) -> Asking {
+        Asking { patience: APPROVAL_TIME, unanswered: UNANSWERED, approved, epoch: self.epoch }
+    }
+}
+
+fn same_project(session: &mut Session, epoch: Option<u64>) -> Result<&mut Session, String> {
+    if epoch.is_some_and(|known| known != session.script_ui.project_epoch) { Err(OTHER_PROJECT.into()) } else { Ok(session) }
 }
 
 fn activity(name: &str) -> &'static str {
@@ -140,21 +174,14 @@ fn activity(name: &str) -> &'static str {
     }
 }
 
-fn asking(approved: bool) -> Asking {
-    Asking { patience: APPROVAL_TIME, unanswered: UNANSWERED, approved }
-}
-
 impl ToolHost for StudioHost<'_> {
     async fn run(&self, name: &str, input: &Value) -> Result<ToolOutput, String> {
-        let (epoch, open, before) = read(self.engine(), |session| Ok((session.script_ui.project_epoch, session.path.clone(), Pick::of(session)))).await?;
-        if self.epoch.is_some_and(|known| known != epoch) {
-            return Err(OTHER_PROJECT.into());
-        }
+        let (open, before) = self.read(|session| Ok((session.path.clone(), Pick::of(session)))).await?;
         if name != TASKS && (self.memory.has_ended() || changes_speech_model(name, input)) {
             self.memory.end();
             return Err(SPEECH_MODEL_MISSING.into());
         }
-        let result = self.perform(name, input, open).await;
+        let result = self.perform(name, input, open).await.map_err(|error| if error == REPLACED { OTHER_PROJECT.into() } else { error });
         if name == TASKS && result.is_ok() {
             self.memory.tasks_shown(input);
         }
@@ -164,7 +191,7 @@ impl ToolHost for StudioHost<'_> {
         if !changes(name, input) {
             return result;
         }
-        if let Ok(after) = read(self.engine(), |session| Ok(Pick::of(session))).await {
+        if let Ok(after) = self.read(|session| Ok(Pick::of(session))).await {
             self.memory.picked(&before, after);
         }
         let mut output = result?;
@@ -200,6 +227,7 @@ impl StudioHost<'_> {
         if name == COMPARE_STYLE_TOOL {
             return compare::run(self.engine(), &self.folder, input).await;
         }
+        agent_tools::check_known(name, input)?;
         if leaves_project(name, input, open.as_deref()) {
             return Err(ONE_PROJECT.into());
         }
@@ -212,8 +240,11 @@ impl StudioHost<'_> {
     }
 
     async fn run_engine(&self, name: &str, input: &Value) -> Result<ToolOutput, String> {
+        if changes(name, input) {
+            self.keep_original().await?;
+        }
         let approved = self.turn.approval == Approval::Auto && agent_tools::tier(name, input)? == Tier::Confirm && self.stays_in_project(name, input).await?;
-        self.watched(name, self.tools.run_asking(name, input, &asking(approved))).await
+        self.watched(name, self.tools.run_asking(name, input, &self.asking(approved))).await
     }
 }
 

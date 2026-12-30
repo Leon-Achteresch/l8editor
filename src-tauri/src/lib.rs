@@ -200,6 +200,8 @@ pub fn run() {
             studio::commands::studio_thread_delete,
             studio::commands::studio_thread_fork,
             studio::commands::studio_version_create,
+            studio::commands::studio_version_current,
+            studio::commands::studio_media_check,
             studio::commands::studio_version_restore,
             studio::commands::studio_styles,
             studio::commands::studio_style_save,

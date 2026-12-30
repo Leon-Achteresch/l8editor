@@ -1,12 +1,12 @@
 use super::look::MISSING;
 use crate::agent_wait::{self, Call};
-use crate::l8engine::Engine;
-use crate::studio::host::SPEECH_MODEL_MISSING;
+use crate::studio::host::{SPEECH_MODEL_MISSING, StudioHost};
 use l8engine_automation::tools::Reply;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::sync::Arc;
 
+const MISSING_MEDIA: &str = "missing media: ";
 const TRANSCRIBE: &str = "speech.transcribe";
 const NOT_BUILT: &str = "Diese Version erkennt noch keine Sprache. Frag den Nutzer nach dem Text oder arbeite ohne Untertitel.";
 const UNREADABLE: &str = "Die Spracherkennung hat kein lesbares Ergebnis geliefert.";
@@ -70,6 +70,9 @@ pub fn explain(error: &str) -> String {
     if lower.contains("unknown command") || lower.contains("no command") {
         return NOT_BUILT.into();
     }
+    if let Some((_, names)) = error.split_once(MISSING_MEDIA) {
+        return format!("Diese Medien fehlen: {names}. Nur der Nutzer kann sie neu verknüpfen.");
+    }
     if lower.contains("missing") || lower.contains("offline") {
         return MISSING.into();
     }
@@ -79,14 +82,14 @@ pub fn explain(error: &str) -> String {
     error.to_string()
 }
 
-pub async fn recognise(engine: &Engine, target: Value, language: Option<&str>) -> Result<Speech, String> {
+pub async fn recognise(host: &StudioHost<'_>, target: Value, language: Option<&str>) -> Result<Speech, String> {
     let mut params = target;
     params["wait"] = json!(true);
     if let Some(language) = language {
         params["language"] = json!(language);
     }
-    let call = Call { name: "command_run".into(), args: json!({"id": TRANSCRIBE, "params": params}), undo: None, stopped: Arc::new(|| false) };
-    let reply = agent_wait::run(engine, call).await.map_err(|error| explain(&error))?;
+    let call = Call { name: "command_run".into(), args: json!({"id": TRANSCRIBE, "params": params}), undo: None, epoch: host.epoch, stopped: Arc::new(|| false) };
+    let reply = agent_wait::run(host.engine(), call).await.map_err(|error| explain(&error))?;
     let Reply::Json(mut value) = reply else { return Err(UNREADABLE.into()) };
     let result = if value.get("segments").is_some() { value } else { value["result"].take() };
     let speech: Speech = serde_json::from_value(result).map_err(|_| UNREADABLE.to_string())?;
@@ -103,6 +106,8 @@ mod tests {
         assert!(error.contains("Sprachmodell") && !error.contains("download"), "{error}");
         assert_eq!(explain("unknown command `speech.transcribe`"), NOT_BUILT);
         assert_eq!(explain("etwas anderes"), "etwas anderes");
+        let gone = explain("speech.transcribe: missing media: Interview.mp4, Musik.wav");
+        assert!(gone.starts_with("Diese Medien fehlen: Interview.mp4, Musik.wav."), "{gone}");
     }
 
     #[test]

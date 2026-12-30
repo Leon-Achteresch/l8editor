@@ -147,9 +147,11 @@ impl<U: Ui> Host<U> {
         {
             return refused(Some(tier), Outcome::Locked, &locked);
         }
+        let mut epoch = None;
         if tier == Tier::Confirm {
-            if let Err(error) = agent_tools::may_ask(&self.engine, name, &args).await {
-                return refused(Some(tier), Outcome::Failed, &error);
+            match agent_tools::may_ask(&self.engine, name, &args).await {
+                Ok(asked_in) => epoch = Some(asked_in),
+                Err(error) => return refused(Some(tier), Outcome::Failed, &error),
             }
             match self.ui.confirm(name, &args).await {
                 Answer::Approved => {}
@@ -168,7 +170,7 @@ impl<U: Ui> Host<U> {
         }
         let (cancelled, open) = (client.cancelled.clone(), self.open.clone());
         let stopped = Arc::new(move || cancelled.load(Ordering::Relaxed) || !open.load(Ordering::Relaxed));
-        let ran = agent_wait::run(&self.engine, Call { name: name.to_string(), args, undo: Some(client.undo.clone()), stopped }).await;
+        let ran = agent_wait::run(&self.engine, Call { name: name.to_string(), args, undo: Some(client.undo.clone()), epoch, stopped }).await;
         if tier != Tier::Read {
             self.ui.changed();
         }

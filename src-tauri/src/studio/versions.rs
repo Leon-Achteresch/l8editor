@@ -1,4 +1,5 @@
 use super::files::{self, Found, read_json, write, write_json};
+use super::main_video::{self, main_of};
 use super::names::{self, claim_file, first_free, same_file};
 use super::projects::EXTENSION;
 use super::threads;
@@ -15,6 +16,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, PoisonError, Weak};
 
 const FILE: &str = "versions.json";
 const FOLDER: &str = "versions";
@@ -23,12 +25,15 @@ const IMAGE_SIDE: u32 = 320;
 const IMAGE_QUALITY: u8 = 72;
 const IMAGE_AT: f64 = 0.4;
 const IMAGE_START: &str = "data:image/jpeg;base64,";
+const ORIGINAL: u32 = 0;
+const FIRST: u32 = 1;
 const NO_SESSION: &str = "Keine lokale Engine-Sitzung";
 const DISCONNECTED: &str = "Engine-Verbindung unterbrochen";
 pub const NO_PROJECT: &str = "Dieser Chat hat noch kein Projekt.";
 pub const NOT_OPEN: &str = "Das Projekt dieses Chats ist gerade nicht offen. Öffne es zuerst.";
 pub const FOLDER_GONE: &str = "Der Ordner dieses Projekts ist nicht mehr da. Wurde er verschoben, öffne das Projekt am neuen Ort.";
 pub const VERSION_GONE: &str = "Diese Version ist nicht mehr da.";
+pub const EDITED_MEANWHILE: &str = "Das Projekt wurde gerade noch geändert. Es bleibt, wie es ist. Versuch es noch einmal.";
 pub const VERSION_DAMAGED: &str = "Diese Version ist beschädigt. Dein aktuelles Video bleibt unverändert.";
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -63,16 +68,16 @@ fn image_of(folder: &Path, id: &str) -> PathBuf {
     folder.join(FOLDER).join(id).with_extension(IMAGE_END)
 }
 
-fn read(folder: &Path) -> Kepts {
+fn read(folder: &Path) -> Result<Kepts, String> {
     let file = folder.join(FILE);
-    match read_json(&file) {
+    Ok(match read_json(&file)? {
         Found::Ready(kept) => kept,
         Found::Missing => Kepts::default(),
         Found::Damaged => {
             files::set_aside(&file);
             Kepts { list: found_in(folder), current: None }
         }
-    }
+    })
 }
 
 fn found_in(folder: &Path) -> Vec<Kept> {
@@ -96,8 +101,8 @@ fn shown(folder: &Path, kept: &Kept) -> Version {
     Version { id: kept.id.clone(), number: kept.number, created_at: kept.created_at, end: kept.end, image }
 }
 
-pub fn list(folder: &Path) -> Vec<Version> {
-    read(folder).list.iter().map(|kept| shown(folder, kept)).collect()
+pub fn list(folder: &Path) -> Result<Vec<Version>, String> {
+    Ok(read(folder)?.list.iter().map(|kept| shown(folder, kept)).collect())
 }
 
 fn content_of(project: &Project) -> Result<String, String> {
@@ -123,15 +128,21 @@ pub fn picture(session: &Session) -> Option<Vec<u8>> {
     Some(bytes)
 }
 
-fn save_open(backend: &mut Backend, path: &str) -> Result<Saved, String> {
+fn opened<'a>(backend: &'a mut Backend, path: &str) -> Result<&'a mut Session, String> {
     let session = backend.session().ok_or(NO_SESSION)?;
-    if !session.path.as_deref().is_some_and(|open| same_file(open, path)) {
-        return Err(NOT_OPEN.into());
-    }
+    if session.path.as_deref().is_some_and(|open| same_file(open, path)) { Ok(session) } else { Err(NOT_OPEN.into()) }
+}
+
+fn is_empty(project: &Project) -> bool {
+    !project.items.values().any(|item| matches!(item.kind, ItemKind::Comp(_)))
+}
+
+fn save_open(backend: &mut Backend, path: &str) -> Result<Saved, String> {
+    let session = opened(backend, path)?;
     if !Path::new(path).parent().is_some_and(Path::is_dir) {
         return Err(FOLDER_GONE.into());
     }
-    let (dirty, empty) = (session.is_dirty(), !session.project.items.values().any(|item| matches!(item.kind, ItemKind::Comp(_))));
+    let (dirty, empty) = (session.is_dirty(), is_empty(&session.project));
     let content = content_of(&session.project)?;
     if dirty || !Path::new(path).is_file() {
         backend.exec("file.save", json!({})).map_err(|error| format!("Das Projekt ließ sich nicht speichern. {error}"))?;
@@ -151,11 +162,11 @@ fn project_of(meta: &ThreadMeta) -> Result<String, String> {
     meta.project.clone().ok_or_else(|| NO_PROJECT.to_string())
 }
 
-fn keep(folder: &Path, project: &str, saved: &Saved, end: u64) -> Result<Kept, String> {
+fn keep(folder: &Path, project: &str, saved: &Saved, end: u64, first: u32) -> Result<Kept, String> {
     let bytes = std::fs::read(project).map_err(|error| files::explain("Das Projekt ist nicht lesbar", &error))?;
-    let mut kept = read(folder);
+    let mut kept = read(folder)?;
     let id = files::new_id()?;
-    let entry = Kept { id: id.clone(), number: kept.list.last().map_or(0, |kept| kept.number) + 1, created_at: files::now(), end, content: saved.content.clone() };
+    let entry = Kept { id: id.clone(), number: kept.list.last().map_or(first, |kept| kept.number + 1), created_at: files::now(), end, content: saved.content.clone() };
     write(&file_of(folder, &id), &bytes)?;
     if let Some(image) = &saved.image {
         let _ = write(&image_of(folder, &id), image);
@@ -169,12 +180,65 @@ fn keep(folder: &Path, project: &str, saved: &Saved, end: u64) -> Result<Kept, S
     Ok(entry)
 }
 
-fn is_kept(folder: &Path, known: &Kepts, project: &str) -> bool {
+fn saved_as<'a>(folder: &Path, known: &'a Kepts, project: &str) -> Option<&'a Kept> {
     let size = |path: &Path| std::fs::metadata(path).map(|file| file.len()).ok();
-    let project = Path::new(project);
-    let alike: Vec<PathBuf> = known.list.iter().map(|kept| file_of(folder, &kept.id)).filter(|file| size(file).is_some() && size(file) == size(project)).collect();
-    let Some(now) = std::fs::read(project).ok().filter(|_| !alike.is_empty()) else { return false };
-    alike.iter().any(|file| std::fs::read(file).is_ok_and(|bytes| bytes == now))
+    let (project, file) = (Path::new(project), |kept: &Kept| file_of(folder, &kept.id));
+    let length = size(project)?;
+    let alike: Vec<&Kept> = known.list.iter().rev().filter(|kept| size(&file(kept)) == Some(length)).collect();
+    let now = std::fs::read(project).ok().filter(|_| !alike.is_empty())?;
+    alike.into_iter().find(|kept| std::fs::read(file(kept)).is_ok_and(|bytes| bytes == now))
+}
+
+pub struct Seen {
+    project: Weak<Project>,
+    content: String,
+}
+
+fn seen_content(seen: &Mutex<Option<Seen>>, project: &Arc<Project>) -> Result<String, String> {
+    let mut seen = seen.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(known) = seen.as_ref().filter(|known| known.project.ptr_eq(&Arc::downgrade(project))) {
+        return Ok(known.content.clone());
+    }
+    let content = content_of(project)?;
+    *seen = Some(Seen { project: Arc::downgrade(project), content: content.clone() });
+    Ok(content)
+}
+
+pub fn current(engine: &Engine, root: &Path, thread: &str, seen: &Mutex<Option<Seen>>) -> Result<Option<String>, String> {
+    let folder = threads::folder(root, thread)?;
+    let project = project_of(&threads::meta(root, thread)?)?;
+    let path = project.clone();
+    let (open, dirty) = in_engine(engine, move |backend| {
+        let session = opened(backend, &path)?;
+        Ok((session.project.clone(), session.is_dirty()))
+    })?;
+    let known = read(&folder)?;
+    if known.list.is_empty() {
+        return Ok(None);
+    }
+    let content = seen_content(seen, &open)?;
+    let same = known.list.iter().rev().find(|kept| kept.content == content);
+    let same = same.or_else(|| if dirty { None } else { saved_as(&folder, &known, &project) });
+    Ok(same.map(|kept| kept.id.clone()))
+}
+
+pub fn prepare(engine: &Engine, root: &Path, thread: &str, end: u64) -> Result<(), String> {
+    let Some(project) = threads::find(root, thread)?.and_then(|meta| meta.project) else { return Ok(()) };
+    let folder = threads::folder(root, thread)?;
+    if !read(&folder)?.list.is_empty() {
+        return Ok(());
+    }
+    let path = project.clone();
+    let before = in_engine(engine, move |backend| {
+        let project = &opened(backend, &path)?.project;
+        if is_empty(project) { content_of(project).map(Some) } else { Ok(None) }
+    })?;
+    if before.is_some() {
+        return write_json(&folder.join(FILE), &Kepts { list: Vec::new(), current: before });
+    }
+    let path = project.clone();
+    let saved = in_engine(engine, move |backend| save_open(backend, &path))?;
+    keep(&folder, &project, &saved, end, ORIGINAL).map(drop)
 }
 
 pub fn create(engine: &Engine, root: &Path, thread: &str, end: u64) -> Result<Option<Version>, String> {
@@ -182,21 +246,21 @@ pub fn create(engine: &Engine, root: &Path, thread: &str, end: u64) -> Result<Op
     let project = project_of(&threads::meta(root, thread)?)?;
     let path = project.clone();
     let saved = in_engine(engine, move |backend| save_open(backend, &path))?;
-    let known = read(&folder);
+    let known = read(&folder)?;
     let unchanged = match &known.current {
         Some(current) => *current == saved.content,
         None => known.list.is_empty() && !saved.dirty,
     };
-    if unchanged || saved.empty || (!saved.dirty && is_kept(&folder, &known, &project)) {
+    if unchanged || saved.empty || (!saved.dirty && saved_as(&folder, &known, &project).is_some()) {
         return Ok(None);
     }
-    keep(&folder, &project, &saved, end).map(|kept| Some(shown(&folder, &kept)))
+    keep(&folder, &project, &saved, end, FIRST).map(|kept| Some(shown(&folder, &kept)))
 }
 
 pub fn restore(engine: &Engine, root: &Path, thread: &str, version: &str) -> Result<Version, String> {
     let folder = threads::folder(root, thread)?;
     let project = project_of(&threads::meta(root, thread)?)?;
-    let known = read(&folder);
+    let known = read(&folder)?;
     let wanted = known.list.iter().find(|kept| kept.id == version).cloned().ok_or(VERSION_GONE)?;
     let bytes = std::fs::read(file_of(&folder, &wanted.id)).map_err(|_| VERSION_GONE)?;
     let text = std::str::from_utf8(&bytes).map_err(|_| VERSION_DAMAGED)?;
@@ -206,20 +270,20 @@ pub fn restore(engine: &Engine, root: &Path, thread: &str, version: &str) -> Res
     let same = known.list.iter().rev().find(|kept| kept.content == saved.content).cloned();
     let safety = match same {
         Some(kept) => kept,
-        None => keep(&folder, &project, &saved, threads::load(root, thread)?.transcript.messages.len() as u64)?,
+        None => keep(&folder, &project, &saved, threads::load(root, thread)?.transcript.messages.len() as u64, FIRST)?,
     };
     let previous = std::fs::read(&project).map_err(|error| files::explain("Das Projekt ist nicht lesbar", &error))?;
-    let content = in_engine(engine, move |backend| replace_open(backend, &project, &bytes, &previous))?;
-    let kept = Kepts { current: Some(content), ..read(&folder) };
+    let content = in_engine(engine, move |backend| replace_open(backend, &project, &bytes, &previous, &saved.content))?;
+    let kept = Kepts { current: Some(content), ..read(&folder)? };
     write_json(&folder.join(FILE), &kept)?;
     Ok(shown(&folder, &safety))
 }
 
-fn replace_open(backend: &mut Backend, path: &str, bytes: &[u8], previous: &[u8]) -> Result<String, String> {
-    let open = backend.session().ok_or(NO_SESSION)?.path.clone();
-    if !open.is_some_and(|open| same_file(&open, path)) {
-        return Err(NOT_OPEN.into());
+fn replace_open(backend: &mut Backend, path: &str, bytes: &[u8], previous: &[u8], known: &str) -> Result<String, String> {
+    if content_of(&opened(backend, path)?.project)? != known {
+        return Err(EDITED_MEANWHILE.into());
     }
+    let shown = backend.session().and_then(|session| session.active_comp_id().map(|comp| main_of(&session.project, comp, &[])));
     let file = Path::new(path);
     atomic_write(file, bytes).map_err(|error| files::explain("Die Version ließ sich nicht zurückholen", &error))?;
     if let Err(error) = backend.exec("file.open", json!({"path": path})) {
@@ -227,7 +291,9 @@ fn replace_open(backend: &mut Backend, path: &str, bytes: &[u8], previous: &[u8]
         let _ = backend.exec("file.open", json!({"path": path}));
         return Err(format!("Die Version ließ sich nicht öffnen. {error}"));
     }
-    content_of(&backend.session().ok_or(NO_SESSION)?.project)
+    let session = backend.session().ok_or(NO_SESSION)?;
+    main_video::show(session, shown.as_slice(), None);
+    content_of(&session.project)
 }
 
 pub fn fork(root: &Path, thread: &str, version: &str, title: &str) -> Result<Thread, String> {
@@ -235,16 +301,17 @@ pub fn fork(root: &Path, thread: &str, version: &str, title: &str) -> Result<Thr
     let folder = threads::folder(root, thread)?;
     let project = project_of(&source.meta)?;
     let beside = Path::new(&project).parent().filter(|folder| folder.is_dir()).ok_or(FOLDER_GONE)?;
-    let kept = read(&folder).list.into_iter().find(|kept| kept.id == version).ok_or(VERSION_GONE)?;
+    let kept = read(&folder)?.list.into_iter().find(|kept| kept.id == version).ok_or(VERSION_GONE)?;
     let bytes = std::fs::read(file_of(&folder, &kept.id)).map_err(|_| VERSION_GONE)?;
+    let told = kept.end - u64::from(kept.number == ORIGINAL && kept.end > 0);
     let copy = first_free(beside, &names::file_name(title), EXTENSION, claim_file).map_err(|error| files::explain("Die Variante ließ sich nicht anlegen", &error))?;
     let written = atomic_write(&copy, &bytes).map_err(|error| files::explain("Die Variante ließ sich nicht anlegen", &error));
     let made = written.and_then(|()| {
         let (id, now) = (files::new_id()?, files::now());
         let meta = ThreadMeta { id: id.clone(), project: Some(copy.to_string_lossy().into_owned()), title: title.trim().into(), created_at: now, updated_at: now, ..ThreadMeta::default() };
-        let messages = source.transcript.messages.into_iter().take(kept.end as usize).collect();
+        let messages = source.transcript.messages.into_iter().take(told as usize).collect();
         let transcript = Talk { messages, pending_results: Vec::new(), local: source.transcript.local };
-        let answers = source.answers.into_iter().filter(|answer| answer["end"].as_u64().is_some_and(|end| end <= kept.end)).collect();
+        let answers = source.answers.into_iter().filter(|answer| answer["end"].as_u64().is_some_and(|end| end <= told)).collect();
         threads::save(root, Thread { meta, transcript, answers, ..Thread::default() })?;
         threads::load(root, &id)
     });

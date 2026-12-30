@@ -27,13 +27,20 @@ pub fn folder(root: &Path, id: &str) -> Result<PathBuf, String> {
     Ok(root.join(FOLDER).join(valid_id(id)?))
 }
 
-fn meta_in(folder: &Path, id: &str) -> Option<ThreadMeta> {
-    let meta = read_json(&folder.join(META_FILE)).ready().or_else(|| read_json::<Chat>(&folder.join(CHAT_FILE)).ready().map(|chat| chat.meta))?;
-    Some(ThreadMeta { id: id.to_string(), ..meta })
+fn meta_in(folder: &Path, id: &str) -> Result<Option<ThreadMeta>, String> {
+    let meta = match read_json(&folder.join(META_FILE))?.ready() {
+        Some(meta) => Some(meta),
+        None => read_json::<Chat>(&folder.join(CHAT_FILE))?.ready().map(|chat| chat.meta),
+    };
+    Ok(meta.map(|meta| ThreadMeta { id: id.to_string(), ..meta }))
+}
+
+pub fn find(root: &Path, id: &str) -> Result<Option<ThreadMeta>, String> {
+    meta_in(&folder(root, id)?, id)
 }
 
 pub fn meta(root: &Path, id: &str) -> Result<ThreadMeta, String> {
-    meta_in(&folder(root, id)?, id).ok_or_else(|| GONE.to_string())
+    find(root, id)?.ok_or_else(|| GONE.to_string())
 }
 
 pub fn all(root: &Path) -> Vec<ThreadMeta> {
@@ -41,7 +48,7 @@ pub fn all(root: &Path) -> Vec<ThreadMeta> {
     entries
         .filter_map(|entry| {
             let id = entry.file_name().into_string().ok().filter(|id| valid_id(id).is_ok())?;
-            let meta = meta_in(&entry.path(), &id);
+            let meta = meta_in(&entry.path(), &id).ok().flatten();
             if meta.is_none() {
                 eprintln!("Studio-Chat {id} ist nicht lesbar und wird übersprungen.");
             }
@@ -52,9 +59,9 @@ pub fn all(root: &Path) -> Vec<ThreadMeta> {
 
 pub fn load(root: &Path, id: &str) -> Result<Thread, String> {
     let folder = folder(root, id)?;
-    let meta = meta_in(&folder, id).ok_or(GONE)?;
+    let meta = meta_in(&folder, id)?.ok_or(GONE)?;
     let file = folder.join(CHAT_FILE);
-    let chat = match read_json::<Chat>(&file) {
+    let chat = match read_json::<Chat>(&file)? {
         Found::Ready(chat) => chat,
         Found::Missing => Chat::default(),
         Found::Damaged => {
@@ -62,7 +69,7 @@ pub fn load(root: &Path, id: &str) -> Result<Thread, String> {
             Chat::default()
         }
     };
-    Ok(Thread { meta, transcript: chat.transcript, queue: chat.queue, versions: versions::list(&folder), answers: chat.answers })
+    Ok(Thread { meta, transcript: chat.transcript, queue: chat.queue, versions: versions::list(&folder)?, answers: chat.answers })
 }
 
 fn without_images(messages: Vec<Message>) -> Vec<Message> {

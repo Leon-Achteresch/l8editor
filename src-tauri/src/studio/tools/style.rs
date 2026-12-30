@@ -1,6 +1,6 @@
 use super::input::text;
 use crate::ai::agent::ToolOutput;
-use crate::studio::host::{StudioHost, read};
+use crate::studio::host::StudioHost;
 use crate::studio::styles;
 use crate::studio::types::Style;
 use crate::studio::versions::picture;
@@ -17,7 +17,7 @@ pub async fn run(host: &StudioHost<'_>, input: &Value) -> Result<ToolOutput, Str
         return Err(NO_PATHS.into());
     }
     host.ask_first(super::SAVE_STYLE, input).await?;
-    let image = read(host.engine(), |session| Ok(picture(session))).await?;
+    let image = host.read(|session| Ok(picture(session))).await?;
     let style = Style { image: image.map(|bytes| format!("data:image/jpeg;base64,{}", base64::encode(&bytes))), ..style };
     let _turn = host.studio.turn();
     let saved = styles::save(&host.root, style)?;

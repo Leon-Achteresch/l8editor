@@ -135,7 +135,7 @@ fn going_back_keeps_the_state_before_it() {
     let again = lab.restore(&safety).unwrap();
     assert_eq!(again.id, first.id);
     assert_eq!(lab.comps().len(), 3);
-    assert_eq!(list(&threads::folder(lab.root.path(), "a").unwrap()).len(), 3);
+    assert_eq!(list(&threads::folder(lab.root.path(), "a").unwrap()).unwrap().len(), 3);
 }
 
 #[test]
@@ -196,7 +196,7 @@ fn a_damaged_list_is_rebuilt_from_the_files() {
     let first = lab.version(2).unwrap();
     let folder = threads::folder(lab.root.path(), "a").unwrap();
     std::fs::write(folder.join(FILE), "{").unwrap();
-    let found = list(&folder);
+    let found = list(&folder).unwrap();
     assert_eq!((found.len(), &found[0].id, found[0].number), (1, &first.id, 1));
 }
 
@@ -245,4 +245,81 @@ fn a_chat_without_project_has_no_versions() {
     threads::save(lab.root.path(), loose).unwrap();
     assert_eq!(create(&lab.engine, lab.root.path(), "lose", 1), Err(NO_PROJECT.into()));
     assert!(create(&lab.engine, lab.root.path(), "gibt-es-nicht", 1).is_err());
+}
+
+#[test]
+fn a_change_made_while_going_back_is_kept() {
+    let lab = lab();
+    lab.comp("Eins");
+    let first = lab.version(2).unwrap();
+    lab.comp("Zwei");
+    let folder = threads::folder(lab.root.path(), "a").unwrap();
+    let bytes = std::fs::read(file_of(&folder, &first.id)).unwrap();
+    let path = lab.project.clone();
+    let saved = in_engine(&lab.engine, move |backend| save_open(backend, &path)).unwrap();
+    let previous = std::fs::read(&lab.project).unwrap();
+    lab.comp("Gerade eben");
+    let (path, old) = (lab.project.clone(), previous.clone());
+    assert_eq!(in_engine(&lab.engine, move |backend| replace_open(backend, &path, &bytes, &old, &saved.content)), Err(EDITED_MEANWHILE.into()));
+    assert_eq!(lab.comps().len(), 3);
+    assert_eq!(std::fs::read(&lab.project).unwrap(), previous);
+}
+
+#[test]
+fn a_variant_of_the_original_starts_before_the_request() {
+    let lab = lab();
+    lab.comp("Original");
+    prepare(&lab.engine, lab.root.path(), "a", 3).unwrap();
+    let original = list(&threads::folder(lab.root.path(), "a").unwrap()).unwrap().remove(0);
+    assert_eq!((original.number, original.end), (0, 3));
+    let variant = fork(lab.root.path(), "a", &original.id, "Ursprung").unwrap();
+    assert_eq!(variant.transcript.messages.len(), 2);
+}
+
+#[test]
+fn going_back_ends_on_the_whole_video() {
+    let lab = lab();
+    lab.comp("Szene");
+    lab.engine.call("layer.newSolid".into(), json!({"color": "#123456"})).unwrap();
+    let scene = lab.engine.call("comp.info".into(), json!({})).unwrap()["id"].clone();
+    lab.comp("Film");
+    lab.engine.call("layer.addItem".into(), json!({"item": scene, "time": 0})).unwrap();
+    lab.engine.call("comp.open".into(), json!({"comp": scene})).unwrap();
+    let first = lab.version(2).unwrap();
+    lab.comp("Zwei");
+    lab.engine.call("comp.open".into(), json!({"comp": scene})).unwrap();
+    lab.restore(&first).unwrap();
+    assert_eq!(lab.engine.call("comp.info".into(), json!({})).unwrap()["name"], "Film");
+}
+
+#[test]
+fn the_open_version_is_found_without_touching_the_project() {
+    let lab = lab();
+    let seen = Mutex::default();
+    let now = || current(&lab.engine, lab.root.path(), "a", &seen).unwrap();
+    let state = || {
+        let state = lab.engine.with(|backend| {
+            let session = backend.session().unwrap();
+            (session.is_dirty(), session.history.undo.len())
+        });
+        (state.unwrap().recv().unwrap(), std::fs::read(&lab.project).unwrap(), list(&threads::folder(lab.root.path(), "a").unwrap()).unwrap().len())
+    };
+    lab.comp("Eins");
+    assert_eq!(now(), None);
+    let first = lab.version(2).unwrap();
+    assert_eq!(now(), Some(first.id.clone()));
+    lab.comp("Zwei");
+    let before = state();
+    assert_eq!((now(), now()), (None, None));
+    assert_eq!(state(), before);
+    lab.engine.call("file.save".into(), json!({})).unwrap();
+    assert_eq!(now(), None, "saved by hand after a change");
+    lab.engine.call("edit.undo".into(), json!({})).unwrap();
+    assert_eq!(now(), Some(first.id.clone()), "undone back to the version");
+    lab.engine.call("edit.redo".into(), json!({})).unwrap();
+    let second = lab.version(4).unwrap();
+    lab.engine.call("file.newProject".into(), json!({})).unwrap();
+    assert_eq!(current(&lab.engine, lab.root.path(), "a", &seen), Err(NOT_OPEN.into()));
+    lab.engine.call("file.open".into(), json!({"path": lab.project})).unwrap();
+    assert_eq!(current(&lab.engine, lab.root.path(), "a", &Mutex::default()).unwrap(), Some(second.id), "after a restart");
 }

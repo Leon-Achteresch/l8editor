@@ -1,11 +1,13 @@
 use super::host::read;
+use super::main_video::{self, Shown};
 use super::tools::input::list;
 use crate::l8engine::Engine;
 use l8engine_engine::Session;
 use l8engine_engine::project::{ItemId, LayerId};
 use serde_json::Value;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Mutex, OnceLock, PoisonError};
+use tokio::sync::OnceCell;
 
 const REMIND_AFTER: usize = 8;
 const REMINDER: &str = "\n[Die Aufgabenliste ist veraltet: Fertiges jetzt mit tasks abhaken.]";
@@ -13,13 +15,14 @@ const NO_LIST: &str = "\n[Der Nutzer sieht noch keine Aufgabenliste: jetzt mit t
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Pick {
+    epoch: u64,
     comp: Option<ItemId>,
     layers: Vec<LayerId>,
 }
 
 impl Pick {
     pub fn of(session: &Session) -> Self {
-        Self { comp: session.active_comp_id(), layers: session.state.selected_layers.clone() }
+        Self { epoch: session.script_ui.project_epoch, comp: session.active_comp_id(), layers: session.state.selected_layers.clone() }
     }
 }
 
@@ -31,6 +34,10 @@ struct Picks {
 
 #[derive(Default)]
 pub struct Memory {
+    pub asked: u64,
+    pub original: OnceCell<()>,
+    shown: OnceLock<Shown>,
+    exported: Mutex<Option<ItemId>>,
     ended: AtomicBool,
     changes: AtomicUsize,
     listed: AtomicBool,
@@ -39,6 +46,23 @@ pub struct Memory {
 }
 
 impl Memory {
+    pub fn after(asked: u64) -> Self {
+        Self { asked, ..Self::default() }
+    }
+
+    pub fn starts(&self, shown: Shown) {
+        let _ = self.shown.set(shown);
+    }
+
+    pub fn exports(&self, comp: ItemId) {
+        *self.exported.lock().unwrap_or_else(PoisonError::into_inner) = Some(comp);
+    }
+
+    pub fn known_videos(&self) -> Vec<ItemId> {
+        let exported = *self.exported.lock().unwrap_or_else(PoisonError::into_inner);
+        exported.into_iter().chain(self.shown.get().and_then(|shown| shown.comp)).collect()
+    }
+
     pub fn end(&self) {
         self.ended.store(true, Ordering::Relaxed);
     }
@@ -72,7 +96,14 @@ impl Memory {
         picks.own = Some(after);
     }
 
-    pub async fn release(&self, engine: &Engine) -> bool {
+    pub async fn settle(&self, engine: &Engine) -> bool {
+        let released = self.release(engine).await;
+        let (known, Some(before)) = (self.known_videos(), self.shown.get().copied()) else { return released };
+        let shown = read(engine, move |session| Ok(before.epoch == session.script_ui.project_epoch && main_video::show(session, &known, Some(before))));
+        shown.await.unwrap_or_default() || released
+    }
+
+    async fn release(&self, engine: &Engine) -> bool {
         let Picks { own: Some(own), of_user } = std::mem::take(&mut *self.picks.lock().unwrap_or_else(PoisonError::into_inner)) else { return false };
         let released = read(engine, move |session| {
             if own.layers.is_empty() || Pick::of(session) != own {

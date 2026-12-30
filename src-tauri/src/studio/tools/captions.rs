@@ -3,7 +3,7 @@ use super::speech::{NO_SPEECH, Segment, Speech, Word, recognise};
 use super::takes::{fillers, plain};
 use super::transcript::target;
 use crate::ai::agent::ToolOutput;
-use crate::studio::host::{StudioHost, read};
+use crate::studio::host::StudioHost;
 use l8engine_automation::Backend;
 use l8engine_engine::Session;
 use l8engine_engine::project::{ItemId, LayerSource};
@@ -172,7 +172,7 @@ fn place(backend: &mut Backend, comp: ItemId, cues: &[Cue], values: &Value) -> R
     for part in cues.chunks(CUES_PER_ADDON) {
         let mut values = values.clone();
         values["cues"] = part.iter().map(|cue| json!({"text": cue.text, "start": cue.start, "end": cue.end})).collect();
-        steps.push(json!({"command": "addon.create", "params": {"id": ADDON, "comp": comp.0, "at": 0, "extend": false, "values": values}}));
+        steps.push(json!({"command": "addon.create", "params": {"id": ADDON, "comp": comp.0, "at": 0, "extend": false, "values": values}, "literalParams": true}));
     }
     let done = backend.exec("engine.batch", json!({"steps": steps, "label": "Untertitel"})).map_err(|error| error.to_string())?;
     Ok(list(&done, "results").iter().skip(first).filter_map(|made| made["layer"].as_u64()).collect())
@@ -182,14 +182,14 @@ pub async fn run(host: &StudioHost<'_>, input: &Value) -> Result<ToolOutput, Str
     let values = values(input)?;
     let most = number(input, "words").map_or(DEFAULT_WORDS, |words| words.round().clamp(1.0, MOST_WORDS as f64) as usize);
     let wanted = json!({"comp": input.get("comp")});
-    let (id, duration, wide, heard) = read(host.engine(), move |session| {
+    let (id, duration, wide, heard) = host.read(move |session| {
         let (id, comp) = comp(session, &wanted)?;
         Ok((id, comp.duration.seconds(), comp.width > comp.height, target(session, &wanted)?))
     })
     .await?;
     let given = own_words(input)?;
     let words = if given.is_empty() {
-        let speech = recognise(host.engine(), heard.target, text(input, "language")).await?;
+        let speech = recognise(host, heard.target, text(input, "language")).await?;
         let words = speech.words();
         let skipped = fillers(&words, speech.language.as_deref());
         words.into_iter().filter(|word| !skipped.iter().any(|span| span.from == word.start && span.to == word.end)).collect()

@@ -294,7 +294,7 @@ fn what_would_be_refused_anyway_is_refused_without_asking() {
     let folder = tempfile::tempdir().unwrap();
     let outside = tempfile::tempdir().unwrap();
     let engine = saved_engine(folder.path());
-    let ask = |engine: &Engine, tool: &str, args: Value| tauri::async_runtime::block_on(may_ask(engine, tool, &args));
+    let ask = |engine: &Engine, tool: &str, args: Value| tauri::async_runtime::block_on(may_ask(engine, tool, &args)).map(drop);
     let copy = |place: &Path| json!({"id": "file.saveCopy", "params": {"path": place.join("copy.ecproj").to_string_lossy()}});
     let import = |path: &str| json!({"id": "file.import", "params": {"paths": [path]}});
 
@@ -315,6 +315,28 @@ fn what_would_be_refused_anyway_is_refused_without_asking() {
     for (tool, args) in [("command_run", json!({"id": "file.save"})), ("save_project", json!({})), ("command_run", json!({"id": "renderQueue.add"}))] {
         assert_eq!(ask(&unsaved, tool, args.clone()), Err(SAVE_FIRST.into()), "{tool} {args}");
     }
+}
+
+#[test]
+fn an_unknown_command_is_refused_with_a_hint_instead_of_asking() {
+    let engine = Engine::start().unwrap();
+    let ask = |tool: &str, args: Value| tauri::async_runtime::block_on(may_ask(&engine, tool, &args)).unwrap_err();
+    let wrong = json!({"command": "property.set", "params": {"path": "transform/opacity"}});
+    let right = json!({"command": "layer.newSolid", "params": {}});
+    let calls = [
+        ("command_run", json!({"id": "property.set", "params": {}})),
+        ("execute_command", wrong.clone()),
+        ("command_batch", json!({"steps": [right, wrong]})),
+        ("batch", json!({"steps": json!([right, wrong]).to_string()})),
+        ("command_run", json!({"id": "engine.batch", "params": {"steps": [right, wrong]}})),
+    ];
+    for (tool, args) in calls {
+        let error = ask(tool, args.clone());
+        assert!(error.contains("`property.set` gibt es nicht") && error.contains("set_property") && error.contains("prop.set"), "{args}: {error}");
+    }
+    assert!(ask("command_run", json!({"id": "set_property"})).contains("eigenes Werkzeug"));
+    assert!(ask("command_run", json!({"id": "renderqueue.start"})).contains("renderQueue."));
+    assert!(!ask("command_run", json!({"id": "xyzzy.quux"})).contains("Ähnliche"));
 }
 
 #[test]

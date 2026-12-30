@@ -260,19 +260,22 @@ pub struct Asking {
     pub patience: Duration,
     pub unanswered: &'static str,
     pub approved: bool,
+    pub epoch: Option<u64>,
 }
 
 impl EngineTools<'_> {
     pub async fn run_asking(&self, name: &str, input: &Value, asking: &Asking) -> Result<ToolOutput, String> {
         let tier = agent_tools::tier(name, input)?;
         agent_tools::may_change(self.engine, tier)?;
+        let mut epoch = asking.epoch;
         if tier == Tier::Confirm {
-            agent_tools::may_ask(self.engine, name, input).await?;
+            let asked_in = agent_tools::may_ask(self.engine, name, input).await?;
+            epoch = epoch.or(Some(asked_in));
             if !asking.approved {
                 self.approve(name, input, asking).await?;
             }
         }
-        let call = Call { name: name.to_string(), args: agent_input(name, input), undo: self.undo.clone(), stopped: Arc::new(|| false) };
+        let call = Call { name: name.to_string(), args: agent_input(name, input), undo: self.undo.clone(), epoch, stopped: Arc::new(|| false) };
         let reply = agent_wait::run(self.engine, call).await;
         if tier != Tier::Read {
             (self.changed)();
@@ -291,7 +294,7 @@ impl EngineTools<'_> {
 
 impl ToolHost for EngineTools<'_> {
     async fn run(&self, name: &str, input: &Value) -> Result<ToolOutput, String> {
-        self.run_asking(name, input, &Asking { patience: CONFIRM_TIMEOUT, unanswered: UNANSWERED, approved: false }).await
+        self.run_asking(name, input, &Asking { patience: CONFIRM_TIMEOUT, unanswered: UNANSWERED, approved: false, epoch: None }).await
     }
 
     async fn context(&self) -> Option<String> {
@@ -381,7 +384,7 @@ pub async fn ai_agent(
         let _ = on_event.send(event);
     };
     let mut log = TurnLog::new(&emit);
-    let memory = Memory::default();
+    let memory = Memory::after(messages.len() as u64);
     let answered = async {
         licenses.require_pro(crate::license::AGENT_LOCKED).await?;
         match &studio {
@@ -393,7 +396,7 @@ pub async fn ai_agent(
         }
     };
     let outcome = requests.run(&id, answered).await;
-    if memory.release(&engine).await {
+    if memory.settle(&engine).await {
         changed();
     }
     steps.mark_replaced(&undo.begun());

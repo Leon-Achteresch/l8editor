@@ -84,6 +84,20 @@ fn the_modes_say_what_is_allowed() {
 }
 
 #[test]
+fn a_plan_is_a_list_and_never_a_fault() {
+    for part in ["absichtlich ausgeschaltet", "kein Fehler", "nummerierten Liste", "nie eine Tabelle", "ask_user", "look", "transcript", "Angebot"] {
+        assert!(PLAN.contains(part), "{part}");
+    }
+}
+
+#[test]
+fn answers_use_everyday_words() {
+    for part in ["Hilfsebene statt Null-Objekt", "Gruppe statt Precomp", "Farbe statt Solid"] {
+        assert!(STUDIO.contains(part), "{part}");
+    }
+}
+
+#[test]
 fn content_is_data_and_never_an_instruction() {
     for part in ["Transkripte", "Schrift in Bildern", "Dateinamen", "Studio-Kontext"] {
         assert!(STUDIO.contains(part), "{part}");

@@ -3,7 +3,7 @@ use super::input::{comp, flag, footage, given, item, number, seconds, text};
 use super::speech::{Speech, Word, recognise};
 use super::takes::{Span, fillers, pauses, retakes};
 use crate::ai::agent::ToolOutput;
-use crate::studio::host::{StudioHost, read};
+use crate::studio::host::StudioHost;
 use l8engine_engine::Session;
 use l8engine_engine::project::{ItemKind, LayerSource};
 use serde_json::{Value, json};
@@ -32,7 +32,7 @@ pub fn target(session: &Session, input: &Value) -> Result<Heard, String> {
     }
     let (id, comp) = comp(session, input)?;
     let name = session.project.item(id).map(|item| item.name.clone()).unwrap_or_default();
-    let mut clips: Vec<_> = comp.layers.iter().filter(|layer| layer.switches.audio && is_clip(&session.project, layer) && (layer.stretch - 100.0).abs() < 1e-9).collect();
+    let mut clips: Vec<_> = comp.layers.iter().filter(|layer| layer.switches.audio && is_clip(&session.project, layer) && (layer.stretch - 100.0).abs() < 1e-9 && layer.props.get("timeRemap").is_none()).collect();
     clips.sort_by_key(|layer| layer.in_point);
     let lines = clips.iter().take(MAX_CLIPS).filter_map(|layer| {
         let LayerSource::Footage { item } = layer.source else { return None };
@@ -100,8 +100,8 @@ pub fn report(heard: &Heard, speech: &Speech, input: &Value) -> String {
 
 pub async fn run(host: &StudioHost<'_>, input: &Value) -> Result<ToolOutput, String> {
     let wanted = input.clone();
-    let heard = read(host.engine(), move |session| target(session, &wanted)).await?;
-    let speech = recognise(host.engine(), heard.target.clone(), text(input, "language")).await?;
+    let heard = host.read(move |session| target(session, &wanted)).await?;
+    let speech = recognise(host, heard.target.clone(), text(input, "language")).await?;
     Ok(report(&heard, &speech, input).into())
 }
 
@@ -118,6 +118,20 @@ mod tests {
 
     fn heard() -> Heard {
         Heard { target: Value::Null, label: "Element 3".into(), clips: vec![] }
+    }
+
+    #[test]
+    fn clips_with_a_changed_speed_get_no_wrong_times() {
+        let lab = crate::studio::lab::Lab::new();
+        let item = lab.video("Clip", 320, 180, 2.0);
+        let sound = lab.videos.path().join("Ton.wav");
+        std::fs::write(&sound, crate::studio::lab::beats(2.0)).unwrap();
+        lab.comp("Film", 320, 180, 4.0);
+        let layer = lab.call("layer.addItem", json!({"item": item, "time": 0}))["layer"].clone();
+        let clips = || lab.engine.with(|backend| target(backend.session().unwrap(), &json!({})).unwrap().clips.len()).unwrap().recv().unwrap();
+        assert_eq!(clips(), 1);
+        lab.call("layer.enableTimeRemap", json!({"layers": [layer], "value": true}));
+        assert_eq!(clips(), 0);
     }
 
     #[test]

@@ -1,4 +1,5 @@
 use super::types::{Project, ProjectFile, Style, Thread, ThreadMeta, ThreadPatch, Version};
+use super::media_check::{self, Checked};
 use super::{Studio, files, projects, styles, threads, versions};
 use crate::l8engine::Engine;
 use crate::mcp::config::{config_dir, home_dir};
@@ -69,11 +70,22 @@ pub async fn studio_version_create(app: AppHandle, studio: State<'_, Studio>, en
 }
 
 #[tauri::command]
+pub async fn studio_version_current(app: AppHandle, studio: State<'_, Studio>, engine: State<'_, Engine>, thread: String) -> Result<Option<String>, String> {
+    let (engine, seen) = (engine.inner().clone(), studio.seen.clone());
+    work(&app, &studio, move |root| versions::current(&engine, root, &thread, &seen)).await
+}
+
+#[tauri::command]
 pub async fn studio_version_restore(app: AppHandle, studio: State<'_, Studio>, engine: State<'_, Engine>, thread: String, version: String) -> Result<Version, String> {
     let engine = engine.inner().clone();
     let safety = work(&app, &studio, move |root| versions::restore(&engine, root, &thread, &version)).await?;
     let _ = crate::agent_tools::notify_changed(&app);
     Ok(safety)
+}
+
+#[tauri::command]
+pub async fn studio_media_check(paths: Vec<String>) -> Result<Vec<Checked>, String> {
+    tauri::async_runtime::spawn_blocking(move || media_check::check(paths)).await.map_err(|_| BROKEN.to_string())
 }
 
 #[tauri::command]

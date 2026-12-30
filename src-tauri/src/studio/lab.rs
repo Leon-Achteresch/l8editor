@@ -19,6 +19,7 @@ pub struct Lab {
     pub videos: tempfile::TempDir,
     pub turn: StudioTurn,
     pub approve: Option<bool>,
+    pub meanwhile: Option<fn(&Lab)>,
     pub asked: Mutex<Vec<ConfirmRequest>>,
     pub events: Mutex<Vec<TurnEvent>>,
     pub undo: UndoRun,
@@ -37,6 +38,7 @@ impl Lab {
             videos,
             turn: StudioTurn { thread: "chat".into(), approval: Approval::Auto, effort: None, plan: false },
             approve: None,
+            meanwhile: None,
             asked: Mutex::default(),
             events: Mutex::default(),
             undo: UndoRun::labelled(ANSWER_LABEL),
@@ -71,6 +73,9 @@ impl Lab {
     pub fn host<T>(&self, work: impl AsyncFnOnce(&StudioHost) -> T) -> T {
         let announce = |request: &ConfirmRequest| {
             self.asked.lock().unwrap().push(request.clone());
+            if let Some(meanwhile) = self.meanwhile {
+                meanwhile(self);
+            }
             match self.approve {
                 Some(answer) => {
                     self.confirmations.answer(&request.id, answer);
