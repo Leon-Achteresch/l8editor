@@ -1,0 +1,36 @@
+import { engineCall } from "@/editor/lib/engine";
+import { protectUnsavedProject } from "@/features/desktop/lib/project-safety";
+import { errorMessage } from "@/lib/error-message";
+import { fileName } from "@/lib/file-name";
+import { createStudioProject } from "./studio-client";
+import { announceEngineChange, readOpenProject } from "./studio-engine";
+import { samePath } from "./studio-lists";
+import { StudioFailure } from "./studio-problems";
+
+const ACTION = "Projekt wechseln";
+const MISSING = /\(os error [23]\)/;
+let unused: { title: string; path: string } | null = null;
+
+async function startProject(title: string, stillWanted: () => boolean) {
+  const path = unused?.title === title ? unused.path : await createStudioProject(title);
+  unused = stillWanted() ? null : { title, path };
+  if (unused) return null;
+  await engineCall("file.newProject");
+  await engineCall("file.saveAs", { path });
+  return path;
+}
+
+export async function openStudioProject(project: string | null, title: string, stillWanted: () => boolean): Promise<string | null> {
+  try {
+    if (project !== null && samePath((await readOpenProject()).path, project)) return project;
+    if (!await protectUnsavedProject(ACTION, true) || !stillWanted()) return null;
+  } catch (cause) { throw new StudioFailure("project", cause, "Das offene Projekt konnte nicht gesichert werden."); }
+  try {
+    if (project === null) return await startProject(title, stillWanted);
+    await engineCall("file.open", { path: project });
+    return project;
+  } catch (cause) {
+    if (project !== null && MISSING.test(errorMessage(cause, ""))) throw new StudioFailure("missing", null, `Die Projektdatei „${fileName(project)}“ ist nicht mehr da. Vielleicht wurde sie umbenannt oder verschoben.`);
+    throw new StudioFailure("project", cause, project === null ? "Das Projekt konnte nicht angelegt werden." : "Das Projekt konnte nicht geöffnet werden.");
+  } finally { await announceEngineChange(); }
+}

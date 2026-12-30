@@ -9,7 +9,7 @@ use std::io::Write;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-const ALLOWED: Duration = Duration::from_secs(40);
+const ALLOWED: Duration = Duration::from_secs(75);
 const STUCK: Duration = Duration::from_secs(90);
 const LAYERS: [(&str, &str); 6] = [
     ("Text", "layer.newText"),

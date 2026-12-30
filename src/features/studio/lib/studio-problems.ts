@@ -1,0 +1,24 @@
+import { CONTEXT_TOO_LONG } from "@/features/ai-chat/lib/context-limit";
+import { errorMessage } from "@/lib/error-message";
+import type { StudioProblem, StudioProblemKind } from "../types/studio-problem";
+
+const LOGIN = /codex login|auth login|melde dich|nicht angemeldet|not logged in|api-key|unauthorized|\b401\b/i;
+const LIMIT = /usage limit|rate limit|limit erreicht|kontingent|quota|\b429\b|zu viele anfragen/i;
+
+export class StudioFailure extends Error {
+  readonly kind: StudioProblemKind;
+
+  constructor(kind: StudioProblemKind, cause: unknown, fallback: string) {
+    super(errorMessage(cause, fallback), { cause });
+    this.name = "StudioFailure";
+    this.kind = kind;
+  }
+}
+
+export function answerProblem(cause: unknown): StudioProblem {
+  if (cause instanceof StudioFailure) return { kind: cause.kind, message: cause.message };
+  const message = errorMessage(cause, "Die Anfrage ist fehlgeschlagen.").split("\n")[0];
+  if (message === CONTEXT_TOO_LONG) return { kind: "context", message };
+  if (LIMIT.test(message)) return { kind: "limit", message };
+  return { kind: LOGIN.test(message) ? "login" : "answer", message };
+}

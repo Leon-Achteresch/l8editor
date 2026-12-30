@@ -65,6 +65,17 @@ it.each(["/tmp/QA project.ecproj", "/tmp/Grüße.ECPROJX", "/tmp/Übergabe.l8pac
   act(() => { drop({ type: "drop", paths: [path] }); });
   expect(dispatchDesktopCommand).toHaveBeenCalledExactlyOnceWith("file.open", { path });
 });
+it("leaves media to the studio chat while it is shown, but still opens projects", () => {
+  const zone = document.body.appendChild(document.createElement("div"));
+  zone.dataset.studioDrop = "on";
+  renderHook(() => useNativeShell(vi.fn(), false));
+  act(() => { drop({ type: "drop", paths: ["/tmp/clip.mp4"], position: { x: 1, y: 1 } }); });
+  expect(dispatchDesktopCommand).not.toHaveBeenCalled();
+  act(() => { drop({ type: "drop", paths: ["/tmp/film.ecproj"], position: { x: 1, y: 1 } }); });
+  expect(dispatchDesktopCommand).toHaveBeenCalledWith("file.open", { path: "/tmp/film.ecproj" });
+  zone.remove();
+});
+
 it("imports multiple media paths and ignores malformed or non-drop events", () => {
   renderHook(() => useNativeShell(vi.fn(), false));
   act(() => { drop({ type: "over" }); drop({ type: "drop", paths: [] }); drop({ type: "drop", paths: [null] }); });

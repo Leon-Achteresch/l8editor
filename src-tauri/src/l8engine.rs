@@ -242,7 +242,7 @@ impl Engine {
     }
 
     pub(crate) fn tool(&self, name: String, args: Value) -> Result<l8engine_automation::tools::Reply, String> {
-        crate::agent_wait::run_blocking(self, &crate::agent_wait::Call { name, args, undo: None, stopped: std::sync::Arc::new(|| false) })
+        crate::agent_wait::run_blocking(self, &crate::agent_wait::Call { name, args, undo: None, epoch: None, stopped: std::sync::Arc::new(|| false) })
     }
 
     pub(crate) fn post(&self, work: impl FnOnce(&mut Backend) + Send + 'static) -> Result<(), String> {

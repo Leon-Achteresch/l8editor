@@ -37,3 +37,18 @@ it("handles unfinished code blocks and very long answers while streaming", () =>
   expect(parseMarkdown(long)).toHaveLength(3_000);
   expect(performance.now() - started).toBeLessThan(2_000);
 });
+
+it("reads tables, also right after a sentence, and fills missing cells", () => {
+  const blocks = parseMarkdown("So gehe ich vor:\n| Zeit | Bild |\n|:---|---:|\n| 0–4 s | **Titel**<br>groß |\n| 4–8 s |\n| a \\| b | Logo | zu viel |\nDanach exportiere ich.");
+  expect(blocks.map((block) => block.type)).toEqual(["paragraph", "table", "paragraph"]);
+  expect(blocks[1]).toEqual({
+    type: "table", head: [[text("Zeit")], [text("Bild")]],
+    rows: [[[text("0–4 s")], [{ type: "strong", children: [text("Titel")] }, text("\ngroß")]], [[text("4–8 s")], []], [[text("a | b")], [text("Logo")]]],
+  });
+});
+
+it("leaves text with pipes alone when it is no table", () => {
+  for (const plain of ["a | b", "| Zeit | Bild |", "| Zeit | Bild |\n|---|", "Eins | Zwei\nDrei | Vier", "|\n|", "Titel\n---"]) {
+    expect(parseMarkdown(plain), plain).toEqual([{ type: "paragraph", children: [text(plain)] }]);
+  }
+});

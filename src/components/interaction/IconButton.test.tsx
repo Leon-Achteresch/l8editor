@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Settings } from "lucide-react";
 import { expect, it, vi } from "vitest";
@@ -69,4 +69,13 @@ it("does not redraw unchanged icons during busy updates but applies actual icon 
   rerender(<IconButton title="Aktion" tooltip="Aktion" icon={<Graphic width={20} />} />);
   expect(screen.getByTestId("graphic").getAttribute("width")).toBe("20");
   expect(Graphic).toHaveBeenCalledTimes(2);
+});
+
+it("keeps the tooltip away when a closed menu hands the focus back after a click", () => {
+  render(<IconButton title="Stile" tooltip="Stil wählen" icon={<Settings />} />);
+  const button = screen.getByRole("button", { name: "Stile" });
+  vi.spyOn(button, "matches").mockImplementation((selector) => selector !== ":focus-visible");
+  act(() => button.focus());
+  expect(document.activeElement).toBe(button);
+  expect(screen.queryByRole("tooltip")).toBeNull();
 });

@@ -9,6 +9,8 @@ Er läuft lokal auf deinem Rechner, ohne Konto und ohne Server.
   Effekte in einer Timeline
 - **Exportieren** · MP4 (H.264, HEVC, AV1), MOV (ProRes), WebM (VP9), GIF,
   PNG-Sequenz und Lottie
+- **KI-Studio** · Video im Chat beschreiben oder einsprechen, Clips dazulegen,
+  fertiges Video bekommen. Echtes 3D, Schnitt nach Sprache, Untertitel, Musik
 - **Automatisieren** · KI-Chat mit eigenem Schlüssel oder lokalem Modell und
   MCP-Zugang für andere Programme
 - **Lernen** · Führungen zeigen jeden Schritt direkt am Bedienelement, auf

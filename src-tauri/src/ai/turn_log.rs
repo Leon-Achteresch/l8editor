@@ -7,6 +7,7 @@ pub enum TurnEvent {
     Text { text: String },
     Message { message: Message },
     Result { result: Block },
+    Progress { text: String, share: f64 },
 }
 
 type Emit<'a> = &'a (dyn Fn(TurnEvent) + Sync);

@@ -19,6 +19,7 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
 use l8engine_engine::Services;
+use l8engine_engine::commands::scripts::windows_unsafe_name;
 use l8engine_engine::project::render_queue::{OutputFormat, TemplateVars, expand_template};
 use l8engine_engine::project::{Footage, ItemId};
 use l8engine_engine::raster::{AuxChannels, Image};
@@ -39,6 +40,8 @@ pub enum Access {
 pub struct Confinement {
     read: Vec<PathBuf>,
     write: Vec<PathBuf>,
+    named_read: Vec<PathBuf>,
+    named_write: Vec<PathBuf>,
     by_name: bool,
 }
 
@@ -149,6 +152,8 @@ const WRITES: &[(&str, &[&str])] = &[
 const IMPLICIT_WRITES: &[&str] = &["file.save", "file.incrementAndSave", "renderQueue.render", "render.preRender"];
 
 const EXPORT: &str = "renderQueue.export";
+const OUTSIDE: &str = "it is outside the automation roots";
+const UNRESOLVED: &str = "it can't be resolved";
 
 const WRITES_BESIDE_THE_PROJECT: &[&str] = &["contentFill.generate", "layer.newContentAwareFill"];
 
@@ -171,21 +176,26 @@ pub enum Lookup {
 impl Confinement {
     /// Roots that must exist (each resolved to its real path). With no write root nothing may be
     /// written; write roots may also be read.
-    pub fn new(read: &[PathBuf], write: &[PathBuf]) -> Result<Self> {
+    pub fn new(given_read: &[PathBuf], given_write: &[PathBuf]) -> Result<Self> {
         let real = |p: &PathBuf| p.canonicalize().map_err(|e| Error::BadArgs(format!("automation root {}: {e}", p.display())));
-        let read = read.iter().map(real).collect::<Result<Vec<_>>>()?;
-        let write = write.iter().map(real).collect::<Result<Vec<_>>>()?;
-        Ok(Self { read, write, by_name: false })
+        let read = given_read.iter().map(real).collect::<Result<Vec<_>>>()?;
+        let write = given_write.iter().map(real).collect::<Result<Vec<_>>>()?;
+        let named = |given: &[PathBuf], real: &[PathBuf]| given.iter().chain(real).map(|p| spelling(p)).collect();
+        Ok(Self { named_read: named(given_read, &read), named_write: named(given_write, &write), read, write, by_name: false })
     }
 
-    pub fn by_name(&self, read: &[PathBuf], write: &[PathBuf]) -> Self {
-        let spelled = |real: &[PathBuf], given: &[PathBuf]| real.iter().chain(given).map(|p| spelling(p)).collect();
-        Self { read: spelled(&self.read, read), write: spelled(&self.write, write), by_name: true }
+    pub fn by_name(self) -> Self {
+        Self { by_name: true, ..self }
     }
 
     fn roots(&self, access: Access) -> impl Iterator<Item = &PathBuf> {
         let read = if access == Access::Read { &self.read[..] } else { &[] };
         read.iter().chain(&self.write)
+    }
+
+    fn named_roots(&self, access: Access) -> impl Iterator<Item = &PathBuf> {
+        let read = if access == Access::Read { &self.named_read[..] } else { &[] };
+        read.iter().chain(&self.named_write)
     }
 
     /// `path` resolved, if it is inside the roots for `access`.
@@ -200,11 +210,21 @@ impl Confinement {
         if !p.is_absolute() {
             return Err(denied("give an absolute path"));
         }
-        if p.components().any(|c| matches!(c, Component::ParentDir)) {
+        let named = spelling(p);
+        if p.components().chain(named.components()).any(|c| matches!(c, Component::ParentDir)) {
             return Err(denied("`..` is not allowed"));
         }
-        let real = if self.by_name { spelling(p) } else { resolve(p).ok_or_else(|| denied("it can't be resolved"))? };
-        if self.roots(access).any(|r| real.starts_with(r)) { Ok(real) } else { Err(denied("it is outside the automation roots")) }
+        if !self.named_roots(access).any(|r| named.starts_with(r)) {
+            return Err(denied(OUTSIDE));
+        }
+        if cfg!(windows) && named.components().any(|c| matches!(c, Component::Normal(name) if windows_unsafe_name(&name.to_string_lossy()))) {
+            return Err(denied(UNRESOLVED));
+        }
+        if self.by_name {
+            return Ok(named);
+        }
+        let real = resolve(p).ok_or_else(|| denied(UNRESOLVED))?;
+        if self.roots(access).any(|r| real.starts_with(r)) { Ok(real) } else { Err(denied(OUTSIDE)) }
     }
 
     /// Check engine command `id` with `params` before it runs. Returns what must still be looked
@@ -573,7 +593,7 @@ fn spelling(p: &Path) -> PathBuf {
         Some(share) => format!(r"\\{share}"),
         None => text.strip_prefix(r"\\?\").unwrap_or(&text).to_string(),
     };
-    PathBuf::from(if cfg!(windows) { text.to_lowercase() } else { text })
+    PathBuf::from(if cfg!(any(windows, target_os = "macos")) { text.to_lowercase() } else { text })
 }
 
 /// `p` with symbolic links resolved: its longest existing ancestor's real path plus the rest
@@ -584,6 +604,9 @@ fn resolve(p: &Path) -> Option<PathBuf> {
     loop {
         if let Ok(real) = at.canonicalize() {
             return Some(rest.iter().rev().fold(real, |acc: PathBuf, c| acc.join(c)));
+        }
+        if at.symlink_metadata().is_ok_and(|found| found.file_type().is_symlink()) {
+            return None;
         }
         rest.push(at.file_name()?.to_os_string());
         at = at.parent()?;
@@ -601,7 +624,7 @@ mod tests {
         std::fs::create_dir_all(&root).unwrap();
         let roots = [root.clone()];
         let real = Confinement::new(&roots, &roots).unwrap();
-        let named = real.by_name(&roots, &roots);
+        let named = real.clone().by_name();
         let inside = root.join("neu").join("clip.mp4");
         let beside = dir.join("Projekt 2").join("clip.mp4");
         for limits in [&real, &named] {
@@ -611,11 +634,63 @@ mod tests {
             assert!(limits.check(&root.join("..").join("x").to_string_lossy(), Access::Read).is_err());
         }
         #[cfg(windows)]
-        {
-            assert!(named.check(&inside.to_string_lossy().to_uppercase().replace('\\', "/"), Access::Read).is_ok());
+        for limits in [&real, &named] {
+            let spelled = inside.to_string_lossy();
+            for same in [spelled.to_uppercase().replace('\\', "/"), format!(r"\\?\{spelled}")] {
+                assert!(limits.check(&same, Access::Read).is_ok(), "{same}");
+            }
+            let within = |name: &str| root.join(name).to_string_lossy().into_owned();
+            let refused = [
+                r"\\192.0.2.1\share\clip.mp4".to_string(),
+                "//192.0.2.1/share/clip.mp4".to_string(),
+                r"\\?\UNC\192.0.2.1\share\clip.mp4".to_string(),
+                r"\\.\UNC\192.0.2.1\share\clip.mp4".to_string(),
+                format!(r"\\192.0.2.1\{}", spelled.replace(':', "$")),
+                format!(r"\\.\{spelled}"),
+                format!("{}{}", &spelled[..2], "clip.mp4"),
+                r"\\?\C:\a/../b".to_string(),
+                r"\\.\COM1".to_string(),
+                within("NUL"),
+                within("com1.mp4"),
+                within("clip.mp4:hidden"),
+                within("clip.mp4."),
+                within("clip.mp4 "),
+            ];
             let started = std::time::Instant::now();
-            assert!(named.check(r"\\192.0.2.1\share\clip.mp4", Access::Read).is_err());
-            assert!(started.elapsed() < std::time::Duration::from_millis(200));
+            for path in &refused {
+                assert!(limits.check(path, Access::Read).is_err() && limits.check(path, Access::Write).is_err(), "{path}");
+            }
+            assert!(started.elapsed() < std::time::Duration::from_millis(500), "a refused path was looked up");
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    fn link(target: &Path, at: &Path) -> bool {
+        #[cfg(windows)]
+        return std::process::Command::new("cmd").args(["/C", "mklink", "/J"]).arg(at).arg(target).output().is_ok_and(|made| made.status.success());
+        #[cfg(unix)]
+        return std::os::unix::fs::symlink(target, at).is_ok();
+    }
+
+    #[test]
+    fn a_root_reached_by_another_name_works_by_both_names() {
+        let dir = std::env::temp_dir().join(format!("ec-confine-named-root-{}", std::process::id()));
+        let (real, drive, outside) = (dir.join("server"), dir.join("laufwerk"), dir.join("elsewhere"));
+        for folder in [&real, &outside] {
+            std::fs::create_dir_all(folder).unwrap();
+        }
+        assert!(link(&real, &drive));
+        let limits = Confinement::new(&[], std::slice::from_ref(&drive)).unwrap();
+        for folder in [&drive, &real.canonicalize().unwrap()] {
+            assert!(limits.check(&folder.join("neu.mp4").to_string_lossy(), Access::Write).is_ok(), "{folder:?}");
+        }
+        let (gone, leads_out) = (drive.join("weg"), drive.join("raus"));
+        assert!(link(&outside, &leads_out) && link(&dir.join("fehlt"), &gone));
+        for path in [leads_out.join("a.mp4"), gone.join("a.mp4"), gone.clone(), outside.join("a.mp4")] {
+            assert!(limits.check(&path.to_string_lossy(), Access::Write).is_err(), "{path:?}");
+        }
+        for at in [&leads_out, &gone, &drive] {
+            let _ = std::fs::remove_dir(at).or_else(|_| std::fs::remove_file(at));
         }
         std::fs::remove_dir_all(dir).unwrap();
     }

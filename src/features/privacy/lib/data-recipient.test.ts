@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { AiProfile } from "@/features/ai-chat/types/ai-profile";
-import { dataRecipient } from "./data-recipient";
+import { dataRecipient, footageRecipient } from "./data-recipient";
 
 const profile = (id: AiProfile["id"], baseUrl: string | null, label = "Profil"): AiProfile => ({ id, label, needsKey: false, ready: true, baseUrl, defaultModel: null });
 
@@ -18,4 +18,10 @@ it("asks again for another address and for cloud models of a local program", () 
   const ollama = profile("ollama", "http://localhost:11434/v1", "Ollama");
   for (const model of ["gpt-oss:120b-cloud", "glm-5:cloud"]) expect(dataRecipient(ollama, model)).toEqual({ key: "ollama:cloud", name: "die Cloud von Ollama" });
   expect(dataRecipient(ollama, "cloudy:8b")).toBeNull();
+});
+
+it("asks separately in the studio, because pictures and speech from videos go along there", () => {
+  const chat = dataRecipient(profile("codex", null), "default");
+  expect(footageRecipient(chat)).toEqual({ key: "studio:codex", name: "OpenAI (ChatGPT)", footage: true });
+  expect(footageRecipient(null)).toBeNull();
 });

@@ -1,0 +1,57 @@
+import { open } from "@tauri-apps/plugin-dialog";
+import type { FormEvent } from "react";
+import { ReferenceCard } from "@/features/ai-chat/reference/ReferenceCard";
+import { errorMessage } from "@/lib/error-message";
+import { toast } from "@/lib/toast";
+import { activeThread } from "../lib/studio-active";
+import { isEmptyDraft } from "../lib/studio-drafts";
+import { asksBeforeSharing, sharingQuestion } from "../lib/studio-local-talk";
+import { useStudioStore } from "../lib/studio-store";
+import { useVoiceComposer } from "../voice/hooks/use-voice-composer";
+import { VoiceBar } from "../voice/VoiceBar";
+import { VoiceProblemNotice } from "../voice/VoiceProblemNotice";
+import { useDraftReference } from "./hooks/use-draft-reference";
+import { StudioComposerChips } from "./StudioComposerChips";
+import { StudioComposerInput } from "./StudioComposerInput";
+import { StudioComposerTools } from "./StudioComposerTools";
+import { StudioNotice } from "./StudioNotice";
+import type { StudioComposerProps } from "./types/studio-composer";
+
+export function StudioComposer({ provider, input, onManageStyles }: StudioComposerProps) {
+  const reference = useDraftReference();
+  const empty = useStudioStore((state) => isEmptyDraft(state.draft));
+  const question = useStudioStore((state) => {
+    const thread = activeThread(state);
+    return thread && state.target && asksBeforeSharing(state, thread) ? sharingQuestion(thread, state.target) : null;
+  });
+  const share = useStudioStore((state) => state.shareTalk);
+  const loaded = useStudioStore((state) => state.activeThreadId === null || state.threads[state.activeThreadId] !== undefined);
+  const targeted = useStudioStore((state) => state.target !== null);
+  const send = useStudioStore((state) => state.send);
+  const change = useStudioStore((state) => state.changeDraft);
+  const startOver = useStudioStore((state) => state.continueInNewThread);
+  const sendable = !empty && targeted && loaded && question === null && !reference.busy;
+  const submit = (event?: FormEvent) => {
+    event?.preventDefault();
+    if (sendable) send();
+  };
+  const speakingIn = useVoiceComposer({ input, onSend: submit });
+  const chooseFiles = async () => {
+    try {
+      const paths = await open({ title: "Dateien anhängen", multiple: true, directory: false });
+      const { files } = useStudioStore.getState().draft;
+      if (paths?.length) change({ files: [...new Set([...files, ...paths])] });
+    } catch (cause) { toast.error(errorMessage(cause, "Die Dateiauswahl ließ sich nicht öffnen.")); }
+    input.current?.focus();
+  };
+  return <form className="studio-composer" aria-label="Nachricht schreiben" onSubmit={submit}>
+    {question !== null && <StudioNotice message={question} action="Ja, hier weiter" onAction={share} other="Neuer Chat" onOther={startOver} />}
+    <VoiceProblemNotice />
+    <ReferenceCard reference={reference} cost={false} />
+    <StudioComposerChips hideReference={reference.video !== null} />
+    {speakingIn !== null ? <VoiceBar key={speakingIn} chat={speakingIn} /> : <>
+      <StudioComposerInput input={input} onSend={submit} onManageStyles={onManageStyles} />
+      <StudioComposerTools provider={provider} reference={reference} sendable={sendable} onFiles={() => void chooseFiles()} onManageStyles={onManageStyles} />
+    </>}
+  </form>;
+}

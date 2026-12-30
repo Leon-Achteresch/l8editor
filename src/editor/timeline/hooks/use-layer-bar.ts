@@ -3,13 +3,13 @@ import { SnapTargetsContext } from "../lib/snap-context";
 import { clipReach } from "../lib/clip-reach";
 import { snapOffset, snapTolerance } from "../lib/snap-edges";
 import { snapTimelineTime } from "../lib/timeline-scale";
-import type { TimelineLayerBarProps } from "../types/row";
+import type { LayerBarOptions } from "../types/row";
 import type { LayerBarGesture, LayerBarPendingRange, LayerBarOperation, LayerBarPointerEvent } from "../types/gesture";
 
 const DRAG_THRESHOLD = 3;
 const EXACT_SECONDS = 1e-6;
 
-export function useLayerBar({ layer, duration, frameRate, busy, execute, moving }: TimelineLayerBarProps) {
+export function useLayerBar({ layer, duration, frameRate, busy, execute, moving, bounds }: LayerBarOptions) {
   const gesture = useRef<LayerBarGesture | null>(null);
   const moved = useRef(false);
   const [pending, setPending] = useState<LayerBarPendingRange | null>(null);
@@ -24,7 +24,7 @@ export function useLayerBar({ layer, duration, frameRate, busy, execute, moving 
   };
   const begin = (event: LayerBarPointerEvent, next: LayerBarOperation) => {
     if (gesture.current || busy || pending || layer.switches?.locked || event.button !== 0) return;
-    const graph = event.currentTarget.closest(".layer-time-cell");
+    const graph = event.currentTarget.closest(".layer-time-cell,.timeline-track-clips");
     if (!graph) return;
     event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -37,8 +37,8 @@ export function useLayerBar({ layer, duration, frameRate, busy, execute, moving 
     if (!current || current.pointer !== event.pointerId || current.width <= 0) return 0;
     const free = Math.round((event.clientX - current.x) / current.width * duration * frameRate) / frameRate;
     const raw = free + (magnet(event, current.operation, free, snapTolerance(current.width, duration)) ?? 0);
-    if (current.operation === "in") return snapTimelineTime(layer.in + raw, Math.min(duration, layer.out), frameRate) - layer.in;
-    if (current.operation === "out") return Math.max(layer.in + 1 / frameRate, Math.min(clipReach(layer, duration, frameRate), layer.out + raw)) - layer.out;
+    if (current.operation === "in") return Math.max(bounds?.start ?? 0, snapTimelineTime(layer.in + raw, Math.min(duration, layer.out), frameRate)) - layer.in;
+    if (current.operation === "out") return Math.max(layer.in + 1 / frameRate, Math.min(clipReach(layer, duration, frameRate), bounds?.end ?? Infinity, layer.out + raw)) - layer.out;
     return Math.max(Math.min(0, -layer.in), Math.min(Math.max(0, duration - layer.out), raw));
   };
   const move = (event: LayerBarPointerEvent) => {

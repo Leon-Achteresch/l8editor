@@ -39,11 +39,12 @@ image = { workspace = true }
 web-time = { workspace = true }
 exr = { workspace = true }
 
-# Native file identity and SAM 2 inference; browsers keep the built-in engines.
+# Native file identity, SAM 2 and Whisper inference; browsers keep the built-in engines.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 same-file = { workspace = true }
 tempfile = { workspace = true }
 l8engine-sam2 = { workspace = true }
+l8engine-speech = { workspace = true }
 
 [dev-dependencies]
 l8engine-export = { workspace = true }

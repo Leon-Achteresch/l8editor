@@ -88,6 +88,8 @@ impl Session {
         let before = self.prefs.cache_budgets(self.sys_memory);
         self.sys_memory = self.memory_watch.latest().or(self.sys_memory);
         self.memory_watch.poll();
+        #[cfg(not(target_arch = "wasm32"))]
+        crate::cmd::release_speech_model(self.is_rendering(), self.sys_memory.map(|memory| memory.available));
         let after = self.prefs.cache_budgets(self.sys_memory);
         if after != before {
             self.apply_cache_budgets();

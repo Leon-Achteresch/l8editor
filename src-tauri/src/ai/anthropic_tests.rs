@@ -14,6 +14,8 @@ fn request() -> ChatRequest {
         tools: vec![Tool { name: "get_project".into(), description: "Projekt lesen".into(), input_schema: json!({"type": "object"}) }],
         max_tokens: 1024,
         single_tool_call: true,
+        effort: None,
+        tool_images: false,
     }
 }
 

@@ -14,6 +14,7 @@
 
 use l8engine_project::{Footage, FootageKind, ItemId, ItemKind, Project};
 use serde_json::{Value, json};
+use std::collections::BTreeSet;
 
 use super::{CommandSpec, bad, str_p};
 use crate::{Result, Services, Session, cmd};
@@ -97,10 +98,11 @@ fn present(s: &dyn Services, stored: &crate::doc_path::StoredPaths, f: &Footage)
 }
 
 /// Footage items whose file is gone (flagged by the footage check, or not there now).
-fn missing_items(s: &Session) -> Vec<(ItemId, Footage)> {
+pub(super) fn missing_items(s: &Session, among: Option<&BTreeSet<ItemId>>) -> Vec<(ItemId, Footage)> {
     s.project
         .items
         .values()
+        .filter(|item| among.is_none_or(|among| among.contains(&item.id)))
         .filter_map(|i| match &i.kind {
             ItemKind::Footage(f) if f.kind != FootageKind::Data && !f.path.is_empty() && (f.missing || !present(s.services.as_ref(), &s.stored_paths, f)) => {
                 Some((i.id, f.clone()))
@@ -214,7 +216,7 @@ pub(crate) fn find_in_project_folder(project: &mut Project, services: &dyn Servi
 /// Relink `found` in one undo step and say how many.
 fn apply(s: &mut Session, label: &str, found: Vec<(ItemId, Footage)>) -> Result<Value> {
     if found.is_empty() {
-        return Ok(json!({"relinked": [], "stillMissing": missing_items(s).len()}));
+        return Ok(json!({"relinked": [], "stillMissing": missing_items(s, None).len()}));
     }
     let ids: Vec<u64> = found.iter().map(|(id, _)| id.0).collect();
     for (_, nf) in &found {
@@ -229,7 +231,7 @@ fn apply(s: &mut Session, label: &str, found: Vec<(ItemId, Footage)>) -> Result<
         Ok(())
     })?;
     s.events.push(crate::Event::PurgeCaches);
-    let still = missing_items(s).len();
+    let still = missing_items(s, None).len();
     s.toast(match still {
         0 => format!("Relinked {} footage item(s)", ids.len()),
         n => format!("Relinked {} footage item(s); {n} still missing", ids.len()),
@@ -245,7 +247,7 @@ pub(crate) fn moved_with(s: &Session, item: ItemId, old_path: &str, new_path: &s
     let services = s.services.clone();
     let new_dir = project_dir(new_path);
     let mut found = vec![];
-    for (id, f) in missing_items(s) {
+    for (id, f) in missing_items(s, None) {
         if id == item {
             continue;
         }
@@ -288,7 +290,7 @@ fn relink(s: &mut Session, p: &Value) -> Result<Value> {
 
 /// `footage.missing`: the missing footage items and where they were.
 fn missing(s: &mut Session, _: &Value) -> Result<Value> {
-    let list: Vec<Value> = missing_items(s)
+    let list: Vec<Value> = missing_items(s, None)
         .into_iter()
         .map(|(id, f)| json!({"item": id.0, "name": s.project.item(id).map(|i| i.name.clone()).unwrap_or_default(), "path": f.path, "network": s.stored_paths.network_folder(&f)}))
         .collect();

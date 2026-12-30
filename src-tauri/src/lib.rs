@@ -32,6 +32,7 @@ mod scene3d_tests;
 #[cfg(test)]
 mod security_same_tests;
 mod sound_outputs;
+mod studio;
 #[cfg(test)]
 mod stored_media_tests;
 mod system_limits;
@@ -63,6 +64,7 @@ pub fn run() {
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_process::init())
+        .register_asynchronous_uri_scheme_protocol(studio::stage::protocol::SCHEME, studio::stage::protocol::serve)
         .setup(|app| {
             use tauri::Manager;
             #[cfg(windows)]
@@ -73,6 +75,7 @@ pub fn run() {
             app.manage(ai::answer_undo::AnswerSteps::default());
             app.manage(ai::capability::ModelChecks::default());
             app.manage(ai::transcript::TranscriptFiles::default());
+            app.manage(studio::stage::connected(app.handle()));
             system_limits::use_in_engine();
             let handle = app.handle().clone();
             let settings = mcp::config::config_dir(&app.config().identifier).join(preferences::FOLDER);
@@ -190,6 +193,27 @@ pub fn run() {
             preview::l8engine_preview_audio,
             preview_shared::l8engine_preview_share,
             sound_outputs::allow_sound_outputs,
+            studio::commands::studio_projects,
+            studio::commands::studio_project_create,
+            studio::commands::studio_thread_load,
+            studio::commands::studio_thread_save,
+            studio::commands::studio_thread_update,
+            studio::commands::studio_thread_delete,
+            studio::commands::studio_thread_fork,
+            studio::commands::studio_version_create,
+            studio::commands::studio_version_current,
+            studio::commands::studio_media_check,
+            studio::commands::studio_version_restore,
+            studio::commands::studio_styles,
+            studio::commands::studio_style_save,
+            studio::commands::studio_style_delete,
+            studio::stage::commands::studio_stage_job,
+            studio::stage::commands::studio_stage_frame,
+            studio::stage::commands::studio_stage_layout,
+            studio::stage::commands::studio_stage_sound,
+            studio::stage::commands::studio_stage_done,
+            studio::dictation::studio_dictation,
+            studio::dictation::studio_dictation_prepare,
             drag_layers::l8engine_drag_layers,
             playback_priority::l8engine_playback_priority,
             desktop::desktop_info

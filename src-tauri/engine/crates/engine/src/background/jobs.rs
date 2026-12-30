@@ -8,6 +8,7 @@
 //! the session runs on the UI thread when [`Session::poll_jobs`] sees the task finish (that is
 //! where the project is edited, as one undo step).
 
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -16,6 +17,8 @@ use serde_json::{Value, json};
 
 use crate::Session;
 use crate::tracking::lock;
+
+const CRASHED: &str = "the task crashed";
 
 /// Applied to the session when a task finishes successfully.
 pub type Apply = Box<dyn FnOnce(&mut Session) -> crate::Result<Value> + Send>;
@@ -133,7 +136,7 @@ impl Session {
         let run = {
             let (ctl, result) = (ctl.clone(), result.clone());
             move || {
-                let r = work(&ctl);
+                let r = catch_unwind(AssertUnwindSafe(|| work(&ctl))).unwrap_or_else(|_| Err(CRASHED.into()));
                 *lock(&result) = Some(r);
                 lock(&ctl.state).finished = true;
             }

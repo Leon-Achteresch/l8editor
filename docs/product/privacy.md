@@ -120,6 +120,10 @@ Absturzbericht bekommt.
   dein Benutzername stehen.
 - Bei Bedarf gehen verkleinerte Vorschaubilder deines Projekts mit. Mediendateien
   und Ton überträgt der Chat nicht.
+- Im KI-Studio sieht sich die KI auch dein Material an: Es gehen verkleinerte Einzelbilder
+  aus deinen Videos und Bildern mit und das Gesprochene als Text mit Zeiten. Den Text
+  erkennt dein Rechner. Video- und Tondateien überträgt auch das Studio nicht. Vor der
+  ersten Nachricht aus dem Studio zeigt die App dafür einen eigenen Hinweis.
 - Hängst du ein Video oder Bild als Stilvorlage an, wertet dein Rechner es aus. An
   die KI gehen eine Beschreibung des Stils und höchstens 16 kleine Einzelbilder, nie
   die Datei und nie ihr Name. Die Bilder kannst du vorher ansehen und abwählen.
@@ -129,6 +133,8 @@ Absturzbericht bekommt.
   Leeren des Verlaufs und für das Abbrechen eines Exports. Ohne Rückfrage erfährt sie
   außerhalb des Projekts nur die Speicherorte von Projekt, Medien, Farbdateien (LUT)
   und Exporten und die Namen der Schriften.
+- Stellst du im KI-Studio „Selbstständig“ ein, schreibt die KI ohne Rückfrage in den Ordner
+  des Projekts, zum Beispiel fertige Videos. Alles andere fragt sie weiter.
 - Vor der ersten Nachricht an einen Anbieter zeigt die App einmal, was gesendet
   wird. Vorher lässt sich nichts senden.
 - l8editor liest die Zugangsdaten von Codex nicht. Nutzungsstatistik und
@@ -176,6 +182,12 @@ Freistellen und Gesichtserkennung laufen auf deinem Rechner und kommen ohne
 Download aus. Ein genaueres Modell lädt die App nur, wenn du dem ausdrücklich
 zustimmst, auch wenn die KI danach fragt. Übertragen wird dabei nichts aus deinem
 Projekt.
+
+**Modelle für Spracherkennung** · `huggingface.co`, `*.hf.co`
+Aus Sprache Text mit Wortzeiten zu machen läuft auf deinem Rechner, der Ton verlässt
+ihn nicht. Das Modell dafür (290 oder 967 MB) lädt die App erst, wenn du zustimmst,
+auch wenn die KI danach fragt. Übertragen wird dabei nichts aus deinem Projekt.
+Fertige Abschriften liegen im Medien-Cache auf deinem Rechner.
 
 **Andere KI-Programme (MCP)** · nur auf deinem Rechner
 Der Zugang für Programme wie Claude Desktop ist ausgeschaltet, bis du ihn unter
@@ -229,10 +241,16 @@ Fehlermeldungen und Absturz bietet die App nur 24 Stunden lang für eine Meldung
 Für eine KI-Antwort über Codex legt sie Anweisungen und
 Vorschaubilder in einen temporären Ordner und löscht ihn danach.
 
-Das Mikrofon nutzt die App nur, wenn du unter „Ton aufnehmen“ auf „Aufnehmen“ klickst,
-höchstens 30 Minuten am Stück. Die KI und Programme mit MCP-Zugang können keine Aufnahme
-starten. Die Datei bleibt auf deinem Rechner, bis du sie löschst. Nur „Transkribieren“
-sendet den Ton einer Komposition, siehe Abschnitt 4.
+Das Mikrofon nutzt die App nur in zwei Fällen. Unter „Ton aufnehmen“ nimmt sie auf,
+sobald du auf „Aufnehmen“ klickst, höchstens 30 Minuten am Stück. Die Datei bleibt auf
+deinem Rechner, bis du sie löschst. Nur „Transkribieren“ sendet den Ton einer
+Komposition, siehe Abschnitt 4. Die KI und Programme mit MCP-Zugang können keine Aufnahme
+starten.
+
+Im KI-Studio hört die App zu, sobald du „Nachricht sprechen“ anklickst oder das Kürzel
+drückst, höchstens 5 Minuten. Den Ton macht das Sprachmodell auf deinem Rechner zu Text,
+er wird nie verschickt. Er bleibt im Arbeitsspeicher und landet nie auf der Platte.
+Mit „Senden“ geht nur der Text an deinen KI-Anbieter, wie eine getippte Nachricht.
 
 Unter Windows erlaubt die App ihrer eigenen Oberfläche den Zugriff auf das Mikrofon
 auch, sobald du den Bereich „Wiedergabe“ in den Einstellungen öffnest. Nur so nennt

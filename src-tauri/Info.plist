@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
   <key>NSMicrophoneUsageDescription</key>
-  <string>l8editor nimmt deine Stimme nur auf, wenn du „Aufnehmen“ drückst.</string>
+  <string>l8editor nimmt deine Stimme nur auf, wenn du „Aufnehmen“ oder „Nachricht sprechen“ drückst.</string>
   <key>NSLocalNetworkUsageDescription</key>
   <string>Für „Gemeinsam bearbeiten“ verbindet sich l8editor direkt mit den Rechnern der anderen in deinem Netzwerk.</string>
 </dict>

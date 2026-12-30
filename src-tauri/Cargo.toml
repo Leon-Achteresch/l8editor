@@ -1,6 +1,6 @@
 [package]
 name = "l8editor"
-version = "1.5.0"
+version = "1.6.0"
 description = "L8 Editor desktop application"
 authors = ["Leon Achteresch"]
 license = "Apache-2.0"
@@ -15,6 +15,9 @@ edition = "2024"
 # This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
 name = "l8editor_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
+
+[features]
+claude-code = []
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -44,7 +47,7 @@ image = { version = "0.25", default-features = false, features = ["jpeg"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 webview2-com = "0.39"
-windows = { version = "0.62", features = ["Win32_Storage_FileSystem", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
+windows = { version = "0.62", features = ["Win32_Security", "Win32_Storage_FileSystem", "Win32_System_JobObjects", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
 keyring = { version = "3.6.3", features = ["windows-native"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
@@ -94,6 +97,9 @@ opt-level = 3
 [profile.dev.package.l8engine-media]
 opt-level = 3
 
+[profile.dev.package.l8engine-speech]
+opt-level = 3
+
 [dependencies.l8engine-host]
 path = "engine/crates/host"
 
@@ -102,6 +108,9 @@ path = "engine/crates/automation"
 
 [dependencies.l8engine-engine]
 path = "engine/crates/engine"
+
+[dependencies.l8engine-export]
+path = "engine/crates/export"
 
 [dependencies.l8engine-raster]
 path = "engine/crates/raster"

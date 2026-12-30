@@ -13,6 +13,14 @@ import { useOpenChat } from "./hooks/use-open-chat";
 import { useFeedbackStore } from "@/features/feedback/lib/feedback-store";
 import { REPORT_ACTION } from "@/features/feedback/lib/report-action";
 import { useChatPanelStore } from "@/stores/chat-panel-store";
+import { useEditorVisible } from "@/editor/hooks/use-editor-visible";
+import { useAppShortcut } from "@/features/studio/shell/hooks/use-app-shortcut";
+import { useReportForm } from "@/features/studio/shell/hooks/use-report-form";
+import { useStudioScope } from "@/features/studio/shell/hooks/use-studio-scope";
+import { useViewActions } from "@/features/studio/shell/hooks/use-view-actions";
+import { useWorkspaceView } from "@/features/studio/shell/hooks/use-workspace-view";
+import { useStudioFrameStore } from "@/features/studio/shell/lib/studio-frame-store";
+import { openWorkspaceView, otherWorkspaceView } from "@/features/studio/shell/lib/workspace-views";
 import "./app-shell.css";
 
 export function AppShell({ children }: AppShellProps) {
@@ -21,9 +29,18 @@ export function AppShell({ children }: AppShellProps) {
   const chatOpen = useChatPanelStore((state) => state.open);
   const setChatOpen = useChatPanelStore((state) => state.setOpen);
   const closeForm = useFeedbackStore((state) => state.closeForm);
-  const menuActions = useMemo(() => [...projectActions, CHAT_ACTION, REPORT_ACTION], [projectActions]);
+  const view = useWorkspaceView();
+  const workspaceVisible = useEditorVisible();
+  const studio = workspaceVisible && view === "studio";
+  const studioSlot = useStudioFrameStore((state) => state.toolbar);
+  useStudioScope(studio);
+  const formOpen = useReportForm(studio);
+  const dockOpen = Boolean(chatOpen) && (!studio || formOpen);
+  const viewActions = useViewActions(projectActions, studio);
+  const menuActions = useMemo(() => [...viewActions, ...(studio ? [] : [CHAT_ACTION]), REPORT_ACTION], [viewActions, studio]);
+  useAppShortcut("shift+b", () => openWorkspaceView(otherWorkspaceView(view).id), workspaceVisible);
   useLegacyKeyMigration();
   useOpenChat(() => { closeForm(); setChatOpen(true); });
   useGuideView(() => { if (chatOpen) setChatOpen(false); });
-  return <ProjectMenuRegistrationContext value={setProjectActions}><ProjectMenuContext value={menuActions}><AppHeaderSlotContext value={headerSlot}><div className="app-shell"><AppHeader editorSlotRef={setHeaderSlot} chatOpen={Boolean(chatOpen)} onChatToggle={() => setChatOpen(!chatOpen)} /><div className="app-frame"><main data-slot="app-workspace-shell" className="app-workspace-shell">{children}</main>{chatOpen !== null && <ChatDock open={chatOpen} onClose={() => setChatOpen(false)} />}</div><AiConfirmHost /></div></AppHeaderSlotContext></ProjectMenuContext></ProjectMenuRegistrationContext>;
+  return <ProjectMenuRegistrationContext value={setProjectActions}><ProjectMenuContext value={menuActions}><AppHeaderSlotContext value={studio && studioSlot ? studioSlot : headerSlot}><div className="app-shell" data-view={studio ? "studio" : undefined}><AppHeader editorSlotRef={setHeaderSlot} studio={studio} chatOpen={Boolean(chatOpen)} onChatToggle={() => setChatOpen(!chatOpen)} /><div className="app-frame"><main data-slot="app-workspace-shell" className="app-workspace-shell">{children}</main>{chatOpen !== null && <ChatDock open={dockOpen} onClose={() => setChatOpen(false)} />}</div><AiConfirmHost /></div></AppHeaderSlotContext></ProjectMenuContext></ProjectMenuRegistrationContext>;
 }

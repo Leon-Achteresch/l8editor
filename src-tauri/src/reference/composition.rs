@@ -23,11 +23,15 @@ pub struct Composition {
 
 impl Composition {
     pub fn capture(session: &Session, wanted: Option<&Value>) -> Result<Self, String> {
+        Self::capture_at(session, wanted, ANALYSIS_SIDE)
+    }
+
+    pub fn capture_at(session: &Session, wanted: Option<&Value>, side: u32) -> Result<Self, String> {
         let id = session.resolve_comp(wanted).map_err(|_| NO_COMPOSITION)?;
         let comp = session.project.comp(id).ok_or(NO_COMPOSITION)?;
         Ok(Self {
             name: session.project.item(id).map(|item| item.name.clone()).unwrap_or_default(),
-            source: PreviewSource::of(session, id, ANALYSIS_SIDE)?,
+            source: PreviewSource::of(session, id, side)?,
             size: (comp.width, comp.height),
             duration: comp.duration.seconds(),
             frame_rate: comp.frame_rate,

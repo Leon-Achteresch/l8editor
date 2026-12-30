@@ -581,6 +581,8 @@ impl Session {
             });
         }
         let ids: Vec<u64> = items.iter().filter_map(|m| m.first().map(|(i, _)| i.id)).collect();
+        #[cfg(not(target_arch = "wasm32"))]
+        crate::cmd::release_speech_model(true, None);
         if let Some(off) = offload {
             let id = crate::offload::next_id();
             let inbox = Arc::new(crate::offload::Inbox::default());

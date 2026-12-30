@@ -3,5 +3,6 @@ export interface AiModelSelectProps {
   value: string | null;
   loading: boolean;
   disabled: boolean;
+  nameOf?: (id: string) => string;
   onChange: (model: string) => void;
 }

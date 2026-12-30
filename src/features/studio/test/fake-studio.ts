@@ -1,0 +1,107 @@
+import type { AiProfile } from "@/features/ai-chat/types/ai-profile";
+import type { AgentTurn } from "@/features/ai-chat/types/ai-chat";
+import { useProjectStore } from "@/stores/project-store";
+import type { FakeStudio, FakeTurn } from "../types/studio-test-backend";
+import type { StudioThread } from "../types/studio-thread";
+import type { StudioTurn } from "../types/studio-turn";
+
+const FINISHED: AgentTurn = { messages: [{ role: "assistant", content: [{ type: "text", text: "Fertig." }] }], pendingResults: [], undoable: true, projectEpoch: 1, error: null };
+const profile = (id: AiProfile["id"], baseUrl: string | null): AiProfile => ({ id, label: id, needsKey: false, ready: true, baseUrl, defaultModel: null });
+const PROFILES = [profile("codex", null), profile("claude", null), profile("ollama", "http://localhost:11434/v1"), profile("custom", "http://localhost:8000/v1")];
+const CANCELLED: AgentTurn = { ...FINISHED, messages: [], error: "Anfrage abgebrochen." };
+
+export function createFakeStudio(): FakeStudio {
+  return {
+    path: null, dirty: false, epoch: 1, items: [], layers: {}, turns: [], threads: new Map(), versions: [], profiles: PROFILES, current: null, originals: [], missing: new Set(), broken: new Map(),
+    calls: [], failing: new Map(), holding: new Map(), dialog: "Speichern", confirm: null,
+  };
+}
+
+export function showOpenProject(studio: FakeStudio) {
+  useProjectStore.getState().setProject(studio.path, studio.epoch);
+}
+
+function replaceProject(studio: FakeStudio, path: string | null) {
+  studio.path = path;
+  studio.dirty = false;
+  studio.epoch += 1;
+  studio.items = [];
+}
+
+function engine(studio: FakeStudio, command: string, params: Record<string, unknown>) {
+  if (command === "project.summary") return { path: studio.path, dirty: studio.dirty, undo: [], items: studio.items };
+  if (command === "file.newProject") replaceProject(studio, null);
+  if (command === "file.open") {
+    if (studio.missing.has(String(params.path))) throw `cannot read ${String(params.path)}: Das System kann die angegebene Datei nicht finden. (os error 2)`;
+    replaceProject(studio, String(params.path));
+  }
+  if (command === "file.saveAs" || command === "file.save") { studio.path = String(params.path); studio.dirty = false; }
+  if (command === "file.import") {
+    const [path] = params.paths as string[];
+    const trouble = studio.broken.get(path);
+    if (trouble !== undefined) return { comps: [], items: [], errors: [`${path}: I/O error: ${trouble} (os error 2)`] };
+    const id = studio.items.length + 1;
+    studio.items = [...studio.items, { id, name: path.split(/[\\/]/).at(-1) ?? path, type: path.endsWith(".mp3") ? "Audio" : "Video", size: [1920, 1080], duration: 12 }];
+    return { comps: [], items: [id], errors: [] };
+  }
+  if (command === "comp.info") return { duration: 10, layers: studio.layers[Number(params.comp)] ?? [] };
+  if (command === "item.metadata") return { item: { hasAudio: true } };
+  return null;
+}
+
+function startTurn(studio: FakeStudio, args: { id: string; profile: string; messages: FakeTurn["messages"]; studio: StudioTurn; onEvent: { onmessage: (event: unknown) => void } }) {
+  return new Promise<AgentTurn>((resolve, reject) => {
+    studio.turns.push({
+      id: args.id, profile: args.profile, messages: args.messages, studio: args.studio, project: studio.path,
+      emit: (event) => args.onEvent.onmessage(event),
+      finish: (turn = {}) => { studio.dirty = true; resolve({ ...FINISHED, ...turn }); },
+      fail: (reason) => reject(reason),
+    });
+  });
+}
+
+export async function answerInvoke(studio: FakeStudio, command: string, args: Record<string, unknown>): Promise<unknown> {
+  const name = command === "l8engine_call" ? String(args.command) : command;
+  studio.calls.push([name, command === "l8engine_call" ? args.params : args]);
+  await studio.holding.get(name);
+  const failure = studio.failing.get(name);
+  if (failure !== undefined) throw failure;
+  if (command === "l8engine_call") return engine(studio, name, args.params as Record<string, unknown>);
+  if (command === "ai_agent") return startTurn(studio, args as unknown as Parameters<typeof startTurn>[1]);
+  if (command === "ai_profiles") return studio.profiles;
+  if (command === "ai_cancel") { studio.turns.find((turn) => turn.id === args.id)?.finish(CANCELLED); return null; }
+  if (command === "ai_confirm") return true;
+  if (command === "studio_projects") return [...studio.threads.values()].map((thread) => ({ path: thread.project, name: thread.title, updatedAt: thread.updatedAt, exists: true, threads: [thread] }));
+  if (command === "studio_project_create") return { path: `C:\\Videos\\${String(args.name)}\\${String(args.name)}.ecproj` };
+  if (command === "studio_thread_save") {
+    const thread = structuredClone(args.thread) as StudioThread;
+    studio.threads.set(thread.id, thread);
+    return null;
+  }
+  if (command === "studio_thread_load") {
+    const thread = studio.threads.get(String(args.id));
+    if (!thread) throw "Diesen Chat gibt es nicht mehr.";
+    return { ...structuredClone(thread), versions: [...studio.originals, ...thread.versions] };
+  }
+  if (command === "studio_thread_update") return { ...studio.threads.get(String(args.id)), ...(args.patch as object) };
+  if (command === "studio_thread_delete") { studio.threads.delete(String(args.id)); return null; }
+  if (command === "studio_version_create") {
+    if (!studio.dirty) return null;
+    studio.dirty = false;
+    const version = { id: `v${studio.versions.length + 1}`, number: studio.versions.length + 1, createdAt: 1, end: Number(args.end), image: null };
+    studio.versions.push(version);
+    studio.current = version.id;
+    return version;
+  }
+  if (command === "studio_thread_fork") {
+    const source = studio.threads.get(String(args.thread));
+    const fork = { ...structuredClone(source), id: "fork", title: String(args.title), project: "C:\\Videos\\Variante.ecproj", queue: [], versions: [] } as unknown as StudioThread;
+    studio.threads.set(fork.id, fork);
+    return structuredClone(fork);
+  }
+  if (command === "studio_media_check") return (args.paths as string[]).map((path) => ({ path, problem: studio.broken.get(path) ?? null }));
+  if (command === "studio_version_current") return studio.current;
+  if (command === "studio_version_restore") studio.current = String(args.version);
+  if (command === "studio_version_restore") return { id: "sicherung", number: 9, createdAt: 1, end: 2, image: null };
+  return null;
+}

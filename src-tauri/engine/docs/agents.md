@@ -428,6 +428,17 @@ effectcraft-cli run clip.ecproj face.model.download '{"id":"mediapipe-face","wai
   track.mask '{"layer":"#1","mask":1,"method":"faceDetailed","direction":"forward","wait":true}' --save
 ```
 
+Speech becomes text with word times on this computer: `speech.transcribe {item?|comp?, language?,
+wait?}` takes a media item or a composition (default: the active one) and returns `{language,
+duration, model, segments: [{start, end, text, words: [{start, end, text}]}]}` in seconds of that
+item or composition. Without `wait` it is a job (`jobs.list`, `jobs.cancel`); transcriptions run
+one after another. Recordings without speech give no segments and `language: null`. The result is
+kept in the media cache by sound, model and language, so asking again answers at once. It needs a
+Whisper model: `speech.models` lists them with the download's progress, `speech.model.download {id}`
+fetches `whisper-base` or `whisper-small` (verified), `speech.model.select {id}` chooses one and
+`speech.model.remove {id}` deletes it. If the chosen model is not installed, another installed one
+is used; `model` in the result says which.
+
 `mask.interpolate` (Window ▸ Mask Interpolation ▸ Apply) adds in-between Mask Path keys between
 each pair of selected Mask Path keys (or the existing keys at `times`, in seconds), giving both
 ends the same vertex count with a matched correspondence. Options: `keyframeRate` (number or

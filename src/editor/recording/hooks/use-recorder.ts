@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useRecordingStore } from "@/stores/recording-store";
 import { recordingError } from "../lib/recording-error";
 import { closeMicrophone, openMicrophone, saveRecording } from "../lib/recording-source";
 import type { RecorderOptions, RecorderPhase, RecordingPlace } from "../types/recording";
@@ -17,6 +18,13 @@ export function useRecorder({ comp, time, playAlong, playing, rolling, clock, ex
   const limit = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const mounted = useRef(true);
   const discard = useRef(false);
+  const keepsSound = phase === "recording" || phase === "saving";
+  const setRecording = useRecordingStore((state) => state.setRecording);
+  useEffect(() => {
+    if (!keepsSound) return;
+    setRecording(true);
+    return () => setRecording(false);
+  }, [keepsSound, setRecording]);
   const release = () => {
     clearTimeout(limit.current);
     closeMicrophone(microphone.current);

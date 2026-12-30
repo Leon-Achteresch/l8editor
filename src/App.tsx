@@ -1,23 +1,25 @@
 import { useDocumentTheme } from "@/hooks/use-document-theme";
 import { useInterfacePreferences } from "@/hooks/use-interface-preferences";
-import { Outlet, useMatch } from "@tanstack/react-router";
+import { Outlet } from "@tanstack/react-router";
 
 import { AppShell } from "@/features/shell/app-shell";
 import { EditorHost } from "@/editor/shell/EditorHost";
 import { EditorVisibilityContext } from "@/editor/lib/editor-visibility-context";
+import { useWorkspaceRoute } from "@/features/studio/shell/hooks/use-workspace-route";
+import { WorkspaceViewContext } from "@/features/studio/shell/lib/workspace-view-context";
 
 function App() {
   useDocumentTheme();
   useInterfacePreferences();
-  const editorVisible = Boolean(useMatch({ from: "/", shouldThrow: false }));
+  const { view, visible } = useWorkspaceRoute();
 
   return (
-    <EditorVisibilityContext value={editorVisible}>
+    <WorkspaceViewContext value={view}><EditorVisibilityContext value={visible}>
       <AppShell>
         <EditorHost />
         <Outlet />
       </AppShell>
-    </EditorVisibilityContext>
+    </EditorVisibilityContext></WorkspaceViewContext>
   );
 }
 

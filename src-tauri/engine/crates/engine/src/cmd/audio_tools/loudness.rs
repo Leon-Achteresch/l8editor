@@ -4,7 +4,7 @@ use l8engine_render::audio::audible;
 use serde_json::{Value, json};
 
 use super::super::{bad, f_p, unlocked};
-use super::mix::{RATE, chosen, render};
+use super::mix::{RATE, Sounds, chosen, render_from};
 use crate::{EngineError, Result, Session};
 
 const ABSOLUTE_GATE: f64 = -70.0;
@@ -111,16 +111,28 @@ struct Reading {
     seconds: f64,
 }
 
-fn read(s: &Session, cid: ItemId, layers: Option<&[LayerId]>, cmd: &str) -> Result<Reading> {
+impl Reading {
+    fn shown(&self) -> Value {
+        json!({"integrated": self.integrated, "peak": self.peak, "seconds": self.seconds})
+    }
+}
+
+impl Session {
+    pub fn loudness_job(&self, comp: ItemId) -> impl FnOnce() -> Result<Value> + Send + use<> {
+        let sounds = Sounds::of(self);
+        move || read(&sounds, comp, None, "audio.loudness").map(|reading| reading.shown())
+    }
+}
+
+fn read(s: &Sounds, cid: ItemId, layers: Option<&[LayerId]>, cmd: &str) -> Result<Reading> {
     let mut meter = Meter::new(RATE);
-    let span = render(s, cid, layers, RATE, cmd, &mut |samples| meter.feed(samples))?;
+    let span = render_from(s, cid, layers, RATE, cmd, &mut |samples| meter.feed(samples))?;
     Ok(Reading { integrated: meter.integrated(), peak: meter.peak_db(), seconds: span.frames as f64 / f64::from(RATE) })
 }
 
 pub(super) fn measure(s: &mut Session, p: &Value) -> Result<Value> {
     let (cid, layers) = chosen(s, p)?;
-    let reading = read(s, cid, layers.as_deref(), "audio.loudness")?;
-    Ok(json!({"integrated": reading.integrated, "peak": reading.peak, "seconds": reading.seconds}))
+    read(&Sounds::of(s), cid, layers.as_deref(), "audio.loudness").map(|reading| reading.shown())
 }
 
 pub(super) fn add_gain(layer: &mut Layer, db: f64) -> bool {
@@ -156,9 +168,10 @@ pub(super) fn normalize(s: &mut Session, p: &Value) -> Result<Value> {
             vec![(None, comp.layers.iter().map(|layer| layer.id).filter(sounding).collect())]
         }
     };
+    let sounds = Sounds::of(s);
     let mut plans = vec![];
     for (measured, changed) in jobs {
-        let reading = read(s, cid, measured.as_deref(), CMD)?;
+        let reading = read(&sounds, cid, measured.as_deref(), CMD)?;
         let Some(integrated) = reading.integrated else { continue };
         let gain = (target - integrated).min(limit - reading.peak);
         plans.push((changed, gain, integrated, gain < target - integrated - 0.05));

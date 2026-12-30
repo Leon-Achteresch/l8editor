@@ -2,6 +2,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import { RecordingPopover } from "./RecordingPopover";
+import { useRecordingStore } from "@/stores/recording-store";
 import { createPreviewClock } from "../playback/lib/preview-clock";
 import { encodeWav, mixToMono } from "./lib/encode-wav";
 
@@ -132,6 +133,20 @@ it("reports an empty recording and one that could not be inserted", async () => 
   await recordAlong(view);
   await user.click(button("Fertig"));
   expect((await screen.findByText(/liegt in \/film/)).textContent).toContain("nicht eingefügt");
+});
+
+it("reports a recording until its sound is in the timeline", async () => {
+  const view = setup();
+  let insert = (_inserted: boolean) => {};
+  execute.mockImplementation(() => new Promise((done) => { insert = done; }));
+  expect(useRecordingStore.getState().recording).toBe(false);
+  await recordAlong(view);
+  expect(useRecordingStore.getState().recording).toBe(true);
+  await view.user.click(button("Fertig"));
+  await waitFor(() => expect(execute).toHaveBeenCalled());
+  expect(useRecordingStore.getState().recording).toBe(true);
+  await act(async () => { insert(true); });
+  await waitFor(() => expect(useRecordingStore.getState().recording).toBe(false));
 });
 
 it("releases the microphone when the editor goes away while recording", async () => {

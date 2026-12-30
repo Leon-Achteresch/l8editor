@@ -241,6 +241,14 @@ page!(
     }
 );
 
+page!(
+    /// Speech to text (`speech.model.*`; no Settings page).
+    SpeechPrefs {
+        /// The model `speech.transcribe` uses: an id from `l8engine_segment::MODELS`.
+        model: String = "whisper-small".into(),
+    }
+);
+
 page!(Scripting {
     allow_scripts_write_files: bool = false,
     warn_executing_files: bool = true,

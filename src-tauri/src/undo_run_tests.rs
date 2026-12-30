@@ -19,7 +19,7 @@ fn user(engine: &Engine, id: &str, params: Value) -> Value {
 
 fn tool(engine: &Engine, undo: &UndoRun, name: &str, args: Value) -> Result<Value, String> {
     assert_ne!(tier(name, &args), Ok(Tier::Confirm), "{name} {args}");
-    run_blocking(engine, &Call { name: name.into(), args, undo: Some(undo.clone()), stopped: Arc::new(|| false) }).map(json_of)
+    run_blocking(engine, &Call { name: name.into(), args, undo: Some(undo.clone()), epoch: None, stopped: Arc::new(|| false) }).map(json_of)
 }
 
 fn agent(engine: &Engine, undo: &UndoRun, id: &str, params: Value) -> Result<Value, String> {
@@ -197,7 +197,7 @@ fn wait_each_caller_gets_its_own_result_and_cancels_only_its_own_job() {
             std::thread::spawn(move || {
                 let stopped: crate::agent_wait::Stopped = if n == 0 { Arc::new(move || stop.load(std::sync::atomic::Ordering::Relaxed)) } else { Arc::new(|| false) };
                 let args = json!({"id": "layer.sceneEditDetection", "params": {"layer": layer, "mode": "detect", "wait": true}});
-                run_blocking(&engine, &Call { name: "command_run".into(), args, undo: None, stopped }).map(json_of)
+                run_blocking(&engine, &Call { name: "command_run".into(), args, undo: None, epoch: None, stopped }).map(json_of)
             })
         })
         .collect();

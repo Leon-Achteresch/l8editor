@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
+import { useAiActivityStore } from "@/stores/ai-activity-store";
 import { useConfirmRequests } from "./use-confirm-requests";
 
 const mocks = vi.hoisted(() => ({ invoke: vi.fn(async () => true), handlers: new Map<string, (event: { payload: unknown }) => void>() }));
@@ -28,4 +29,16 @@ it("queues confirmation requests and answers them in order", async () => {
   expect(result.current.request).toBeNull();
   unmount();
   expect(mocks.handlers.has("ai:confirm")).toBe(false);
+});
+
+it("leaves requests of a running studio answer to the studio, but not those of other programs", async () => {
+  useAiActivityStore.setState({ owner: "studio" });
+  const { result, unmount } = renderHook(() => useConfirmRequests());
+  await waitFor(() => expect(mocks.handlers.has("ai:confirm")).toBe(true));
+  act(() => mocks.handlers.get("ai:confirm")?.({ payload: { expires_in_ms: 60_000, id: "studio-1", tool: "save_project", args: {} } }));
+  expect(result.current.request).toBeNull();
+  act(() => mocks.handlers.get("ai:confirm")?.({ payload: { expires_in_ms: 60_000, id: "mcp-1", tool: "save_project", args: {}, origin: "mcp" } }));
+  expect(result.current.request?.id).toBe("mcp-1");
+  unmount();
+  useAiActivityStore.setState({ owner: null });
 });

@@ -141,3 +141,37 @@ it("allows the final real frame in a fractional-duration track timeline", () => 
   fireEvent.keyUp(slider, { key: "End" });
   expect(execute).toHaveBeenLastCalledWith("time.set", { time: 5 });
 });
+
+function trimmed(edge: "Anfang" | "Ende", from: number, to: number) {
+  const execute = vi.fn().mockResolvedValue(true);
+  const clip = (id: number, name: string, start: number, end: number) => ({ id, name, type: "Text", in: start, out: end, start, stretch: 100 });
+  const layers = [clip(1, "Hook", 0, 1), clip(2, "Grill", 1, 3), clip(3, "Ende", 4, 5)];
+  render(<TrackTimeline comp={{ ...comp, layers, timelineTracks: [{ id: "v1", name: "Szenen", kind: "video", layers: [1, 2, 3] }] }} time={0} selectedLayers={[]} busy={false} execute={execute} />);
+  const row = screen.getByRole("button", { name: "Grill" }).parentElement;
+  if (!row) throw new Error("Missing clip row");
+  vi.spyOn(row, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 500, 38));
+  const handle = screen.getByRole("slider", { name: `Grill ${edge}` });
+  fireEvent.pointerDown(handle, { pointerId: 1, button: 0, clientX: from });
+  fireEvent.pointerMove(handle, { pointerId: 1, clientX: to });
+  const { left, width } = screen.getByRole("button", { name: "Grill" }).style;
+  fireEvent.pointerUp(handle, { pointerId: 1, clientX: to });
+  return { execute, handle, left, width };
+}
+
+it("shortens a track clip by dragging its edge instead of moving it", () => {
+  const { execute, left, width } = trimmed("Ende", 300, 200);
+  expect([left, width]).toEqual(["20%", "20%"]);
+  expect(execute).toHaveBeenCalledExactlyOnceWith("layer.timing", { layers: [2], out: 2 });
+});
+
+it("stops a trimmed edge at the neighbouring clips", () => {
+  expect(trimmed("Ende", 300, 480).execute).toHaveBeenCalledExactlyOnceWith("layer.timing", { layers: [2], out: 4 });
+});
+
+it("never pulls the start over the clip before and trims by keyboard", () => {
+  const { execute, handle } = trimmed("Anfang", 100, 20);
+  expect(execute).not.toHaveBeenCalled();
+  expect([handle.getAttribute("aria-valuemin"), handle.getAttribute("aria-valuenow")]).toEqual(["1", "1"]);
+  fireEvent.keyDown(handle, { key: "ArrowRight" });
+  expect(execute).toHaveBeenCalledExactlyOnceWith("layer.timing", { layers: [2], in: 1 + 1 / 30 });
+});

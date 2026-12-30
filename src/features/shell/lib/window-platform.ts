@@ -4,6 +4,10 @@ export function usesCustomWindowControls() {
   return isTauri() && /Win|Linux/i.test(navigator.platform);
 }
 
-export function usesMacWindowHeader() {
+export function isMacApp() {
   return isTauri() && /Mac/i.test(navigator.platform);
+}
+
+export function usesMacWindowHeader() {
+  return isMacApp();
 }

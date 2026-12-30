@@ -20,14 +20,13 @@ import { RecordingPopover } from "./recording/RecordingPopover";
 import { LazyScene3dPanel } from "./scene3d/LazyScene3dPanel";
 import { TimelineWorkspace } from "./timeline/TimelineWorkspace";
 import { useTimelineCutTool } from "./timeline/hooks/use-timeline-cut-tool";
-import { useTimelineViewStates } from "./timeline/hooks/use-timeline-view-states";
 import { TimelineViewContext } from "./timeline/lib/timeline-view-context";
 import { CompositionViewer } from "./viewer/CompositionViewer";
 import { PreviewControls } from "./viewer/PreviewControls";
 import "./workspace-cascade.css";
 import type { EditorPanelsProps } from "./types/editor-workspace";
 
-export function EditorPanels({ workspace, layoutSlot }: EditorPanelsProps) {
+export function EditorPanels({ workspace, timelineSession, layoutSlot }: EditorPanelsProps) {
   const {
     execute, snapshot, frame, error, busy, timelineBusy, comp, active, previewRevision, projectGeneration, create, demo,
     scrub, pinnedAway, playing, togglePlayback, surface, clock, cache, previewClock,
@@ -39,7 +38,6 @@ export function EditorPanels({ workspace, layoutSlot }: EditorPanelsProps) {
   const visible = useEditorVisible();
   const items = snapshot?.project.items;
   const media = useMemo(() => items ? { items } : null, [items]);
-  const timelineSession = useTimelineViewStates(snapshot, projectGeneration);
   const cutTool = useTimelineCutTool({ comp: comp ?? null, busy: timelineBusy ?? busy, execute, time: snapshot?.project.time ?? 0, view: timelineView });
   const addon = currentAddon(comp ?? null, selectedLayer);
   const layoutProfiles = useLayoutProfiles(true);

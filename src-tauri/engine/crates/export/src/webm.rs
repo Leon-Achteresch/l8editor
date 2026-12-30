@@ -321,17 +321,45 @@ fn ieee_extended(v: f64) -> [u8; 10] {
     out
 }
 
+fn sample_bytes(fmt: AudioFormat) -> u16 {
+    match fmt {
+        AudioFormat::S16 => 2,
+        AudioFormat::S24 => 3,
+        AudioFormat::F32 => 4,
+    }
+}
+
+pub(crate) fn wav_file(pcm: &[u8], channels: u16, fmt: AudioFormat, sr: u32) -> Vec<u8> {
+    let block_align = channels * sample_bytes(fmt);
+    // WAVE_FORMAT_PCM (1) or WAVE_FORMAT_IEEE_FLOAT (3).
+    let tag: u16 = if fmt == AudioFormat::F32 { 3 } else { 1 };
+    let mut out = Vec::with_capacity(45 + pcm.len());
+    out.extend_from_slice(b"RIFF");
+    out.extend_from_slice(&((36 + pcm.len() + pcm.len() % 2) as u32).to_le_bytes());
+    out.extend_from_slice(b"WAVEfmt ");
+    out.extend_from_slice(&16u32.to_le_bytes());
+    out.extend_from_slice(&tag.to_le_bytes());
+    out.extend_from_slice(&channels.to_le_bytes());
+    out.extend_from_slice(&sr.to_le_bytes());
+    out.extend_from_slice(&(sr * block_align as u32).to_le_bytes());
+    out.extend_from_slice(&block_align.to_le_bytes());
+    out.extend_from_slice(&(sample_bytes(fmt) * 8).to_le_bytes());
+    out.extend_from_slice(b"data");
+    out.extend_from_slice(&(pcm.len() as u32).to_le_bytes());
+    out.extend_from_slice(pcm);
+    if pcm.len() % 2 == 1 {
+        out.push(0);
+    }
+    out
+}
+
 /// WAV or AIFF: the comp's audio over the render span (Audio Output: sample rate, mono/stereo,
 /// 16/24-bit integer or 32-bit float; plain AIFF has no float, so 32-bit float is AIFF-C `fl32`).
 pub(crate) fn audio_file(job: &Cx, comp: &Comp, aiff: bool, st: &mut State) -> Result<Report> {
     let sr = job.output.audio_sample_rate.clamp(8_000, 192_000);
     let channels = if job.output.audio_channels == 1 { 1u16 } else { 2 };
     let fmt = job.output.audio_format;
-    let bytes_per_sample: u16 = match fmt {
-        AudioFormat::S16 => 2,
-        AudioFormat::S24 => 3,
-        AudioFormat::F32 => 4,
-    };
+    let bytes_per_sample = sample_bytes(fmt);
     let (span_start, span_end) = job.settings.span(comp);
     let start = span_start.to_units_floor(sr as i64);
     let end = span_end.to_units_floor(sr as i64);
@@ -400,24 +428,7 @@ pub(crate) fn audio_file(job: &Cx, comp: &Comp, aiff: bool, st: &mut State) -> R
             out.push(0);
         }
     } else {
-        // WAVE_FORMAT_PCM (1) or WAVE_FORMAT_IEEE_FLOAT (3).
-        let tag: u16 = if fmt == AudioFormat::F32 { 3 } else { 1 };
-        out.extend_from_slice(b"RIFF");
-        out.extend_from_slice(&((36 + pcm.len() + pcm.len() % 2) as u32).to_le_bytes());
-        out.extend_from_slice(b"WAVEfmt ");
-        out.extend_from_slice(&16u32.to_le_bytes());
-        out.extend_from_slice(&tag.to_le_bytes());
-        out.extend_from_slice(&channels.to_le_bytes());
-        out.extend_from_slice(&sr.to_le_bytes());
-        out.extend_from_slice(&(sr * block_align as u32).to_le_bytes());
-        out.extend_from_slice(&block_align.to_le_bytes());
-        out.extend_from_slice(&(bytes_per_sample * 8).to_le_bytes());
-        out.extend_from_slice(b"data");
-        out.extend_from_slice(&(pcm.len() as u32).to_le_bytes());
-        out.extend_from_slice(&pcm);
-        if pcm.len() % 2 == 1 {
-            out.push(0);
-        }
+        out = wav_file(&pcm, channels, fmt, sr);
     }
     let path = job.place(job.path, out.len() as u64);
     let mut file = job.create(&path)?;

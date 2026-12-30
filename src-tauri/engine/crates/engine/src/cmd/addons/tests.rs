@@ -548,6 +548,35 @@ fn only_what_fills_the_whole_video_grows_with_it() {
 }
 
 #[test]
+fn a_caption_box_is_never_empty() {
+    let (mut s, _) = opened(30.0, 8.0);
+    let cues = json!([{"text": "Heute gibt es frischen Kaffee und warmen Kuchen", "start": 0.5, "end": 3.0}, {"text": "bis acht Uhr", "start": 3.0, "end": 4.0}, {"text": "Kommt vorbei", "start": 6.0, "end": 7.0}]);
+    for (style, backing) in [("box", "shadow"), ("box", "panel"), ("color", "panel")] {
+        let made = s.execute("addon.create", json!({"id": "karaoke", "values": {"cues": cues, "words": 3, "style": style, "backing": backing}})).unwrap();
+        let comp = comp_of(&s, &made);
+        let mut shown = 0;
+        for frame in 0..240 {
+            let time = comp.frame_rate.tick_of(frame);
+            let strength = |layer: &Layer| {
+                let opacity = layer.props.prop("transform/opacity").unwrap();
+                let full = opacity.keys.last().map_or(&opacity.value, |key| &key.value).as_f64();
+                opacity.value_at(layer.layer_time(time)).as_f64() / full
+            };
+            let visible: Vec<&Layer> = comp.layers.iter().filter(|layer| layer.in_point <= time && layer.out_point > time).collect();
+            let (texts, boxes): (Vec<&Layer>, Vec<&Layer>) = visible.into_iter().partition(|layer| matches!(layer.source, l8engine_project::LayerSource::Text));
+            if boxes.is_empty() {
+                continue;
+            }
+            shown += 1;
+            let text = texts.iter().map(|layer| strength(layer)).fold(0.0, f64::max);
+            assert!(boxes.iter().all(|layer| strength(layer) <= text + 1e-6), "{style} {backing}: an empty box in frame {frame}");
+            assert!(!(20..120).contains(&frame) || text > 0.99, "{style} {backing}: the captions blink in frame {frame}");
+        }
+        assert!(shown > 120, "{shown}");
+    }
+}
+
+#[test]
 fn karaoke_never_lengthens_a_shortened_video() {
     let (mut s, host) = opened(30.0, 20.0);
     captions(&mut s, &[(1.0, 3.0), (8.0, 12.0)]);

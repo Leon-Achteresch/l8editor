@@ -15,7 +15,7 @@ export const CONNECTIONS: readonly Connection[] = [
     title: "KI-Chat",
     when: "Wenn du eine Nachricht sendest. Beim Öffnen des Chats prüft l8editor nur Anmeldung und Modelle, ohne Angaben aus deinem Projekt.",
     to: "Der Anbieter, den du im Chat wählst: ChatGPT, Anthropic oder deine eigene Adresse. Modelle auf deinem Rechner senden nichts. Ollama-Modelle mit „cloud“ im Namen laufen nicht auf deinem Rechner.",
-    sends: "Deine Nachricht, das Gespräch und Angaben aus dem Projekt: Namen, Texte, Zeiten, Speicherorte und Vorschaubilder. Von einer Stilvorlage nur einzelne Bilder. Deine Videos und Töne bleiben hier.",
+    sends: "Deine Nachricht, das Gespräch und Angaben aus dem Projekt: Namen, Texte, Zeiten, Speicherorte und Vorschaubilder. Von einer Stilvorlage nur einzelne Bilder. Im KI-Studio auch einzelne Bilder aus deinen Videos und das Gesprochene als Text. Video- und Tondateien bleiben hier.",
     hosts: ["api.anthropic.com"],
   },
   {
@@ -58,6 +58,14 @@ export const CONNECTIONS: readonly Connection[] = [
     to: "GitHub und Google in den USA",
     sends: "Nichts aus deinen Projekten. Es wird eine Datei geladen, danach rechnet dein Rechner allein.",
     hosts: ["raw.githubusercontent.com", "storage.googleapis.com"],
+  },
+  {
+    id: "speech-models",
+    title: "Modelle für Spracherkennung",
+    when: "Wenn du dem Laden zustimmst",
+    to: "Hugging Face in den USA",
+    sends: "Nichts aus deinen Projekten. Es werden Dateien geladen, danach rechnet dein Rechner allein. Der Ton bleibt hier.",
+    hosts: ["huggingface.co", "*.hf.co"],
   },
   {
     id: "collab",

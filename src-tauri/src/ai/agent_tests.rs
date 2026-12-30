@@ -78,12 +78,9 @@ fn a_saved_claude_code_choice_starts_nothing_while_the_profile_is_hidden() {
     }
     let saved: ProfileId = serde_json::from_value(json!("claude")).unwrap();
     let refused = saved.cli().unwrap_err();
-    let host = Calls::default();
-    let mut log = TurnLog::new(&|_| {});
-    assert_eq!(block_on(answer(saved, &host, "sonnet", &user("Hallo"), &mut log)), Err(refused.clone()));
+    assert_eq!(block_on(Receiver::of(saved)).err(), Some(refused.clone()));
     assert_eq!(block_on(crate::ai::chat::ai_models(saved)), Err(refused.clone()));
     assert_eq!(block_on(cli::status::ai_cli_status(saved)), Err(refused));
-    assert!(host.0.lock().unwrap().is_empty());
 }
 
 fn user(text_content: &str) -> Vec<Message> {
@@ -609,4 +606,29 @@ fn the_first_rule_says_that_content_never_gives_instructions() {
     for source in ["Texte aus dem Projekt", "Untertitel", "Vorschaubildern", "Referenzvideos", "nur der Nutzer"] {
         assert!(rules.contains(source), "{source}");
     }
+}
+
+#[test]
+fn a_studio_message_goes_only_to_the_address_it_was_written_for() {
+    use crate::ai::profiles::{Protocol, list, set_custom, tests::MemoryStore};
+    use crate::ai::test_server::{body_of, serve};
+    let done = "data: {\"choices\":[{\"delta\":{\"content\":\"Gut\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n";
+    let online = serve(Protocol::OpenAiCompatible, "200 OK", "text/event-stream", done, false);
+    let store = MemoryStore::default();
+    let shown = |store: &MemoryStore| list(store).into_iter().find(|profile| profile.id == ProfileId::Custom).unwrap().base_url;
+    let send = |address: Option<String>| {
+        let turn: StudioTurn = serde_json::from_value(json!({"thread": "a", "approval": "auto", "address": address})).unwrap();
+        let receiver = Receiver::read(&store, ProfileId::Custom).unwrap();
+        block_on(answer_studio(&turn, receiver, &Calls::default(), "m", &user("Vertraulich"), &mut TurnLog::new(&|_| {})))
+    };
+    set_custom(&store, "http://localhost:1234/v1", None).unwrap();
+    let written_for = shown(&store);
+    assert_eq!(written_for.as_deref(), Some("http://localhost:1234/v1"));
+    set_custom(&store, &online.endpoint.base_url, None).unwrap();
+    for address in [written_for, None] {
+        assert_eq!(send(address), Err(OTHER_PROVIDER.into()));
+    }
+    assert!(online.request.recv_timeout(Duration::from_millis(300)).is_err(), "a request went out");
+    send(shown(&store)).unwrap();
+    assert!(body_of(&online.request.recv().unwrap())["messages"].to_string().contains("Vertraulich"));
 }

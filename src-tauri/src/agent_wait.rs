@@ -28,6 +28,7 @@ pub struct Call {
     pub name: String,
     pub args: Value,
     pub undo: Option<UndoRun>,
+    pub epoch: Option<u64>,
     pub stopped: Stopped,
 }
 
@@ -53,7 +54,7 @@ pub async fn run(engine: &Engine, call: Call) -> Result<Reply, String> {
 }
 
 pub fn run_blocking(engine: &Engine, call: &Call) -> Result<Reply, String> {
-    let mut epoch = None;
+    let mut epoch = call.epoch;
     let waiting = loop {
         let current = call.clone();
         match ask(engine, move |backend| begin(backend, &current, epoch))?? {

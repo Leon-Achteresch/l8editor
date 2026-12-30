@@ -77,7 +77,7 @@ fn reading_tools_take_only_parameters_known_to_change_nothing() {
 
 #[test]
 fn lasting_settings_need_a_confirmation() {
-    for id in ["prefs.set", "prefs.reset", "shortcuts.set", "shortcuts.import", "shortcuts.export", "playback.settings.set", "view.assign3dShortcut", "comp.deletePreset", "templates.delete", "templates.saveAs", "roto.model.remove", "face.model.download", "view.customRgb", "roto.model.download", "edit.purge", "edit.purgeUndo", "jobs.cancel", "renderQueue.stop", "effect.plugins.load"] {
+    for id in ["prefs.set", "prefs.reset", "shortcuts.set", "shortcuts.import", "shortcuts.export", "playback.settings.set", "view.assign3dShortcut", "comp.deletePreset", "templates.delete", "templates.saveAs", "roto.model.remove", "face.model.download", "speech.model.download", "speech.model.select", "speech.model.remove", "view.customRgb", "roto.model.download", "edit.purge", "edit.purgeUndo", "jobs.cancel", "renderQueue.stop", "effect.plugins.load"] {
         assert_eq!(tier("command_run", &json!({"id": id})), Ok(Tier::Confirm), "{id}");
     }
 }
@@ -92,7 +92,7 @@ fn looking_beyond_the_project_needs_a_confirmation() {
     for id in commands {
         assert_eq!(tier("command_run", &json!({"id": id})), Ok(Tier::Confirm), "{id}");
     }
-    for id in ["project.summary", "layer.newText", "transition.apply", "footage.missing", "comp.settings", "scene3d.template", "scene3d.make3d", "material.preset", "clip.rippleDelete", "clip.removeSilences", "audio.normalize", "audio.peaks", "color.adjust", "color.compare", "comp.reframe", "text.captionStyle", "motion.apply", "motion.presets", "motion.state", "addon.list", "addon.read", "addon.create", "addon.update"] {
+    for id in ["project.summary", "layer.newText", "transition.apply", "footage.missing", "comp.settings", "scene3d.template", "scene3d.make3d", "material.preset", "clip.rippleDelete", "clip.removeSilences", "audio.normalize", "audio.peaks", "speech.transcribe", "speech.models", "color.adjust", "color.compare", "comp.reframe", "text.captionStyle", "motion.apply", "motion.presets", "motion.state", "addon.list", "addon.read", "addon.create", "addon.update"] {
         assert_eq!(tier("command_run", &json!({"id": id})), Ok(Tier::Edit), "{id}");
     }
     let create = |op: &str| tier("command_run", &json!({"id": "layer.create", "params": json!({"op": op}).to_string()}));
@@ -294,7 +294,7 @@ fn what_would_be_refused_anyway_is_refused_without_asking() {
     let folder = tempfile::tempdir().unwrap();
     let outside = tempfile::tempdir().unwrap();
     let engine = saved_engine(folder.path());
-    let ask = |engine: &Engine, tool: &str, args: Value| tauri::async_runtime::block_on(may_ask(engine, tool, &args));
+    let ask = |engine: &Engine, tool: &str, args: Value| tauri::async_runtime::block_on(may_ask(engine, tool, &args)).map(drop);
     let copy = |place: &Path| json!({"id": "file.saveCopy", "params": {"path": place.join("copy.ecproj").to_string_lossy()}});
     let import = |path: &str| json!({"id": "file.import", "params": {"paths": [path]}});
 
@@ -315,6 +315,28 @@ fn what_would_be_refused_anyway_is_refused_without_asking() {
     for (tool, args) in [("command_run", json!({"id": "file.save"})), ("save_project", json!({})), ("command_run", json!({"id": "renderQueue.add"}))] {
         assert_eq!(ask(&unsaved, tool, args.clone()), Err(SAVE_FIRST.into()), "{tool} {args}");
     }
+}
+
+#[test]
+fn an_unknown_command_is_refused_with_a_hint_instead_of_asking() {
+    let engine = Engine::start().unwrap();
+    let ask = |tool: &str, args: Value| tauri::async_runtime::block_on(may_ask(&engine, tool, &args)).unwrap_err();
+    let wrong = json!({"command": "property.set", "params": {"path": "transform/opacity"}});
+    let right = json!({"command": "layer.newSolid", "params": {}});
+    let calls = [
+        ("command_run", json!({"id": "property.set", "params": {}})),
+        ("execute_command", wrong.clone()),
+        ("command_batch", json!({"steps": [right, wrong]})),
+        ("batch", json!({"steps": json!([right, wrong]).to_string()})),
+        ("command_run", json!({"id": "engine.batch", "params": {"steps": [right, wrong]}})),
+    ];
+    for (tool, args) in calls {
+        let error = ask(tool, args.clone());
+        assert!(error.contains("`property.set` gibt es nicht") && error.contains("set_property") && error.contains("prop.set"), "{args}: {error}");
+    }
+    assert!(ask("command_run", json!({"id": "set_property"})).contains("eigenes Werkzeug"));
+    assert!(ask("command_run", json!({"id": "renderqueue.start"})).contains("renderQueue."));
+    assert!(!ask("command_run", json!({"id": "xyzzy.quux"})).contains("Ähnliche"));
 }
 
 #[test]

@@ -6,6 +6,9 @@ const HEADING = /^\s{0,3}#{1,6}\s+(.*?)\s*#*$/;
 const BULLET = /^\s*[-*+]\s+(.*)$/;
 const NUMBERED = /^\s*(\d{1,9})[.)]\s+(.*)$/;
 const QUOTE = /^\s*>\s?(.*)$/;
+const TABLE_RULE = /^:?-+:?$/;
+const ESCAPED_PIPE = "\0";
+const LINE_BREAK = /<br ?\/?>/gi;
 const INLINE = /(`+)(.+?)\1|\*\*([^\s*](?:.*?\S)?)\*\*|(^|[^\w*])\*([^\s*](?:[^*\n]*[^\s*])?)\*(?!\w)|(^|[^\w_])_([^\s_](?:[^_\n]*[^\s_])?)_(?!\w)|\[([^\]\n]+)\]\((\S+?)\)/;
 
 function inlineToken(match: RegExpExecArray): InlineToken {
@@ -30,13 +33,25 @@ export function parseInline(text: string): InlineToken[] {
   return rest ? [...tokens, { type: "text", text: rest }] : tokens;
 }
 
-function startsBlock(line: string) {
-  return !line.trim() || [FENCE, HEADING, BULLET, NUMBERED, QUOTE].some((pattern) => pattern.test(line));
+function cellsOf(line: string) {
+  const row = line.trim().replaceAll("\\|", ESCAPED_PIPE);
+  const inner = row.slice(row.startsWith("|") ? 1 : 0, row.length > 1 && row.endsWith("|") ? -1 : undefined);
+  return inner.split("|").map((cell) => cell.trim().replaceAll(ESCAPED_PIPE, "|").replace(LINE_BREAK, "\n"));
 }
 
-function takeWhile(lines: string[], start: number, matches: (line: string) => boolean) {
+function startsTable(lines: string[], start: number) {
+  if (!lines[start].includes("|") || !lines[start + 1]?.includes("|")) return false;
+  const rule = cellsOf(lines[start + 1]);
+  return rule.every((cell) => TABLE_RULE.test(cell)) && rule.length === cellsOf(lines[start]).length;
+}
+
+function startsBlock(lines: string[], index: number) {
+  return !lines[index].trim() || [FENCE, HEADING, BULLET, NUMBERED, QUOTE].some((pattern) => pattern.test(lines[index])) || startsTable(lines, index);
+}
+
+function takeWhile(lines: string[], start: number, matches: (line: string, index: number) => boolean) {
   let end = start;
-  while (end < lines.length && matches(lines[end])) end += 1;
+  while (end < lines.length && matches(lines[end], end)) end += 1;
   return lines.slice(start, end);
 }
 
@@ -51,12 +66,19 @@ function readList(lines: string[], start: number, pattern: RegExp): [MarkdownBlo
   while (index < lines.length) {
     const item = pattern.exec(lines[index]);
     if (item) items.push(item.at(-1) ?? "");
-    else if (items.length && !startsBlock(lines[index])) items[items.length - 1] += `\n${lines[index].trim()}`;
+    else if (items.length && !startsBlock(lines, index)) items[items.length - 1] += `\n${lines[index].trim()}`;
     else break;
     index += 1;
   }
   const first = pattern === NUMBERED ? Number(NUMBERED.exec(lines[start])?.[1] ?? 1) : 1;
   return [{ type: "list", ordered: pattern === NUMBERED, start: first, items: items.map(parseInline) }, index];
+}
+
+function readTable(lines: string[], start: number): [MarkdownBlock, number] {
+  const head = cellsOf(lines[start]);
+  const body = takeWhile(lines, start + 2, (line, index) => line.includes("|") && !startsBlock(lines, index)).map(cellsOf);
+  const rows = body.map((cells) => head.map((_, column) => parseInline(cells[column] ?? "")));
+  return [{ type: "table", head: head.map(parseInline), rows }, start + 2 + rows.length];
 }
 
 function readBlock(lines: string[], start: number): [MarkdownBlock, number] {
@@ -65,13 +87,14 @@ function readBlock(lines: string[], start: number): [MarkdownBlock, number] {
   if (fence) return readCode(lines, start, fence);
   const heading = HEADING.exec(line);
   if (heading) return [{ type: "heading", children: parseInline(heading[1]) }, start + 1];
+  if (startsTable(lines, start)) return readTable(lines, start);
   if (BULLET.test(line)) return readList(lines, start, BULLET);
   if (NUMBERED.test(line)) return readList(lines, start, NUMBERED);
   if (QUOTE.test(line)) {
     const quoted = takeWhile(lines, start, (candidate) => QUOTE.test(candidate));
     return [{ type: "quote", children: parseInline(quoted.map((entry) => QUOTE.exec(entry)?.[1] ?? "").join("\n")) }, start + quoted.length];
   }
-  const paragraph = [line, ...takeWhile(lines, start + 1, (candidate) => !startsBlock(candidate))];
+  const paragraph = [line, ...takeWhile(lines, start + 1, (_, index) => !startsBlock(lines, index))];
   return [{ type: "paragraph", children: parseInline(paragraph.join("\n")) }, start + paragraph.length];
 }
 

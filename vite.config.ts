@@ -5,6 +5,7 @@ import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import { fileURLToPath, URL } from "node:url";
 import process from "node:process";
 import { bundleBudget } from "./scripts/lib/bundle-budget.mjs";
+import { stageRuntime } from "./scripts/lib/stage-runtime.mjs";
 import { pruneUnusedUiStyles } from "./scripts/lib/tailwind-sources.mjs";
 const host = process.env.TAURI_DEV_HOST;
 const START_MODULES = /\/src\/(main\.tsx|editor\/Editor\.tsx|lib\/motion-features\.ts|routes\/index\.tsx)/;
@@ -17,6 +18,7 @@ export default defineConfig({
     react(),
     pruneUnusedUiStyles(fileURLToPath(new URL(".", import.meta.url))),
     tailwindcss(),
+    stageRuntime(),
     bundleBudget({ limits: { start: 1040, workspace: 800, chat: 270 }, modules: { workspace: "src/editor/EditorPanels.tsx", chat: "src/features/ai-chat/AiChatPanel.tsx" } }),
   ],
   resolve: {
@@ -29,7 +31,7 @@ export default defineConfig({
         codeSplitting: {
           groups: [
             { name: "start", test: START_MODULES, priority: 2 },
-            { name: "shared", minShareCount: 2, priority: 1 },
+            { name: "shared", minShareCount: 2, entriesAware: true, priority: 1 },
             { name: "workspace", test: WORKSPACE_MODULES, priority: 0 },
           ],
         },

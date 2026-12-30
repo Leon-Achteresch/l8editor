@@ -35,3 +35,14 @@ it("does not let one known step hide what another one does", () => {
   expect(details({ id: "shortcuts.export", params: { path: "C:/k.json" } }).effects[0]).toContain("Speichert auf deinem Rechner");
   expect(confirmDetails("run_script", { code: "1" }).effects).toEqual(["Führt ein Skript oder Programm auf deinem Rechner aus."]);
 });
+
+it("tells the truth about the tools of the studio", () => {
+  const generic = "über das Projekt hinausgehen";
+  const style = confirmDetails("save_style", { name: "Warm", description: "Ruhig", instructions: "Creme" });
+  expect(style).toMatchObject({ unclear: false, effects: ["Speichert den Look als Stil in l8editor. Dein Projekt bleibt, wie es ist."] });
+  const film = confirmDetails("export_video", { name: "Reel" });
+  expect(film.unclear).toBe(false);
+  expect(film.effects).toEqual(["Schreibt das Video in den Ordner „Export“ neben dem Projekt. Vorhandene Dateien bleiben."]);
+  for (const tool of ["save_project", "open_project", "run_script", "render_frame", "render_preview"]) expect(confirmDetails(tool, {}).effects.join(" "), tool).not.toContain(generic);
+  expect(confirmDetails("batch", { steps: [{ command: "file.import", params: { paths: ["D:/a.mp4"] } }] })).toMatchObject({ unclear: false, paths: ["D:/a.mp4"] });
+});

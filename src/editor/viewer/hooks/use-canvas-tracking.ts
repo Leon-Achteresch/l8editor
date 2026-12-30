@@ -1,3 +1,4 @@
+import { OPEN_OVERLAY } from "@/components/motion/lib/palette-shortcut";
 import { errorMessage } from "@/lib/error-message";
 import { useEffect, useRef, useState } from "react";
 import { cancelTracking } from "../lib/tracking-cancellation";
@@ -85,7 +86,7 @@ export function useCanvasTracking({ comp, layers, selected, time, busy, execute 
     if (!pending) return;
     const escape = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.repeat || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
-      if (document.querySelector('[role="dialog"], dialog[open], [role="alertdialog"], [role="menu"], [role="listbox"]')) return;
+      if (document.querySelector(OPEN_OVERLAY)) return;
       event.preventDefault(); event.stopImmediatePropagation(); cancel();
     };
     window.addEventListener("keydown", escape, true);

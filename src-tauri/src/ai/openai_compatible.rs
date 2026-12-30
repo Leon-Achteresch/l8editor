@@ -1,3 +1,4 @@
+use super::chat::refuses_effort;
 use super::http::{CONTEXT_TOO_LONG, client, exceeds_context, is_success, read_json, read_sse};
 use super::profiles::Endpoint;
 use super::provider::{Block, ChatRequest, ChatResponse, Message, Role, StopReason, StreamEvent, ToolCallDraft, new_call_id};
@@ -60,17 +61,25 @@ fn images_of(blocks: &[Block]) -> Vec<Value> {
         .collect()
 }
 
-fn convert(message: &Message, out: &mut Vec<Value>) {
+fn tool_images(message: &Message) -> Vec<Value> {
+    let images = message.content.iter().filter_map(|block| match block {
+        Block::ToolResult { image: Some(image), .. } => Some(json!({"type": "image_url", "image_url": {"url": format!("data:image/png;base64,{image}")}})),
+        _ => None,
+    });
+    images.collect()
+}
+
+fn convert(message: &Message, with_tool_images: bool, out: &mut Vec<Value>) {
     let text = text_of(&message.content);
     match message.role {
         Role::User => {
             for block in &message.content {
                 if let Block::ToolResult { tool_use_id, content, image, .. } = block {
-                    let content = if image.is_some() { format!("{content}\n{IMAGE_NOT_SENT}") } else { content.clone() };
+                    let content = if image.is_some() && !with_tool_images { format!("{content}\n{IMAGE_NOT_SENT}") } else { content.clone() };
                     out.push(json!({"role": "tool", "tool_call_id": tool_use_id, "content": content}));
                 }
             }
-            let images = images_of(&message.content);
+            let images: Vec<Value> = images_of(&message.content).into_iter().chain(tool_images(message).into_iter().filter(|_| with_tool_images)).collect();
             if !images.is_empty() {
                 let parts: Vec<Value> = Some(json!({"type": "text", "text": text})).filter(|_| !text.is_empty()).into_iter().chain(images).collect();
                 out.push(json!({"role": "user", "content": parts}));
@@ -106,7 +115,7 @@ fn body(request: &ChatRequest) -> Value {
         messages.push(json!({"role": "system", "content": system}));
     }
     for message in &request.messages {
-        convert(message, &mut messages);
+        convert(message, request.tool_images, &mut messages);
     }
     let mut body = json!({
         "model": request.model,
@@ -114,6 +123,9 @@ fn body(request: &ChatRequest) -> Value {
         "max_tokens": request.max_tokens,
         "stream": true,
     });
+    if let Some(effort) = request.effort {
+        body["reasoning_effort"] = json!(effort.name());
+    }
     if !request.tools.is_empty() {
         body["tools"] = json!(request
             .tools
@@ -243,7 +255,7 @@ pub async fn chat(endpoint: &Endpoint, chat: &ChatRequest, mut on_event: impl Fn
     let known = without_vision().contains(&model);
     if !known {
         let first = exchange(endpoint, chat, &mut on_event).await?;
-        if !matches!(&first, Reply::Refused(status, data) if may_refuse_images(endpoint, *status, data)) {
+        if !matches!(&first, Reply::Refused(status, data) if !(chat.effort.is_some() && refuses_effort(&data.to_string())) && may_refuse_images(endpoint, *status, data)) {
             return answer(endpoint, first);
         }
     }
@@ -292,7 +304,8 @@ fn may_refuse_images(endpoint: &Endpoint, status: u16, data: &Value) -> bool {
 
 fn without_images(chat: &ChatRequest) -> Option<ChatRequest> {
     let mut chat = chat.clone();
-    let mut removed = false;
+    let mut removed = chat.tool_images && chat.messages.iter().any(|message| !tool_images(message).is_empty());
+    chat.tool_images = false;
     for block in chat.messages.iter_mut().flat_map(|message| &mut message.content) {
         if matches!(block, Block::Image { .. }) {
             *block = Block::Text { text: IMAGE_NOT_SENT.into() };

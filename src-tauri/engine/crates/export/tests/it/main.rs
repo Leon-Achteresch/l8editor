@@ -2,6 +2,8 @@
 
 mod audio_sample_positions;
 mod banding;
+#[cfg(not(target_arch = "wasm32"))]
+mod frame_writer;
 mod h264_gpu_yuv;
 mod hevc_av1_roundtrip;
 #[cfg(not(target_arch = "wasm32"))]

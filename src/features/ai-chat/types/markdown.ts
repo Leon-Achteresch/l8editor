@@ -7,4 +7,5 @@ export type InlineToken =
 export type MarkdownBlock =
   | { type: "paragraph" | "heading" | "quote"; children: InlineToken[] }
   | { type: "code"; text: string }
+  | { type: "table"; head: InlineToken[][]; rows: InlineToken[][][] }
   | { type: "list"; ordered: boolean; start: number; items: InlineToken[][] };

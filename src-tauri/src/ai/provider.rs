@@ -50,6 +50,24 @@ pub struct Tool {
     pub input_schema: Value,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Effort {
+    Low,
+    Medium,
+    High,
+}
+
+impl Effort {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Low => "low",
+            Self::Medium => "medium",
+            Self::High => "high",
+        }
+    }
+}
+
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ChatRequest {
@@ -62,6 +80,10 @@ pub struct ChatRequest {
     pub max_tokens: u32,
     #[serde(default)]
     pub single_tool_call: bool,
+    #[serde(default)]
+    pub effort: Option<Effort>,
+    #[serde(default)]
+    pub tool_images: bool,
 }
 
 impl ChatRequest {

@@ -1,7 +1,6 @@
 use l8engine_keyframe::Value as KV;
 
 use super::highlight::{Spot, add_animator, centre_of, glide, marker, panel, select_words, size_factor};
-use super::keys::{Curve, key};
 use super::sound::Sound;
 use super::stage::{Lettering, Stage, readable_on};
 use super::values::{Row, Values};
@@ -57,7 +56,7 @@ fn groups(count: usize, most: usize) -> Vec<std::ops::Range<usize>> {
     (0..parts).map(|part| count * part / parts..count * (part + 1) / parts).filter(|range| !range.is_empty()).collect()
 }
 
-fn show(stage: &mut Stage, values: &Values, style: &Lettering, page: &Page, times: &[f64], name: &str) {
+fn show(stage: &mut Stage, values: &Values, style: &Lettering, page: &Page, times: &[f64], (name, follows): (&str, bool)) {
     let (style_name, color) = (values.text("style"), values.color("color"));
     let size = page.size;
     let padding = if stage.backing(values) == "panel" { size } else { 0.0 };
@@ -71,8 +70,12 @@ fn show(stage: &mut Stage, values: &Values, style: &Lettering, page: &Page, time
         glide(stage, handle, &spots, times, false, false);
         behind.push(handle);
     }
+    let settle = (0.12f64).min((to - from) / 2.0);
     for part in behind {
         stage.set(part, "transform/position", &at);
+        if !follows {
+            stage.fade_in(part, from, settle);
+        }
         stage.show(part, from, to);
     }
     let text = stage.text(name, Lettering { size, ..*style }.boxed(&page.text, page.box_size[0], page.box_size[1]), at);
@@ -90,8 +93,9 @@ fn show(stage: &mut Stage, values: &Values, style: &Lettering, page: &Page, time
     if stage.backing(values) == "shadow" {
         stage.shadow(text, 60.0);
     }
-    let settle = from + (0.12f64).min((to - from) / 2.0);
-    stage.keys(text, "transform/opacity", &[key(from, &[0.0], Curve::Linear), key(settle, &[100.0], Curve::Linear)]);
+    if !follows {
+        stage.fade_in(text, from, settle);
+    }
     stage.show(text, from, to);
 }
 
@@ -108,7 +112,9 @@ pub fn build(stage: &mut Stage, values: &Values, _: &Sound) -> Result<f64, Strin
         stage.notes.push(format!("Für so viel Text stehen {most} Wörter gleichzeitig da, sonst werden es zu viele Ebenen."));
     }
     let mut end: f64 = 0.0;
+    let mut shown_until = f64::NEG_INFINITY;
     let mut number = 0;
+    let frame = stage.rate.frame_duration().seconds();
     for cue in &cues {
         let mut times = on_frames(&cue.times, stage.rate);
         if times.first().is_some_and(|first| *first < end) {
@@ -127,7 +133,9 @@ pub fn build(stage: &mut Stage, values: &Values, _: &Sound) -> Result<f64, Strin
                     return Err(TOO_MANY.into());
                 }
                 let own = times.get(first..=first + page.words.len()).unwrap_or_default().to_vec();
-                show(stage, values, &style, &page, &own, &format!("Untertitel-Teil {number}"));
+                let follows = own.first().is_some_and(|first| first - shown_until <= frame * 1.5);
+                show(stage, values, &style, &page, &own, (&format!("Untertitel-Teil {number}"), follows));
+                shown_until = own.last().copied().unwrap_or(shown_until);
             }
         }
         end = times.last().copied().unwrap_or(end);

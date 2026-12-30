@@ -95,7 +95,7 @@ fn a_stopped_answer_ends_its_analysis_but_not_the_jobs_it_only_waited_for() {
     let engine = Engine::start().unwrap();
     let layer = clip(&engine, 120.0);
     let give_up = |id: &str, params: Value| {
-        let call = Call { name: "command_run".into(), args: json!({"id": id, "params": params}), undo: None, stopped: Arc::new(|| false) };
+        let call = Call { name: "command_run".into(), args: json!({"id": id, "params": params}), undo: None, epoch: None, stopped: Arc::new(|| false) };
         tauri::async_runtime::block_on(async {
             assert!(tokio::time::timeout(POLL / 2, super::run(&engine, call)).await.is_err(), "{id}");
         });
@@ -114,7 +114,7 @@ fn an_answer_given_up_while_the_engine_is_busy_starts_nothing() {
     let engine = Engine::start().unwrap();
     let busy = engine.with(|_| std::thread::sleep(POLL * 3)).unwrap();
     let args = json!({"id": "comp.new", "params": {"width": 64, "height": 36}});
-    let call = Call { name: "command_run".into(), args, undo: None, stopped: Arc::new(|| false) };
+    let call = Call { name: "command_run".into(), args, undo: None, epoch: None, stopped: Arc::new(|| false) };
     tauri::async_runtime::block_on(async {
         assert!(tokio::time::timeout(POLL, super::run(&engine, call)).await.is_err());
     });
@@ -134,7 +134,7 @@ fn an_analysis_is_part_of_the_step_of_whoever_started_it() {
     let own = labels(&engine);
     let undo = UndoRun::labelled(PROGRAM_LABEL);
     let program = |id: &str, params: Value| {
-        let call = Call { name: "command_run".into(), args: json!({"id": id, "params": params}), undo: Some(undo.clone()), stopped: Arc::new(|| false) };
+        let call = Call { name: "command_run".into(), args: json!({"id": id, "params": params}), undo: Some(undo.clone()), epoch: None, stopped: Arc::new(|| false) };
         run_blocking(&engine, &call).map(reply_json).unwrap()
     };
     program("track.warpStabilizer", json!({"layer": layer, "wait": true}));

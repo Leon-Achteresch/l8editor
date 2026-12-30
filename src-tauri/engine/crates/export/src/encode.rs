@@ -12,10 +12,10 @@ use rayon::prelude::*;
 
 use crate::{Cx, ExportError, Report, Result, State, batch_size, wants_audio};
 
-fn enc(e: impl std::fmt::Display) -> ExportError {
+pub(crate) fn enc(e: impl std::fmt::Display) -> ExportError {
     ExportError::Encode(e.to_string())
 }
-fn mux_err(e: impl std::fmt::Display) -> ExportError {
+pub(crate) fn mux_err(e: impl std::fmt::Display) -> ExportError {
     ExportError::Io(e.to_string())
 }
 
@@ -89,7 +89,7 @@ pub(crate) trait VideoEncoder: Send {
 
 // ---------------------------------------------------------------- H.264
 
-struct H264 {
+pub(crate) struct H264 {
     enc: filmcraft_h264enc::Encoder,
     w: u32,
     h: u32,
@@ -100,7 +100,7 @@ struct H264 {
 }
 
 impl H264 {
-    fn new(w: u32, h: u32, rate: FrameRate, kbps: u32) -> Result<H264> {
+    pub(crate) fn new(w: u32, h: u32, rate: FrameRate, kbps: u32) -> Result<H264> {
         let mut cfg = filmcraft_h264enc::EncoderConfig::new(w, h, rate.num as u32, rate.den as u32);
         cfg.format = filmcraft_h264enc::PacketFormat::LengthPrefixed;
         cfg.aud = false;
@@ -158,7 +158,7 @@ pub(crate) use l8engine_raster::yuv::rgba_to_yuv420;
 
 // ---------------------------------------------------------------- ProRes
 
-struct ProRes {
+pub(crate) struct ProRes {
     enc: filmcraft_prores::Encoder,
     profile: filmcraft_prores::Profile,
     w: u32,
@@ -179,7 +179,7 @@ fn prores_profile(p: ProResProfile) -> filmcraft_prores::Profile {
 }
 
 impl ProRes {
-    fn new(w: u32, h: u32, profile: ProResProfile, channels: Channels) -> ProRes {
+    pub(crate) fn new(w: u32, h: u32, profile: ProResProfile, channels: Channels) -> ProRes {
         // Alpha needs a 4444 flavour.
         let profile = if channels == Channels::Rgba && !profile.is_4444() { ProResProfile::P4444 } else { profile };
         let profile = prores_profile(profile);

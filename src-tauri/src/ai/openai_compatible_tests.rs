@@ -24,6 +24,8 @@ fn request() -> ChatRequest {
         tools: vec![Tool { name: "get_layer".into(), description: "Ebene lesen".into(), input_schema: json!({"type": "object"}) }],
         max_tokens: 1024,
         single_tool_call: false,
+        effort: None,
+        tool_images: false,
     }
 }
 

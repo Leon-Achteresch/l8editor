@@ -3,7 +3,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 
 #[derive(Default)]
-struct MemoryStore(RefCell<HashMap<String, String>>);
+pub struct MemoryStore(RefCell<HashMap<String, String>>);
 
 impl SecretStore for MemoryStore {
     fn get(&self, account: &str) -> Result<Option<String>, String> {
@@ -125,4 +125,31 @@ fn the_constant_hides_only_claude_code_and_brings_it_back_unchanged() {
     assert_eq!(ProfileId::Claude.cli_when(false), Err(NOT_OFFERED.into()));
     assert_eq!(ProfileId::Claude.cli(), ProfileId::Claude.cli_when(CLAUDE_CODE_PROFILE));
     assert_eq!(list(&store), list_when(&store, CLAUDE_CODE_PROFILE));
+}
+
+#[test]
+fn no_shipped_build_turns_claude_code_on() {
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let manifest = std::fs::read_to_string(folder.join("Cargo.toml")).unwrap();
+    assert!(manifest.contains("claude-code = []"));
+    assert!(!manifest.lines().any(|line| line.trim_start().starts_with("default") && line.contains("claude-code")));
+    let workflows = std::fs::read_dir(folder.join("../.github/workflows")).unwrap().map(|entry| entry.unwrap().path());
+    let files: Vec<_> = [folder.join("tauri.conf.json"), folder.join("../package.json")].into_iter().chain(workflows).collect();
+    for file in files {
+        let text = std::fs::read_to_string(&file).unwrap();
+        assert!(!text.contains("claude-code") && !text.contains("all-features"), "{}", file.display());
+    }
+    assert_eq!(CLAUDE_CODE_PROFILE, cfg!(feature = "claude-code"));
+}
+
+#[test]
+fn a_receiver_has_the_address_the_profile_list_shows() {
+    let store = MemoryStore::default();
+    keys::set(&store, "anthropic", "sk-ant-secret-WXYZ").unwrap();
+    set_custom(&store, "https://llm.example.com/v1/", None).unwrap();
+    let profiles = list(&store);
+    assert!(profiles.len() >= 5);
+    for profile in profiles {
+        assert_eq!(Receiver::read(&store, profile.id).unwrap().address(), profile.base_url.as_deref(), "{:?}", profile.id);
+    }
 }

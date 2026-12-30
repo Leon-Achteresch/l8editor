@@ -34,6 +34,7 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
 mod encode;
+mod frame_writer;
 mod guarded_output;
 mod hevc_av1;
 mod out;
@@ -50,6 +51,7 @@ use l8engine_project::{Comp, ItemId, Project};
 use l8engine_raster::Image;
 use l8engine_render::{ExprHost, FootageSource};
 
+pub use frame_writer::{FrameWriter, Movie, stereo_wav};
 pub use l8engine_project::render_queue;
 pub use l8engine_project::render_queue::StorageQuota;
 pub use out::Sink;

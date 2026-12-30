@@ -22,9 +22,15 @@ const COMMAND_LABELS: Readonly<Record<string, string>> = {
   "comp.info": "Komposition lesen", "comp.open": "Komposition öffnen", "comp.workArea": "Arbeitsbereich ändern", "comp.scale": "Komposition skalieren", "project.summary": "Projekt lesen", "project.usage": "Verwendung nachschlagen", "project.rename": "Umbenennen", "project.duplicate": "Duplizieren", "project.delete": "Aus dem Projekt löschen",
   "prop.get": "Wert lesen", "prop.reset": "Wert zurücksetzen", "prop.toggleKey": "Keyframe setzen oder entfernen", "keys.info": "Keyframes lesen", "keys.move": "Keyframes verschieben", "keys.setEase": "Tempo der Keyframes ändern", "time.go": "Abspielkopf setzen", "time.step": "Abspielkopf setzen",
   "effect.list": "Effekte nachschlagen", "effect.remove": "Effekt entfernen", "effect.duplicate": "Effekt duplizieren", "effect.reorder": "Effekte umsortieren", "effect.reset": "Effekt zurücksetzen", "effect.toggle": "Effekt ein- oder ausschalten",
-  "audio.setFades": "Ton ein- und ausblenden", "audio.loudness": "Lautstärke messen", "audio.silences": "Pausen suchen", "audio.beats": "Takt suchen", "markers.set": "Marker setzen", "markers.delete": "Marker löschen", "edit.history.list": "Verlauf lesen",
+  "audio.setFades": "Ton ein- und ausblenden", "audio.loudness": "Lautstärke messen", "speech.models": "Sprachmodelle lesen", "speech.model.select": "Sprachmodell wählen", "speech.model.download": "Sprachmodell laden", "speech.transcribe": "Sprache lesen", "audio.silences": "Pausen suchen", "audio.beats": "Takt suchen", "markers.set": "Marker setzen", "markers.delete": "Marker löschen", "edit.history.list": "Verlauf lesen",
   "text.fonts": "Schriften nachschlagen", "text.presets": "Textanimationen nachschlagen", "text.searchContent": "Text suchen", "text.replaceMatches": "Text ersetzen", "renderQueue.list": "Renderliste lesen",
   "layer.select": "Ebene auswählen", "layer.setBlendMode": "Füllmethode ändern", "layer.setParent": "Übergeordnete Ebene", "layer.setText": "Text ändern", "layer.timing": "Zeit der Ebene ändern",
+  "engine.batch": "Mehrere Schritte ausführen", "property.set": "Wert ändern", "prop.select": "Wert auswählen", "prop.toggleAnimation": "Keyframes ein- oder ausschalten", "prop.setGroupEnabled": "Gruppe ein- oder ausblenden", "prop.removeGroup": "Gruppe löschen", "prop.duplicateGroup": "Gruppe duplizieren", "prop.renameGroup": "Gruppe umbenennen", "prop.moveGroup": "Gruppe umsortieren",
+  "edit.history.goto": "Im Verlauf zurückgehen", "edit.pasteSvg": "Grafik einfügen", "edit.purge": "Zwischenspeicher leeren", "edit.label": "Etikett ändern", "project.move": "In Ordner verschieben", "project.setLabel": "Etikett ändern",
+  "comp.setTimelineTracks": "Spuren ordnen", "comp.setSwitch": "Schalter der Komposition ändern", "comp.presets": "Formate nachschlagen", "audio.speechMix": "Musik unter Sprache absenken", "anim.applyPreset": "Animation anwenden", "anim.effectPresets": "Effektvorlagen nachschlagen", "anim.reveal": "Werte anzeigen",
+  "keys.nudge": "Keyframes verschieben", "layer.nudge": "Ebene verschieben", "layer.create": "Neue Ebene", "layer.setComment": "Notiz an der Ebene", "layer.setMask": "Maske ändern", "layer.mask.set": "Maske ändern", "layer.mask.mode": "Maske ändern", "layer.trackMatte": "Track-Matte ändern", "layer.quality": "Qualität der Ebene ändern", "layer.style.remove": "Ebenenstil entfernen", "layer.style.toggle": "Ebenenstil ein- oder ausschalten",
+  "mask.removeAll": "Alle Masken entfernen", "mask.setClosed": "Maske schließen", "mask.setVertex": "Maske ändern", "mask.moveVertices": "Maske ändern", "color.bindRole": "Farbe verknüpfen", "scene3d.model": "3D-Modell einfügen", "camera.create": "Neue Kamera", "camera.dolly": "Kamera bewegen", "camera.pan": "Kamera bewegen", "file.importLottie": "Animation importieren",
+  "roto.models": "Freistell-Modelle lesen", "roto.model.select": "Freistell-Modell wählen", "roto.model.download": "Freistell-Modell laden", "roto.model.remove": "Freistell-Modell löschen", "speech.model.remove": "Sprachmodell löschen", "renderQueue.stop": "Export anhalten", "renderQueue.remove": "Aus der Renderliste entfernen", "jobs.cancel": "Vorgang abbrechen",
 };
 const ENDING = /\s…$/;
 
@@ -50,6 +56,18 @@ const TOOL_LABELS: Readonly<Record<string, string>> = {
   save_project: "Projekt speichern",
   run_script: "Skript ausführen",
   render_frame: "Einzelbild speichern",
+  look: "Bilder ansehen",
+  code_scene: "Szene rechnen",
+  space: "Raum prüfen",
+  transcript: "Sprache lesen",
+  rough_cut: "Rohschnitt bauen",
+  captions: "Untertitel setzen",
+  add_graphic: "Grafik einfügen",
+  check_video: "Video prüfen",
+  export_video: "Video exportieren",
+  save_style: "Stil speichern",
+  tasks: "Aufgaben planen",
+  ask_user: "Rückfrage stellen",
 };
 
 function labelIn(labels: Readonly<Record<string, string>>, name: string) {
@@ -103,9 +121,13 @@ function propertyName(path: string) {
   return PROPERTY_LABELS.get(words.charAt(0).toUpperCase() + words.slice(1)) ?? path;
 }
 
+export function commandNames(input: unknown): string[] {
+  return [...new Set(commandSteps(input).map(stepLabel))];
+}
+
 export function toolDetail(input: unknown): string | null {
-  const commands = commandSteps(input).map(stepLabel);
-  if (commands.length) return [...new Set(commands)].join(", ");
+  const commands = commandNames(input);
+  if (commands.length) return commands.join(", ");
   if (!input || typeof input !== "object") return null;
   if ("effect" in input && typeof input.effect === "string") return input.effect;
   return "path" in input && typeof input.path === "string" ? propertyName(input.path) : null;

@@ -84,6 +84,7 @@ pub fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let _ = std::fs::remove_file(&staged);
     let mut file = private_options().write(true).create_new(true).open(&staged)?;
     file.write_all(bytes)?;
+    file.sync_all()?;
     drop(file);
     std::fs::rename(&staged, path)
 }

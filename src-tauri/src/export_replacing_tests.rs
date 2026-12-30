@@ -116,6 +116,7 @@ fn an_export_stopped_by_the_assistant_keeps_the_earlier_videos() {
         name: "command_run".into(),
         args: json!({"id": "renderQueue.render", "params": {"wait": true}}),
         undo: None,
+        epoch: None,
         stopped: Arc::new(move || given_up.load(Ordering::Relaxed)),
     };
     assert!(matches!(run_blocking(&engine, &request), Err(reason) if reason == STOPPED));

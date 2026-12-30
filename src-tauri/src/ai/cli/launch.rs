@@ -1,5 +1,6 @@
 use super::{Cli, CliKind, DEFAULT_MODEL, conversation, program};
 use crate::ai::provider::Message;
+use crate::ai::rules::Rules;
 use crate::mcp::config::write_private;
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
@@ -11,6 +12,7 @@ const SERVERS_FILE: &str = "servers.json";
 const WORK_FOLDER: &str = "work";
 const STARTUP_TIMEOUT_SECONDS: u32 = 60;
 const TOOL_TIMEOUT_SECONDS: u32 = 600;
+const CLAUDE_RESULT_TOKENS: &str = "60000";
 const CODEX_DISABLED: [&str; 17] = [
     "shell_tool",
     "unified_exec",
@@ -48,7 +50,12 @@ pub struct Launch {
     pub input: String,
 }
 
-pub fn prepare(cli: &Cli, folder: &Path, model: &str, system: &str, history: &[Message]) -> std::io::Result<Launch> {
+#[cfg(test)]
+fn prepare(cli: &Cli, folder: &Path, model: &str, system: &str, history: &[Message]) -> std::io::Result<Launch> {
+    prepare_by(&Rules::chat(history), cli, folder, model, system, history)
+}
+
+pub fn prepare_by(rules: &Rules, cli: &Cli, folder: &Path, model: &str, system: &str, history: &[Message]) -> std::io::Result<Launch> {
     let work = folder.join(WORK_FOLDER);
     std::fs::create_dir_all(&work)?;
     let system_file = folder.join(SYSTEM_FILE);
@@ -56,8 +63,8 @@ pub fn prepare(cli: &Cli, folder: &Path, model: &str, system: &str, history: &[M
     let mut command = program::command(&cli.program);
     command.current_dir(&work);
     let input = match cli.kind {
-        CliKind::Codex => codex(&mut command, cli, folder, &work, &system_file, history)?,
-        CliKind::Claude => claude(&mut command, cli, folder, &system_file, history)?,
+        CliKind::Codex => codex(&mut command, rules, cli, folder, &work, &system_file, history)?,
+        CliKind::Claude => claude(&mut command, rules, cli, folder, &system_file, history)?,
     };
     if model != DEFAULT_MODEL {
         command.args(["--model", model]);
@@ -73,7 +80,7 @@ fn relay(cli: &Cli, folder: &Path) -> (String, Vec<String>) {
     (program, args.iter().cloned().chain([folder.to_string_lossy().into_owned()]).collect())
 }
 
-fn claude(command: &mut Command, cli: &Cli, folder: &Path, system: &Path, history: &[Message]) -> std::io::Result<String> {
+fn claude(command: &mut Command, rules: &Rules, cli: &Cli, folder: &Path, system: &Path, history: &[Message]) -> std::io::Result<String> {
     let (program, args) = relay(cli, folder);
     let servers = folder.join(SERVERS_FILE);
     write_private(&servers, json!({"mcpServers": {SERVER: {"command": program, "args": args}}}).to_string().as_bytes())?;
@@ -87,14 +94,23 @@ fn claude(command: &mut Command, cli: &Cli, folder: &Path, system: &Path, histor
         .arg("--system-prompt-file")
         .arg(system)
         .env("CLAUDE_CODE_DISABLE_BACKGROUND_TASKS", "1");
+    if let Some(effort) = rules.effort {
+        command.args(["--effort", effort.name()]);
+    }
+    if let Some(timeout) = rules.tool_timeout {
+        let patience = timeout.as_millis().to_string();
+        command.env("MCP_TOOL_TIMEOUT", &patience).env("CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT", &patience);
+        command.env("ENABLE_TOOL_SEARCH", "false").env("MAX_MCP_OUTPUT_TOKENS", CLAUDE_RESULT_TOKENS);
+    }
     let images = conversation::images(history)
         .into_iter()
         .map(|(media_type, data)| json!({"type": "image", "source": {"type": "base64", "media_type": media_type, "data": data}}));
-    let content: Vec<Value> = images.chain([json!({"type": "text", "text": conversation::prompt(history)})]).collect();
+    let content: Vec<Value> = images.chain([json!({"type": "text", "text": conversation::prompt_by(rules, history)})]).collect();
     Ok(format!("{}\n", json!({"type": "user", "message": {"role": "user", "content": content}})))
 }
 
-fn codex(command: &mut Command, cli: &Cli, folder: &Path, work: &Path, system: &Path, history: &[Message]) -> std::io::Result<String> {
+fn codex(command: &mut Command, rules: &Rules, cli: &Cli, folder: &Path, work: &Path, system: &Path, history: &[Message]) -> std::io::Result<String> {
+    let tool_timeout = rules.tool_timeout.map_or(TOOL_TIMEOUT_SECONDS, |timeout| timeout.as_secs() as u32);
     let (program, args) = relay(cli, folder);
     command
         .args(["exec", "--json", "--ephemeral", "--ignore-user-config", "--ignore-rules", "--skip-git-repo-check", "--no-subagents"])
@@ -110,16 +126,19 @@ fn codex(command: &mut Command, cli: &Cli, folder: &Path, work: &Path, system: &
         format!("mcp_servers.{SERVER}.args=[{args}]"),
         format!("mcp_servers.{SERVER}.required=true"),
         format!("mcp_servers.{SERVER}.startup_timeout_sec={STARTUP_TIMEOUT_SECONDS}"),
-        format!("mcp_servers.{SERVER}.tool_timeout_sec={TOOL_TIMEOUT_SECONDS}"),
+        format!("mcp_servers.{SERVER}.tool_timeout_sec={tool_timeout}"),
         format!("mcp_servers.{SERVER}.default_tools_approval_mode='approve'"),
     ];
     for setting in CODEX_SETTINGS.iter().map(ToString::to_string).chain(settings) {
         command.args(["-c", &setting]);
     }
+    if let Some(effort) = rules.effort {
+        command.args(["-c", &format!("model_reasoning_effort='{}'", effort.name())]);
+    }
     for path in image_files(folder, history)? {
         command.arg(format!("--image={}", path.to_string_lossy()));
     }
-    Ok(conversation::prompt(history))
+    Ok(conversation::prompt_by(rules, history))
 }
 
 fn image_files(folder: &Path, history: &[Message]) -> std::io::Result<Vec<PathBuf>> {

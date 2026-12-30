@@ -1,22 +1,26 @@
 use super::agent_prompt::SYSTEM_PROMPT;
 use super::answer_undo::{AnswerSteps, project_epoch};
-use super::chat::{chat, endpoint};
-use super::chat_tools::{ENGINE_TOOLS, is_card};
+use super::chat::chat;
+use super::chat_tools::ENGINE_TOOLS;
 use super::cli;
 use super::context;
 use super::glossary::{EXPLAIN_TERM_TOOL, explain_term};
 use super::guide::{self, GUIDE_PROMPT, Guidance, SHOW_STEPS_TOOL};
-use super::history::compact;
-use super::profiles::{Endpoint, ProfileId};
-use super::provider::{Block, ChatRequest, ChatResponse, Message, StreamEvent, Tool, new_call_id};
+use super::profiles::{Endpoint, ProfileId, Receiver};
+use super::provider::{Block, ChatRequest, ChatResponse, Message, StreamEvent, new_call_id};
 use super::recipes::{BASICS, EDITING, RECIPES, SCENE_3D};
 use super::requests::{AiRequests, CANCELLED};
-use super::style_tool::{COMPARE_STYLE_TOOL, StyleTools, tools_for};
+use super::rules::Rules;
+use super::style_tool::{COMPARE_STYLE_TOOL, StyleTools};
 use super::turn_log::{TurnEvent, TurnLog};
 use crate::agent_tools::{self, Tier};
 use crate::agent_wait::{self, Call};
 use crate::confirm::{Answer, CONFIRM_EVENT, CONFIRM_TIMEOUT, Confirmations};
 use crate::l8engine::Engine;
+use crate::studio::Studio;
+use crate::studio::host::StudioHost;
+use crate::studio::memory::Memory;
+use crate::studio::turn::StudioTurn;
 use crate::undo_run::{ANSWER_LABEL, UndoRun};
 use l8engine_automation::tools::Reply;
 use serde::Serialize;
@@ -24,6 +28,7 @@ use serde_json::Value;
 use std::collections::HashSet;
 use std::future::Future;
 use std::sync::Arc;
+use std::time::Duration;
 
 pub const MAX_STEPS: usize = 24;
 pub const MAX_ANSWER_TOKENS: u32 = 8_192;
@@ -32,6 +37,7 @@ pub const DECLINED: &str = "Vom Nutzer abgelehnt.";
 pub const UNANSWERED: &str = "Nicht ausgeführt: Die Rückfrage blieb eine Minute unbeantwortet.";
 const ONE_CARD: &str = "Nicht angezeigt: Je Antwort geht nur eine Karte. Ruf das Werkzeug danach erneut auf.";
 const MAX_ID_CHARS: usize = 64;
+pub const OTHER_PROVIDER: &str = "Nicht gesendet: Der Anbieter wurde inzwischen geändert.";
 const STOPPED: &str = "Vom Nutzer abgebrochen.";
 const INTERRUPTED: &str = "Unterbrochen, bevor ein Ergebnis kam.";
 pub const MAX_PREVIEW_SIDE: u64 = 768;
@@ -87,12 +93,26 @@ pub async fn run_turn(
     history: &[Message],
     log: &mut TurnLog<'_>,
 ) -> Result<(), String> {
-    let tools = tools_for(history);
-    for step in 1..=MAX_STEPS {
-        let system = system_prompt(host.context().await);
+    run_turn_by(&Rules::chat(history), model, host, model_name, history, log).await
+}
+
+pub async fn run_turn_by(
+    rules: &Rules,
+    model: &mut impl Model,
+    host: &impl ToolHost,
+    model_name: &str,
+    history: &[Message],
+    log: &mut TurnLog<'_>,
+) -> Result<(), String> {
+    let mut system = rules.with_context(host.context().await);
+    let mut used = 0;
+    for step in 1..=rules.steps {
+        if step > 1 && rules.context_each_step {
+            system = rules.with_context(host.context().await);
+        }
         let messages: Vec<Message> = history.iter().chain(&log.messages).cloned().collect();
         let response = model
-            .respond(&request(model_name, &system, &messages, &tools), |event| {
+            .respond(&request(rules, model_name, &system, &messages), |event| {
                 if let StreamEvent::Text { text } = event {
                     log.delta(&text);
                 }
@@ -101,11 +121,13 @@ pub async fn run_turn(
         let content = with_unique_ids(response.content, &messages);
         let calls: Vec<(String, String, Value)> = content.iter().filter_map(tool_use).collect();
         log.assistant(content);
-        let has_card = calls.iter().any(|(_, name, _)| is_card(name));
-        if calls.is_empty() || has_card || step == MAX_STEPS {
+        used += calls.len();
+        let last = step == rules.steps || used > rules.calls;
+        let has_card = calls.iter().any(|(_, name, _)| rules.is_card(name));
+        if calls.is_empty() || has_card || last {
             let mut shown = false;
             for (id, name, input) in &calls {
-                let result = if is_card(name) {
+                let result = if rules.is_card(name) {
                     if shown {
                         Err(ONE_CARD.to_string())
                     } else if let Err(error) = host.check_card(name, input).await {
@@ -114,14 +136,14 @@ pub async fn run_turn(
                         shown = true;
                         continue;
                     }
-                } else if step == MAX_STEPS {
+                } else if last {
                     Err(STEP_LIMIT.to_string())
                 } else {
-                    call(host, name, input).await
+                    call_by(rules, host, name, input).await
                 };
                 log.pending_results.push(result_block(id, result));
             }
-            if shown || !has_card || step == MAX_STEPS {
+            if shown || !has_card || last {
                 return Ok(());
             }
             for result in std::mem::take(&mut log.pending_results) {
@@ -129,25 +151,32 @@ pub async fn run_turn(
             }
             continue;
         }
+        let left = (rules.steps - step).min(rules.calls.saturating_sub(used));
         for (id, name, input) in &calls {
-            log.result(result_block(id, call(host, name, input).await));
+            let mut result = call_by(rules, host, name, input).await;
+            if let (Some(warning), Ok(output)) = (rules.warning(left), &mut result) {
+                output.text.push_str(&warning);
+            }
+            log.result(result_block(id, result));
         }
     }
     unreachable!("the last step always returns")
 }
 
-pub(super) fn system_prompt(context: Option<String>) -> String {
-    [SYSTEM_PROMPT, BASICS, RECIPES, EDITING, SCENE_3D, GUIDE_PROMPT].into_iter().map(str::to_string).chain(context).collect::<Vec<_>>().join("\n\n")
+pub(super) fn chat_system() -> String {
+    [SYSTEM_PROMPT, BASICS, RECIPES, EDITING, SCENE_3D, GUIDE_PROMPT].join("\n\n")
 }
 
-fn request(model: &str, system: &str, messages: &[Message], tools: &[Tool]) -> ChatRequest {
+fn request(rules: &Rules, model: &str, system: &str, messages: &[Message]) -> ChatRequest {
     ChatRequest {
         model: model.to_string(),
         system: Some(system.to_string()),
-        messages: recent_images(&compact(messages), IMAGES_PER_REQUEST),
-        tools: tools.to_vec(),
-        max_tokens: MAX_ANSWER_TOKENS,
+        messages: rules.sent(messages),
+        tools: rules.tools.clone(),
+        max_tokens: rules.answer_tokens,
         single_tool_call: false,
+        effort: rules.effort,
+        tool_images: rules.long_answer,
     }
 }
 
@@ -200,6 +229,10 @@ pub(super) async fn call(host: &impl ToolHost, name: &str, input: &Value) -> Res
     host.run(name, input).await
 }
 
+pub(super) async fn call_by(rules: &Rules, host: &impl ToolHost, name: &str, input: &Value) -> Result<ToolOutput, String> {
+    if rules.own_tools.contains(&name) { host.run(name, input).await } else { call(host, name, input).await }
+}
+
 pub(super) fn result_block(id: &str, result: Result<ToolOutput, String>) -> Block {
     let (content, is_error, image) = match result {
         Ok(output) => (output.text, false, output.image),
@@ -224,24 +257,45 @@ pub struct EngineTools<'a> {
     pub undo: Option<UndoRun>,
 }
 
-impl ToolHost for EngineTools<'_> {
-    async fn run(&self, name: &str, input: &Value) -> Result<ToolOutput, String> {
+pub struct Asking {
+    pub patience: Duration,
+    pub unanswered: &'static str,
+    pub approved: bool,
+    pub epoch: Option<u64>,
+}
+
+impl EngineTools<'_> {
+    pub async fn run_asking(&self, name: &str, input: &Value, asking: &Asking) -> Result<ToolOutput, String> {
         let tier = agent_tools::tier(name, input)?;
         agent_tools::may_change(self.engine, tier)?;
+        let mut epoch = asking.epoch;
         if tier == Tier::Confirm {
-            agent_tools::may_ask(self.engine, name, input).await?;
-            match self.confirmations.ask(name, input, CONFIRM_TIMEOUT, self.announce).await {
-                Answer::Approved => {}
-                Answer::Declined => return Err(DECLINED.into()),
-                Answer::Expired => return Err(UNANSWERED.into()),
+            let asked_in = agent_tools::may_ask(self.engine, name, input).await?;
+            epoch = epoch.or(Some(asked_in));
+            if !asking.approved {
+                self.approve(name, input, asking).await?;
             }
         }
-        let call = Call { name: name.to_string(), args: agent_input(name, input), undo: self.undo.clone(), stopped: Arc::new(|| false) };
+        let call = Call { name: name.to_string(), args: agent_input(name, input), undo: self.undo.clone(), epoch, stopped: Arc::new(|| false) };
         let reply = agent_wait::run(self.engine, call).await;
         if tier != Tier::Read {
             (self.changed)();
         }
         reply.map(reply_output)
+    }
+
+    pub async fn approve(&self, name: &str, input: &Value, asking: &Asking) -> Result<(), String> {
+        match self.confirmations.ask(name, input, asking.patience, self.announce).await {
+            Answer::Approved => Ok(()),
+            Answer::Declined => Err(DECLINED.into()),
+            Answer::Expired => Err(asking.unanswered.into()),
+        }
+    }
+}
+
+impl ToolHost for EngineTools<'_> {
+    async fn run(&self, name: &str, input: &Value) -> Result<ToolOutput, String> {
+        self.run_asking(name, input, &Asking { patience: CONFIRM_TIMEOUT, unanswered: UNANSWERED, approved: false, epoch: None }).await
     }
 
     async fn context(&self) -> Option<String> {
@@ -288,10 +342,21 @@ fn reply_output(reply: Reply) -> ToolOutput {
     }
 }
 
-async fn answer(profile: ProfileId, host: &impl ToolHost, model: &str, history: &[Message], log: &mut TurnLog<'_>) -> Result<(), String> {
-    match profile.cli()? {
-        Some(kind) => cli::run_turn(&cli::Cli::installed(kind).await?, host, model, history, log).await,
-        None => run_turn(&mut ProviderModel(endpoint(profile).await?), host, model, history, log).await,
+async fn answer(receiver: Receiver, host: &impl ToolHost, model: &str, history: &[Message], log: &mut TurnLog<'_>) -> Result<(), String> {
+    answer_by(&Rules::chat(history), receiver, host, model, history, log).await
+}
+
+async fn answer_studio(turn: &StudioTurn, receiver: Receiver, host: &impl ToolHost, model: &str, history: &[Message], log: &mut TurnLog<'_>) -> Result<(), String> {
+    if receiver.address() != turn.address.as_deref() {
+        return Err(OTHER_PROVIDER.into());
+    }
+    answer_by(&crate::studio::turn::rules(history, turn), receiver, host, model, history, log).await
+}
+
+async fn answer_by(rules: &Rules, receiver: Receiver, host: &impl ToolHost, model: &str, history: &[Message], log: &mut TurnLog<'_>) -> Result<(), String> {
+    match receiver {
+        Receiver::Cli(kind) => cli::run_turn_by(rules, &cli::Cli::installed(kind).await?, host, model, history, log).await,
+        Receiver::Api(endpoint) => run_turn_by(rules, &mut ProviderModel(endpoint), host, model, history, log).await,
     }
 }
 
@@ -304,11 +369,13 @@ pub async fn ai_agent(
     confirmations: tauri::State<'_, Confirmations>,
     steps: tauri::State<'_, AnswerSteps>,
     licenses: tauri::State<'_, crate::license::Licenses>,
+    studio_files: tauri::State<'_, Studio>,
     id: String,
     profile: ProfileId,
     model: String,
     messages: Vec<Message>,
     guidance: Guidance,
+    studio: Option<StudioTurn>,
     on_event: tauri::ipc::Channel<TurnEvent>,
 ) -> Result<AgentTurn, String> {
     use tauri::Emitter;
@@ -319,17 +386,27 @@ pub async fn ai_agent(
     let announce = |request: &crate::confirm::ConfirmRequest| app.emit(CONFIRM_EVENT, request).map_err(|error| error.to_string());
     let tools = EngineTools { engine: &engine, confirmations: &confirmations, announce: &announce, changed: &changed, undo: Some(undo.clone()) };
     let folder = crate::mcp::config::config_dir(&app.config().identifier);
-    let tools = StyleTools { tools: &tools, engine: &engine, folder };
-    let host = guide::Guided { tools: &tools, guidance: &guidance };
+    let styled = StyleTools { tools: &tools, engine: &engine, folder: folder.clone() };
+    let host = guide::Guided { tools: &styled, guidance: &guidance };
     let emit = |event| {
         let _ = on_event.send(event);
     };
     let mut log = TurnLog::new(&emit);
+    let memory = Memory::after(messages.len() as u64);
     let answered = async {
         licenses.require_pro(crate::license::AGENT_LOCKED).await?;
-        answer(profile, &host, &model, &messages, &mut log).await
+        match &studio {
+            None => answer(Receiver::of(profile).await?, &host, &model, &messages, &mut log).await,
+            Some(turn) => {
+                let host = StudioHost::open(&tools, &folder, (&studio_files, &memory), turn, &emit).await?;
+                answer_studio(turn, Receiver::of(profile).await?, &host, &model, &messages, &mut log).await
+            }
+        }
     };
     let outcome = requests.run(&id, answered).await;
+    if memory.settle(&engine).await {
+        changed();
+    }
     steps.mark_replaced(&undo.begun());
     let step = receive(engine.with(move |backend| backend.session().and_then(|session| undo.only_step(session)))?).await?;
     let undoable = step.is_some();
@@ -340,7 +417,7 @@ pub async fn ai_agent(
     Ok(AgentTurn { project_epoch, ..finished_turn(log, outcome, undoable) })
 }
 
-pub(super) fn finished_turn(mut log: TurnLog<'_>, outcome: Result<(), String>, undoable: bool) -> AgentTurn {
+pub(crate) fn finished_turn(mut log: TurnLog<'_>, outcome: Result<(), String>, undoable: bool) -> AgentTurn {
     let error = outcome.err();
     if let Some(error) = &error {
         for result in std::mem::take(&mut log.pending_results) {

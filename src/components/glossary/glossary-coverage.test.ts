@@ -7,7 +7,7 @@ import { interfaceTexts } from "./test/interface-texts";
 import { technicalTerms, uncoveredTerms } from "./test/uncovered-terms";
 import { PROPERTY_LABELS } from "@/editor/inspector/lib/property-labels";
 
-const sources = import.meta.glob<string>(["/src/editor/**/*.{ts,tsx}", "/src/features/**/*.{ts,tsx}", "!**/*.test.*", "!**/test/**", "!**/test-data/**", "!/src/features/dev/**"], {
+const sources = import.meta.glob<string>(["/src/editor/**/*.{ts,tsx}", "/src/features/**/*.{ts,tsx}", "!**/*.test.*", "!**/test/**", "!**/test-data/**", "!/src/features/dev/**", "!/src/features/studio/stage/runtime/**"], {
   query: "?raw", import: "default", eager: true,
 });
 

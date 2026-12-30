@@ -4,7 +4,7 @@ use crate::keychain::run_keychain;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-pub const CLAUDE_CODE_PROFILE: bool = false;
+pub const CLAUDE_CODE_PROFILE: bool = cfg!(feature = "claude-code");
 const NOT_OFFERED: &str = "Dieser Anbieter ist nicht verfügbar. Wähle im KI-Chat einen anderen.";
 const CUSTOM_ACCOUNT: &str = "custom-endpoint";
 const OLLAMA_URL: &str = "http://localhost:11434/v1";
@@ -96,6 +96,31 @@ pub fn valid_base_url(url: &str) -> Result<String, String> {
         return Err("Ungültige Adresse".into());
     }
     Ok(url.to_string())
+}
+
+pub enum Receiver {
+    Cli(CliKind),
+    Api(Endpoint),
+}
+
+impl Receiver {
+    pub fn read(store: &impl SecretStore, profile: ProfileId) -> Result<Self, String> {
+        match profile.cli()? {
+            Some(kind) => Ok(Self::Cli(kind)),
+            None => resolve(store, profile).map(Self::Api),
+        }
+    }
+
+    pub async fn of(profile: ProfileId) -> Result<Self, String> {
+        run_keychain(move || Self::read(&Keychain, profile)).await
+    }
+
+    pub fn address(&self) -> Option<&str> {
+        match self {
+            Self::Api(endpoint) if endpoint.protocol != Protocol::Anthropic => Some(&endpoint.base_url),
+            Self::Api(_) | Self::Cli(_) => None,
+        }
+    }
 }
 
 pub fn resolve(store: &impl SecretStore, id: ProfileId) -> Result<Endpoint, String> {
@@ -223,4 +248,4 @@ pub async fn ai_custom_endpoint_delete() -> Result<Vec<ProfileInfo>, String> {
 
 #[cfg(test)]
 #[path = "profiles_tests.rs"]
-mod tests;
+pub(super) mod tests;

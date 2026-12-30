@@ -2,13 +2,12 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "@/lib/toast";
-import { z } from "zod";
+import { useAiActivityStore } from "@/stores/ai-activity-store";
+import { CONFIRM_EVENT, confirmRequestSchema } from "../lib/confirm-schema";
 import type { AiConfirmRequest } from "../types/ai-confirm-request";
 
-const CONFIRM_EVENT = "ai:confirm";
 const PAUSE_AFTER_ANSWER_MS = 700;
 const EXPIRED = "Die Rückfrage blieb eine Minute unbeantwortet. Es wurde nichts ausgeführt.";
-const requestSchema = z.object({ id: z.string(), tool: z.string(), args: z.unknown(), expires_in_ms: z.number(), origin: z.literal("mcp").optional() });
 
 export function useConfirmRequests() {
   const [queue, setQueue] = useState<AiConfirmRequest[]>([]);
@@ -22,8 +21,8 @@ export function useConfirmRequests() {
     let unlisten: (() => void) | undefined;
     const running = timers.current;
     listen(CONFIRM_EVENT, (event) => {
-      const request = requestSchema.safeParse(event.payload);
-      if (!request.success) return;
+      const request = confirmRequestSchema.safeParse(event.payload);
+      if (!request.success || (request.data.origin !== "mcp" && useAiActivityStore.getState().owner === "studio")) return;
       const { id, expires_in_ms } = request.data;
       setQueue((current) => [...current, request.data]);
       running.set(id, setTimeout(() => {

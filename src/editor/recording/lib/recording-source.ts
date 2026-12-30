@@ -12,9 +12,12 @@ export function closeMicrophone(stream: MediaStream | null) {
   for (const track of stream?.getTracks() ?? []) track.stop();
 }
 
-export async function saveRecording(parts: Blob[]): Promise<string> {
-  const context = new OfflineAudioContext(1, 1, RECORDING_RATE);
+export async function decodeRecording(parts: Blob[], rate: number): Promise<Float32Array> {
+  const context = new OfflineAudioContext(1, 1, rate);
   const audio = await context.decodeAudioData(await new Blob(parts, { type: parts[0]?.type }).arrayBuffer());
-  const channels = Array.from({ length: audio.numberOfChannels }, (_, index) => audio.getChannelData(index));
-  return invoke<string>("save_recording", encodeWav(mixToMono(channels), audio.sampleRate));
+  return mixToMono(Array.from({ length: audio.numberOfChannels }, (_, index) => audio.getChannelData(index)));
+}
+
+export async function saveRecording(parts: Blob[]): Promise<string> {
+  return invoke<string>("save_recording", encodeWav(await decodeRecording(parts, RECORDING_RATE), RECORDING_RATE));
 }

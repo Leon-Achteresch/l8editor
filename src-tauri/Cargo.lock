@@ -3649,7 +3649,7 @@ dependencies = [
 
 [[package]]
 name = "l8editor"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
  "base64 0.23.1",
  "getrandom 0.3.4",
@@ -3658,6 +3658,7 @@ dependencies = [
  "keyring",
  "l8engine-automation",
  "l8engine-engine",
+ "l8engine-export",
  "l8engine-host",
  "l8engine-media",
  "l8engine-raster",
@@ -3747,6 +3748,7 @@ dependencies = [
  "l8engine-render",
  "l8engine-sam2",
  "l8engine-segment",
+ "l8engine-speech",
  "l8engine-svg",
  "l8engine-text",
  "l8engine-time",
@@ -4045,6 +4047,19 @@ dependencies = [
  "miniz_oxide 0.9.1",
  "ndarray",
  "rayon",
+]
+
+[[package]]
+name = "l8engine-speech"
+version = "0.19.0"
+dependencies = [
+ "candle-core",
+ "candle-nn",
+ "l8engine-sam2",
+ "miniz_oxide 0.9.1",
+ "rayon",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
