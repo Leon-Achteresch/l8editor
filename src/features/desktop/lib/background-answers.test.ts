@@ -1,7 +1,7 @@
 import { message } from "@tauri-apps/plugin-dialog";
 import { beforeEach, expect, it, vi } from "vitest";
 import { useBackgroundAnswersStore } from "@/stores/background-answers-store";
-import { confirmBackgroundAnswers, mayOpenProject } from "./background-answers";
+import { answersAreRunning, confirmRunningAnswers, mayOpenProject } from "./background-answers";
 
 vi.mock("@tauri-apps/plugin-dialog", () => ({ message: vi.fn() }));
 
@@ -9,7 +9,7 @@ const stop = vi.fn(() => Promise.resolve());
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useBackgroundAnswersStore.setState({ answers: [{ project: "C:\\Videos\\Intro\\Intro.l8", title: "Logo fliegt ein", stop }] });
+  useBackgroundAnswersStore.setState({ answers: [{ project: "C:\\Videos\\Intro\\Intro.l8", title: "Logo fliegt ein", stop }], inApp: null });
 });
 
 it("opens a project nobody works on without asking", async () => {
@@ -36,10 +36,16 @@ it("opens the project only after its answer has stopped", async () => {
   expect(opened).toHaveBeenCalledWith(true);
 });
 
-it("names the working chats before the app quits", async () => {
+it("names every working chat before the app quits or starts again", async () => {
   vi.mocked(message).mockResolvedValue("Weiterarbeiten");
-  expect(await confirmBackgroundAnswers()).toBe(false);
-  expect(vi.mocked(message).mock.calls[0][0]).toContain("„Logo fliegt ein“");
-  useBackgroundAnswersStore.setState({ answers: [] });
-  expect(await confirmBackgroundAnswers()).toBe(true);
+  useBackgroundAnswersStore.setState({ inApp: "Kaffee fließt" });
+  expect(answersAreRunning()).toBe(true);
+  expect(await confirmRunningAnswers("quit")).toBe(false);
+  expect(vi.mocked(message).mock.calls[0][0]).toContain("„Kaffee fließt“, „Logo fliegt ein“. Beim Beenden");
+  vi.mocked(message).mockResolvedValue("Stoppen und neu starten");
+  expect(await confirmRunningAnswers("restart")).toBe(true);
+  useBackgroundAnswersStore.setState({ answers: [], inApp: null });
+  expect(answersAreRunning()).toBe(false);
+  expect(await confirmRunningAnswers("quit")).toBe(true);
+  expect(message).toHaveBeenCalledTimes(2);
 });

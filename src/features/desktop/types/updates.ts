@@ -11,7 +11,7 @@ export interface UpdateState {
   total: number | null;
   checkedAt: number | null;
   error: string | null;
-  waitingForExport: boolean;
+  waitsForWork: boolean;
 }
 
 export interface DesktopUpdates extends UpdateState {

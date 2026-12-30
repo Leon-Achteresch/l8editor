@@ -1,7 +1,9 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { Update, check } from "@tauri-apps/plugin-updater";
+import { message } from "@tauri-apps/plugin-dialog";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useBackgroundAnswersStore } from "@/stores/background-answers-store";
 import { protectUnsavedProject } from "../lib/project-safety";
 import { exportIsRunning, updateSpaceProblem } from "../lib/update-safety";
 import { useDesktopUpdates } from "./use-desktop-updates";
@@ -10,6 +12,7 @@ const info = vi.hoisted(() => ({ data: { version: "0.1.0", platform: "macos", ar
 vi.mock("./use-desktop-info", () => ({ useDesktopInfo: () => info }));
 vi.mock("@tauri-apps/plugin-updater", async (original) => ({ ...await original<typeof import("@tauri-apps/plugin-updater")>(), check: vi.fn() }));
 vi.mock("@tauri-apps/plugin-process", () => ({ relaunch: vi.fn() }));
+vi.mock("@tauri-apps/plugin-dialog", () => ({ message: vi.fn() }));
 vi.mock("../lib/update-safety", () => ({ exportIsRunning: vi.fn(), updateSpaceProblem: vi.fn(), installWithSessionEnded: (update: Update) => update.install() }));
 vi.mock("../lib/project-safety", () => ({ protectUnsavedProject: vi.fn() }));
 
@@ -29,6 +32,9 @@ function availableUpdate() {
 beforeEach(() => {
   Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
   vi.mocked(check).mockReset();
+  vi.mocked(relaunch).mockReset();
+  vi.mocked(message).mockReset();
+  useBackgroundAnswersStore.setState({ answers: [], inApp: null });
   vi.mocked(protectUnsavedProject).mockReset().mockResolvedValue(true);
   vi.mocked(exportIsRunning).mockReset().mockResolvedValue(false);
   vi.mocked(updateSpaceProblem).mockReset().mockResolvedValue(null);
@@ -43,14 +49,14 @@ describe("desktop update lifecycle", () => {
       vi.mocked(exportIsRunning).mockResolvedValue(true);
       const { result } = renderHook(() => useDesktopUpdates());
       await act(() => vi.advanceTimersByTimeAsync(0));
-      expect(result.current).toMatchObject({ phase: "downloaded", waitingForExport: true });
+      expect(result.current).toMatchObject({ phase: "downloaded", waitsForWork: true });
       await act(() => vi.advanceTimersByTimeAsync(60_000));
       expect(update.install).not.toHaveBeenCalled();
       expect(protectUnsavedProject).not.toHaveBeenCalled();
       vi.mocked(exportIsRunning).mockResolvedValue(false);
       await act(() => vi.advanceTimersByTimeAsync(15_000));
       expect(update.install).toHaveBeenCalledTimes(1);
-      expect(result.current).toMatchObject({ phase: "installed", waitingForExport: false });
+      expect(result.current).toMatchObject({ phase: "installed", waitsForWork: false });
       vi.mocked(exportIsRunning).mockResolvedValue(true);
       await act(() => result.current.restart());
       expect(relaunch).not.toHaveBeenCalled();
@@ -58,11 +64,34 @@ describe("desktop update lifecycle", () => {
     } finally { vi.useRealTimers(); }
   });
 
+  it("waits for the studio AI and asks before it restarts the app", async () => {
+    vi.useFakeTimers();
+    try {
+      const update = availableUpdate();
+      useBackgroundAnswersStore.setState({ inApp: "Kaffee fließt" });
+      const { result } = renderHook(() => useDesktopUpdates());
+      await act(() => vi.advanceTimersByTimeAsync(20_000));
+      expect(result.current).toMatchObject({ phase: "downloaded", waitsForWork: true });
+      expect(update.install).not.toHaveBeenCalled();
+      useBackgroundAnswersStore.setState({ inApp: null });
+      await act(() => vi.advanceTimersByTimeAsync(15_000));
+      expect(update.install).toHaveBeenCalledTimes(1);
+      useBackgroundAnswersStore.setState({ answers: [{ project: "a", title: "Logo", stop: async () => {} }] });
+      vi.mocked(message).mockResolvedValue("Weiterarbeiten");
+      await act(() => result.current.restart());
+      expect(message).toHaveBeenCalledTimes(1);
+      expect(relaunch).not.toHaveBeenCalled();
+      vi.mocked(message).mockResolvedValue("Stoppen und neu starten");
+      await act(() => result.current.restart());
+      expect(relaunch).toHaveBeenCalledTimes(1);
+    } finally { vi.useRealTimers(); }
+  });
+
   it("does not end an export that started while the save question was open", async () => {
     const update = availableUpdate();
     vi.mocked(exportIsRunning).mockResolvedValueOnce(false).mockResolvedValue(true);
     const { result } = renderHook(() => useDesktopUpdates());
-    await waitFor(() => expect(result.current).toMatchObject({ phase: "downloaded", waitingForExport: true }));
+    await waitFor(() => expect(result.current).toMatchObject({ phase: "downloaded", waitsForWork: true }));
     expect(protectUnsavedProject).toHaveBeenCalledTimes(1);
     expect(update.install).not.toHaveBeenCalled();
   });

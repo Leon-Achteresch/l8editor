@@ -6,4 +6,5 @@ export interface BackgroundAnswer {
 
 export interface BackgroundAnswersState {
   answers: BackgroundAnswer[];
+  inApp: string | null;
 }
