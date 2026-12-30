@@ -15,6 +15,7 @@ pub mod memory;
 mod names;
 mod projects;
 mod prompt;
+pub mod space;
 pub mod stage;
 mod styles;
 mod threads;

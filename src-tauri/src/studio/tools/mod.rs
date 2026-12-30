@@ -2,7 +2,7 @@ mod captions;
 mod check;
 mod check_edges;
 mod check_text;
-mod cuts;
+pub mod cuts;
 mod export;
 mod graphic;
 pub mod input;
@@ -23,6 +23,7 @@ use crate::ai::agent::ToolOutput;
 use serde_json::Value;
 
 pub const LOOK: &str = "look";
+pub const SPACE: &str = "space";
 pub const TRANSCRIPT: &str = "transcript";
 pub const ROUGH_CUT: &str = "rough_cut";
 pub const CAPTIONS: &str = "captions";
@@ -33,14 +34,15 @@ pub const SAVE_STYLE: &str = "save_style";
 pub const CODE_SCENE: &str = "code_scene";
 pub const TASKS: &str = "tasks";
 pub const ASK_USER: &str = "ask_user";
-pub const OWN_TOOLS: &[&str] = &[LOOK, TRANSCRIPT, ROUGH_CUT, CAPTIONS, ADD_GRAPHIC, CHECK_VIDEO, EXPORT_VIDEO, SAVE_STYLE, CODE_SCENE, TASKS];
-pub const READING_TOOLS: &[&str] = &[LOOK, TRANSCRIPT, CHECK_VIDEO, CODE_SCENE];
+pub const OWN_TOOLS: &[&str] = &[LOOK, SPACE, TRANSCRIPT, ROUGH_CUT, CAPTIONS, ADD_GRAPHIC, CHECK_VIDEO, EXPORT_VIDEO, SAVE_STYLE, CODE_SCENE, TASKS];
+pub const READING_TOOLS: &[&str] = &[LOOK, SPACE, TRANSCRIPT, CHECK_VIDEO, CODE_SCENE];
 
 pub use tasks::check_questions;
 
 pub async fn run(host: &StudioHost<'_>, name: &str, input: &Value) -> Result<ToolOutput, String> {
     match name {
         LOOK => look::run(host, input).await,
+        SPACE => super::space::run(host, input).await,
         TRANSCRIPT => transcript::run(host, input).await,
         ROUGH_CUT => rough_cut::run(host, input).await,
         CAPTIONS => captions::run(host, input).await,

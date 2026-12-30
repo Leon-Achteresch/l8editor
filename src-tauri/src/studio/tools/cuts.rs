@@ -42,6 +42,14 @@ impl Scenery {
         Self { project: session.project.clone(), footage: session.footage.clone(), expr: session.expr.clone() }
     }
 
+    pub fn footage(&self) -> &dyn FootageSource {
+        self.footage.as_ref()
+    }
+
+    pub fn expr(&self) -> Option<&dyn ExprHost> {
+        self.expr.as_deref()
+    }
+
     pub fn at<'a>(&'a self, id: ItemId, comp: &'a Comp, time: Tick) -> EvalCtx<'a> {
         EvalCtx { footage: Some(self.footage.as_ref()), expr: self.expr.as_deref(), ..EvalCtx::new(&self.project, id, comp, time) }
     }

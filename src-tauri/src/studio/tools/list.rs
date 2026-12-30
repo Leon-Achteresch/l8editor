@@ -1,4 +1,4 @@
-use super::{ADD_GRAPHIC, ASK_USER, CAPTIONS, CHECK_VIDEO, CODE_SCENE, EXPORT_VIDEO, LOOK, ROUGH_CUT, SAVE_STYLE, TASKS, TRANSCRIPT};
+use super::{ADD_GRAPHIC, ASK_USER, CAPTIONS, CHECK_VIDEO, CODE_SCENE, EXPORT_VIDEO, LOOK, ROUGH_CUT, SAVE_STYLE, SPACE, TASKS, TRANSCRIPT};
 use crate::ai::chat_tools::is_card;
 use crate::ai::provider::{Message, Tool};
 use crate::ai::style_tool::tools_for;
@@ -35,6 +35,16 @@ fn own() -> Vec<Tool> {
                 "from": {"type": "number"}, "to": {"type": "number"},
                 "count": {"type": "integer", "minimum": 1, "maximum": 16, "description": "gleichmäßig verteilt, sonst 9"},
                 "around_cuts": {"type": "boolean", "description": "nur Kompositionen: je ein Bild kurz vor und nach jedem Schnitt"}
+            }),
+            &[],
+        ),
+        tool(
+            SPACE,
+            "Misst, was wo steht: Kästen aller Ebenen in px und %, Schrift, was vorn liegt, was verdeckt oder angeschnitten ist, Lage im Raum bei 3D, Gesichter und Motiv in Videos, freie Flächen für Schrift. Dazu das Bild mit Raster und Nummern. Vor dem Platzieren und nach dem Bauen nutzen.",
+            json!({
+                "comp": {"type": ["string", "integer"], "description": "Komposition, sonst das ganze Video"}, "item": item,
+                "times": {"type": "array", "items": {"type": "number"}, "maxItems": 6, "description": "Zeiten in s, sonst die Mitte. Mehrere zeigen Bewegung"},
+                "track": {"type": "boolean", "description": "nur item mit Kamerafahrt: Kamera, Boden und feste Punkte im Raum lösen; times grenzt den Bereich ein"}
             }),
             &[],
         ),
