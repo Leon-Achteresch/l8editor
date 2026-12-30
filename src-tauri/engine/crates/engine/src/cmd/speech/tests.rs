@@ -144,6 +144,7 @@ fn speech_becomes_words_in_item_and_composition_time_and_is_remembered() {
     let later = words(&s.execute_checked("speech.transcribe", json!({"wait": true})).unwrap());
     let shift = later[0]["start"].as_f64().unwrap() - heard[0]["start"].as_f64().unwrap();
     assert!((shift - 2.0).abs() < 0.05, "{shift}");
+    super::release(true, None);
     std::fs::write(dir.path().join("models/whisper-base.safetensors"), vec![0; 8]).unwrap();
     std::fs::File::options().write(true).open(dir.path().join("models/whisper-base.safetensors")).unwrap().set_len(290_403_936).unwrap();
     assert_eq!(s.execute_checked("speech.transcribe", json!({"item": item, "wait": true})).unwrap(), first);

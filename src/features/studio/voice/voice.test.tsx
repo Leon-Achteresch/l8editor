@@ -82,6 +82,7 @@ describe("speaking a message", () => {
     render(<Composer />);
     const user = await listen();
     expect(field()).toBeNull();
+    expect(mocks.invoke.mock.calls.map(([command]) => command)).toEqual(["studio_dictation_prepare"]);
     await waitFor(() => expect(document.activeElement).toBe(bar()));
     send.mockImplementation(() => { expect(draft()).toBe("Mach den Titel größer."); return true; });
     await user.keyboard("{Enter}");

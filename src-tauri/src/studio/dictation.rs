@@ -142,6 +142,14 @@ pub async fn studio_dictation(app: AppHandle, engine: State<'_, Engine>, request
         .await
 }
 
+#[tauri::command]
+pub async fn studio_dictation_prepare(engine: State<'_, Engine>) -> Result<(), String> {
+    match read(&engine, |session| Ok(session.speech_preparation())).await? {
+        Some(prepare) => tauri::async_runtime::spawn_blocking(prepare).await.map_err(|_| FAILED.to_string()),
+        None => Ok(()),
+    }
+}
+
 fn remove_leftovers(folder: &Path) {
     match std::fs::remove_dir_all(folder) {
         Err(error) if error.kind() != std::io::ErrorKind::NotFound => log(&error.to_string()),

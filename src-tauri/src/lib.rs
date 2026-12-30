@@ -214,6 +214,7 @@ pub fn run() {
             studio::stage::commands::studio_stage_sound,
             studio::stage::commands::studio_stage_done,
             studio::dictation::studio_dictation,
+            studio::dictation::studio_dictation_prepare,
             drag_layers::l8engine_drag_layers,
             playback_priority::l8engine_playback_priority,
             desktop::desktop_info

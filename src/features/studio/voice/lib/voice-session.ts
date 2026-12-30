@@ -7,7 +7,7 @@ import { EMPTY_DRAFT } from "../../lib/studio-drafts";
 import { draftKey, withDraft } from "../../lib/studio-state";
 import { useStudioStore } from "../../lib/studio-store";
 import type { VoiceGoal, VoiceRetry, VoiceSession } from "../types/voice";
-import { dictate, lacksSpeechModel, stopDictation } from "./dictation-client";
+import { dictate, lacksSpeechModel, prepareDictation, stopDictation } from "./dictation-client";
 import { isSilent } from "./is-silent";
 import { withSpokenText } from "./spoken-text";
 import { SILENT_VOICE, useVoiceStore } from "./voice-store";
@@ -94,6 +94,7 @@ export async function startVoice() {
     recorder.ondataavailable = ({ data }) => { parts.push(data); };
     recorder.onstop = () => { void finishRecording(session, parts); };
     recorder.start();
+    prepareDictation();
     session.limit = setTimeout(() => { session.full = true; finishVoice("text"); }, LONGEST_MS);
     show({ phase: "listening", stream: session.stream, startedAt: Date.now() });
   } catch (cause) { fail(session, recordingError(cause), "speak"); }

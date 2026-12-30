@@ -87,21 +87,48 @@ fn the_language_of_the_app_decides_only_for_short_unclear_recordings() {
     assert_eq!(language("../x"), None);
 }
 
-#[test]
-fn german_speech_becomes_text_and_stops_when_asked() {
-    let (Some(models), Some(sample)) = (std::env::var_os("L8EDITOR_SPEECH_MODELS"), std::env::var_os("L8EDITOR_SPEECH_WAV")) else { return };
-    let place = tempfile::tempdir().unwrap();
-    let bytes = std::fs::read(sample).unwrap();
-    let started = Instant::now();
-    let heard = recognise(place.path(), &bytes, ears(Path::new(&models)), Some("de"), &AtomicBool::new(false)).unwrap();
-    println!("{:.1} s for {:.1} s: {heard}", started.elapsed().as_secs_f64(), (bytes.len() - HEADER_BYTES) as f64 / (RATE * 2) as f64);
-    assert!(heard.split_whitespace().count() > 5);
-    assert_eq!(files(place.path()), 0);
+fn real_speech() -> Option<(PathBuf, Vec<u8>)> {
+    let (models, sample) = (std::env::var_os("L8EDITOR_SPEECH_MODELS")?, std::env::var_os("L8EDITOR_SPEECH_WAV")?);
+    Some((models.into(), std::fs::read(sample).unwrap()))
+}
 
+fn timed(folder: &Path, bytes: &[u8], models: &Path) -> String {
+    let started = Instant::now();
+    let heard = recognise(folder, bytes, ears(models), Some("de"), &AtomicBool::new(false)).unwrap();
+    println!("{:.2} s for {:.1} s: {heard}", started.elapsed().as_secs_f64(), (bytes.len() - HEADER_BYTES) as f64 / (RATE * 2) as f64);
+    assert!(heard.split_whitespace().count() > 5);
+    assert_eq!(files(folder), 0);
+    heard
+}
+
+#[test]
+fn german_speech_becomes_the_same_text_with_a_model_that_is_already_loaded() {
+    let Some((models, bytes)) = real_speech() else { return };
+    let place = tempfile::tempdir().unwrap();
+    let first = timed(place.path(), &bytes, &models);
+    assert_eq!(timed(place.path(), &bytes, &models), first);
+}
+
+#[test]
+fn a_model_loaded_while_the_user_speaks_is_ready_at_the_end() {
+    let Some((models, bytes)) = real_speech() else { return };
+    let place = tempfile::tempdir().unwrap();
+    let mut session = l8engine_host::session();
+    session.models_dir = Some(models.clone());
+    let started = Instant::now();
+    session.speech_preparation().unwrap()();
+    println!("prepared in {:.2} s", started.elapsed().as_secs_f64());
+    timed(place.path(), &bytes, &models);
+}
+
+#[test]
+fn a_running_recognition_stops_when_asked() {
+    let Some((models, bytes)) = real_speech() else { return };
+    let place = tempfile::tempdir().unwrap();
     let stopped = Arc::new(AtomicBool::new(false));
     let (flag, folder) = (stopped.clone(), place.path().to_path_buf());
-    let run = std::thread::spawn(move || recognise(&folder, &bytes, ears(Path::new(&models)), None, &flag));
-    std::thread::sleep(Duration::from_secs(2));
+    let run = std::thread::spawn(move || recognise(&folder, &bytes, ears(&models), None, &flag));
+    std::thread::sleep(Duration::from_millis(300));
     let asked = Instant::now();
     stopped.store(true, Ordering::Relaxed);
     assert_eq!(run.join().unwrap().unwrap_err(), STOPPED);
