@@ -37,7 +37,7 @@
 .studio-model-field > div { display:flex; gap:4px; min-width:0; }
 .studio-model-field [data-slot=select-trigger] { flex:1; width:100%; min-width:0; }
 
-.studio-menu { position:absolute; right:0; bottom:calc(100% + 6px); left:0; z-index:4; max-height:min(300px, 40dvh); padding:5px; overflow-y:auto; border-radius:var(--l8-radius-md); background:var(--l8-float); box-shadow:var(--l8-shadow-float); font-size:var(--l8-type-sm); scrollbar-width:thin; animation:studio-menu-in var(--l8-duration-fast) var(--l8-ease-out); }
+.studio-menu { position:absolute; right:0; bottom:calc(100% + 6px); left:0; z-index:4; max-height:min(300px, 40dvh); padding:5px; overflow-y:auto; border-radius:var(--l8-radius-md); background:var(--l8-float); box-shadow:0 0 0 1px var(--l8-line-strong); font-size:var(--l8-type-sm); scrollbar-width:thin; animation:studio-menu-in var(--l8-duration-fast) var(--l8-ease-out); }
 .studio-menu > p { margin:0; padding:7px 9px; color:var(--l8-ink-3); }
 .studio-menu-group { display:block; padding:7px 9px 3px; color:var(--l8-ink-3); font-size:var(--l8-type-xs); }
 .studio-menu-option { display:flex; align-items:center; gap:var(--l8-space-2); min-height:28px; padding:0 9px; border-radius:var(--l8-radius-xs); cursor:default; }
