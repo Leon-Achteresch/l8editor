@@ -191,8 +191,11 @@ Fertige Abschriften liegen im Medien-Cache auf deinem Rechner.
 
 **Skills für die KI** · `api.github.com`, `raw.githubusercontent.com`
 Ein Skill ist eine Anleitung aus Textdateien, die der KI im KI-Studio Handwerk beibringt.
-Öffnest du einen Link zu einem Skill oder suchst nach einer neuen Fassung, lädt die App
-die Texte von GitHub. Übertragen wird nur der Link. Du siehst den ganzen Text, bevor du
+Suchst du nach Skills, gehen deine Suchwörter ohne Anmeldung an die öffentliche Suche von
+GitHub, erst wenn du die Suche startest, nicht beim Tippen. Will die KI dort suchen, fragt
+die App dich beim ersten Mal; sie wählt dann die Suchwörter. Diese Zustimmung kannst du
+jederzeit zurücknehmen. Öffnest du einen Link zu einem Skill oder siehst nach einer neuen
+Fassung, lädt die App die Texte von GitHub. Übertragen wird dabei nur der Link. Du siehst den ganzen Text, bevor du
 ihn hinzufügst; Programme daraus führt die App nie aus. Sein Text geht danach mit
 deinen Nachrichten an deinen KI-Anbieter, wenn die KI ihn liest. Das Verzeichnis
 skills.sh öffnet sich nur auf Klick in deinem Browser.

@@ -107,7 +107,7 @@ T3 Code. Er gibt der KI Handwerk mit, nie Rechte.
 
 - Ablage: `<App-Datenordner>/studio/skills/<name>/` und `source.json` (`url`, `commit`, `license`, `installed`).
 - Quellen: Link zu einem Repository, Ordner oder einer `SKILL.md` auf GitHub, Link von skills.sh, eigener Ordner. Suche
-  über das Verzeichnis von skills.sh, wenn dessen Schnittstelle das erlaubt, sonst nur Links.
+  über die öffentliche Suche von GitHub.
 - Vor dem Installieren zeigt die App Name, Beschreibung, Quelle, Lizenz, Dateien und den vollständigen Text. Erst dann
   „Hinzufügen“. Keine Verbindung ohne Klick. Aktualisieren zeigt die Unterschiede.
 - Nur Text (`.md`, `.txt`, `.json`, `.js`, `.ts`, `.css`, `.svg`), zusammen höchstens 1 MB und 60 Dateien, nur https zu den
@@ -121,21 +121,36 @@ T3 Code. Er gibt der KI Handwerk mit, nie Rechte.
 
 Stand der Prüfung am 2026-12-30: Die beschriebene Schnittstelle von skills.sh (`/api/v1/`,
 <https://www.skills.sh/docs/api>) verlangt eine Anmeldung über Vercel, ohne sie kommt 401. `robots.txt` nimmt `/api/`
-aus. Deshalb sucht l8editor dort nicht, es gehen nur Links. Eine Verbindung geht immer nur zu GitHub.
+aus. Deshalb sucht l8editor bei GitHub (`GET /search/repositories`, ohne Anmeldung zehn Anfragen je Minute,
+<https://docs.github.com/rest/search/search>). Von skills.sh gehen nur Links. Eine Verbindung geht immer nur zu GitHub.
 
 Formen:
 
 - `studio_skills()` → `[{name, description, files, url, commit, license, installed, enabled}]`; `files` ist die Anzahl.
 - `studio_skill_search(text)` → `{skills, page}`: Treffer unter den hinzugefügten und die Seite von skills.sh, die ein Knopf im
   Browser öffnet.
-- `studio_skill_preview(source)` → `{skill, choices}`. `skill` ist `null`, wenn der Link zu mehreren Skills führt; dann nennt
-  `choices` `[{name, source}]` für einen zweiten Aufruf. Sonst `{id, name, description, url, commit, license,
+- `studio_skill_find(text)` → `{repositories: [{repository, description, stars, license, updated, url}], message}`: sucht auf GitHub
+  in den Themen `agent-skills`, `claude-skills` und `claude-code-skills`, meiste Sterne zuerst, höchstens 30. Nur auf Klick
+  oder Enter aufrufen, nie beim Tippen: Jede neue Suche sind drei Anfragen, also etwa drei Suchen je Minute. Dieselbe
+  Suche beantwortet Rust zehn Minuten aus dem Speicher. `message` ist `null` oder ein Satz für den Nutzer (nichts
+  gefunden, nur ein Teil geliefert). Limit, offline und unbrauchbare Wörter kommen als Fehler mit fertigem Satz.
+  `updated` ist der Tag der letzten Änderung am Code, `license: null` heißt unklar.
+- `url` eines Treffers geht unverändert an `studio_skill_preview`.
+- `studio_skill_consent()` und `studio_skill_consent_set(githubSkills)` → `{googleFonts, githubSkills}`: nur für die Suche durch die KI.
+  Wer selbst sucht, wird nicht gefragt. `studio_font_consent` liefert dieselbe Form.
+- `studio_skill_preview(source)` → `{skill, choices, more}`. `skill` ist `null`, wenn der Link zu mehreren Skills führt; dann nennt
+  `choices` `[{name, description, folder, source}]` nach Ordnernamen sortiert, `source` ist der Link für den zweiten Aufruf.
+  Höchstens 100, `more` zählt die übrigen; dorthin führt der Link zu ihrem Ordner. Gleiche Skills in mehreren Ordnern stehen
+  einmal da. `description: null` heißt: gerade nicht lesbar. Ist ein Repository zu groß für eine Liste (über 100.000
+  Einträge), geht nur der Link zum Ordner. Sonst `{id, name, description, url, commit, license,
   files: [{path, text}], skipped: string[], installed, changes}`. `license: null` heißt: keine gefunden.
 - `studio_skill_update(name)` → dieselbe Form mit `changes: [{path, kind: "new"|"changed"|"removed", before, after}]`. Leer
   heißt: aktuell. Geändert wird erst mit `studio_skill_add(preview)`; `preview` ist die `id`. Rust merkt sich acht Vorschauen
   bis zum Beenden der App und übernimmt genau das Gezeigte.
 - Ein für die Nachricht gewählter Skill steht im Kontextblock: `StudioContext.skills?: [{name}]`.
 - Vorschlag der KI: Werkzeug `skill` mit `{suggest: Link, reason}`. Die Karte dazu zeigt die Oberfläche aus dem Aufruf.
+- Suche der KI: `skill` mit `{search}`. Beim ersten Mal kommt `ai:confirm` mit `tool: "skill"` und `args.search`. Sagt der Nutzer
+  nein, fragt die KI in dieser Antwort nicht noch einmal. Subagenten suchen nur in den hinzugefügten Skills.
 - Liegt der Skill auf einem Zweig mit Schrägstrich im Namen, findet ihn der Link zum Ordner nicht.
 
 ## 5. Schriften

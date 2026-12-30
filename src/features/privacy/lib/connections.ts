@@ -70,9 +70,9 @@ export const CONNECTIONS: readonly Connection[] = [
   {
     id: "skills",
     title: "Skills für die KI",
-    when: "Wenn du im KI-Studio einen Link zu einem Skill öffnest oder nach einer neuen Fassung suchst",
+    when: "Wenn du im KI-Studio nach Skills suchst, einen Link öffnest oder nach einer neuen Fassung siehst. Will die KI suchen, fragt l8editor dich beim ersten Mal.",
     to: "GitHub in den USA",
-    sends: "Nur der Link, den du eingibst. Aus deinen Projekten nichts.",
+    sends: "Die Suchwörter oder der Link. Aus deinen Projekten nichts.",
     hosts: ["api.github.com", "raw.githubusercontent.com"],
   },
   {
