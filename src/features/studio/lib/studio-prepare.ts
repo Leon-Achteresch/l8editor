@@ -2,8 +2,10 @@ import type { StudioContext } from "../types/studio-context";
 import type { StudioDesk } from "../types/studio-desk";
 import type { StudioQueuedMessage } from "../types/studio-thread";
 import { currentContext } from "./studio-current-context";
+import { importProblem } from "./import-problem";
 import { announceEngineChange } from "./studio-engine";
 import { importStudioFile } from "./studio-import";
+import { StudioFailure } from "./studio-problems";
 import { openStudioProject } from "./studio-project-open";
 
 function queuedMessage({ read }: StudioDesk, thread: string, message: StudioQueuedMessage) {
@@ -11,14 +13,18 @@ function queuedMessage({ read }: StudioDesk, thread: string, message: StudioQueu
 }
 
 async function importFiles(desk: StudioDesk, id: string, message: StudioQueuedMessage, stillWanted: () => boolean) {
+  const broken: string[] = [];
   for (const file of message.files) {
     if (!stillWanted()) return;
-    const media = await importStudioFile(file);
+    const media = await importStudioFile(file).catch((cause: unknown) => { console.error("Eine Datei konnte nicht importiert werden.", cause); broken.push(file); return null; });
+    if (!media) continue;
     const imported = (queued: StudioQueuedMessage): StudioQueuedMessage => ({
       ...queued, files: queued.files.filter((path) => path !== file), context: { ...queued.context, media: [...queued.context.media, ...media] },
     });
     desk.change(id, ({ queue }) => ({ queue: queue.map((queued) => queued.id === message.id ? imported(queued) : queued) }));
   }
+  if (!broken.length || !stillWanted()) return;
+  throw new StudioFailure("import", null, await importProblem(broken));
 }
 
 export async function prepareMessage(desk: StudioDesk, id: string, message: StudioQueuedMessage, stillWanted: () => boolean): Promise<StudioContext | null> {

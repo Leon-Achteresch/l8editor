@@ -3,7 +3,7 @@ import { CONTINUE_REQUEST } from "@/features/ai-chat/lib/chat-notes";
 import { isReferenceText, referenceLabel } from "@/features/ai-chat/reference/lib/reference-message";
 import type { ChatMessage, ImageBlock, ToolResultBlock, ToolUseBlock } from "@/features/ai-chat/types/ai-chat";
 import { isContextText, readContext } from "../../lib/studio-context-block";
-import { LOST_IMAGE, noteLabel } from "../../lib/studio-messages";
+import { LOST_IMAGE, noteLabel, restoredVersion } from "../../lib/studio-messages";
 import { exportSchema, parsedResult, savedStyleSchema } from "../../lib/studio-tool-schemas";
 import { ASK_USER_TOOL, EXPORT_TOOL, SAVE_STYLE_TOOL, TASKS_TOOL } from "../../lib/studio-tools";
 import type { StudioAnswer, StudioQueuedMessage, StudioThread, StudioVersion } from "../../types/studio-thread";
@@ -138,11 +138,9 @@ export function finishedTurns(thread: Pick<StudioThread, "transcript" | "answers
 }
 
 export function currentVersion({ transcript, versions }: Pick<StudioThread, "transcript" | "versions">): string | null {
-  const restored = transcript.messages.findLastIndex((message) => textsOf(message).some((text) => RESTORED.test(noteLabel(text) ?? "")));
+  const restored = transcript.messages.findLastIndex((message) => textsOf(message).some((text) => restoredVersion(text) !== null));
   const newer = versions.findLast((version) => version.end > restored + 1);
   if (restored < 0 || newer) return (newer ?? versions.at(-1))?.id ?? null;
-  const number = Number(textsOf(transcript.messages[restored]).map((text) => RESTORED.exec(noteLabel(text) ?? "")?.[1]).find(Boolean));
+  const number = textsOf(transcript.messages[restored]).map(restoredVersion).find((found) => found !== null);
   return versions.find((version) => version.number === number)?.id ?? null;
 }
-
-const RESTORED = /^Version (\d+) zurückgeholt$/;

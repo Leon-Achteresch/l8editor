@@ -4,7 +4,7 @@ import type { StudioRead, StudioThreadActions, StudioUpdate } from "../types/stu
 import type { StudioThreadPatch } from "../types/studio-thread-patch";
 import { deleteStudioThread, loadStudioProjects, loadStudioThread, updateStudioThread } from "./studio-client";
 import { EMPTY_DRAFT } from "./studio-drafts";
-import { findMeta, metaOf, withoutThread, withThreadMeta } from "./studio-lists";
+import { findMeta, metaOf, samePath, withoutThread, withThreadMeta } from "./studio-lists";
 import { interruption, recoveredThread } from "./studio-recovery";
 import { newDraftKey, without, withThread } from "./studio-state";
 
@@ -97,6 +97,10 @@ export function createThreadActions(update: StudioUpdate, read: StudioRead, aban
       await patchThread(id, { title: next }, { title: previous }, "Der Chat konnte nicht umbenannt werden.");
     },
     archiveThread: (id, archived) => patchThread(id, { archived }, { archived: !archived }, "Der Chat konnte nicht archiviert werden."),
+    moveProject: async (from, to) => {
+      const chats = read().projects.flatMap((project) => project.threads).filter((thread) => samePath(thread.project, from));
+      await Promise.all(chats.map(({ id, project }) => patchThread(id, { project: to }, { project }, "Die Projektdatei konnte nicht zugeordnet werden.")));
+    },
     deleteThread: async (id) => {
       const project = findMeta(read().projects, id)?.project ?? null;
       const abandoned = abandon(id);

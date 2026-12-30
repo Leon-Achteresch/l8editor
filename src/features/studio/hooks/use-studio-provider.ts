@@ -35,12 +35,13 @@ export function useStudioProvider() {
   const profile = usable ? ai.current?.id ?? null : null;
   const model = usable ? models.model : null;
   const local = usable && ai.current !== null && runsLocally(ai.current, models.model ?? "");
+  const recipient = usable && ai.current && models.model ? dataRecipient(ai.current, models.model)?.name ?? null : null;
   const setTarget = useStudioStore((state) => state.setTarget);
 
   useEffect(() => {
     if (checking) return;
-    setTarget(profile && model ? { profile, model, local } : null);
-  }, [checking, profile, model, local, setTarget]);
+    setTarget(profile && model ? { profile, model, local, recipient } : null);
+  }, [checking, profile, model, local, recipient, setTarget]);
 
   const saveEndpoint = async (baseUrl: string, apiKey: string) => {
     const failure = await endpoint.save(baseUrl, apiKey);

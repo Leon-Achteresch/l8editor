@@ -4,13 +4,14 @@ import { turnSchema } from "@/features/ai-chat/lib/chat-schemas";
 import { withRecentImages } from "@/features/ai-chat/lib/recent-images";
 import type { AgentTurn, ChatMessage } from "@/features/ai-chat/types/ai-chat";
 import type { AiTarget } from "@/features/ai-chat/types/ai-profile";
+import type { StudioCheckedMedia } from "../types/studio-media-problem";
 import type { StudioEvent } from "../types/studio-run";
 import type { StudioStyle } from "../types/studio-style";
 import type { StudioProject, StudioThread, StudioThreadMeta, StudioVersion } from "../types/studio-thread";
 import type { StudioThreadPatch } from "../types/studio-thread-patch";
 import type { StudioTurn } from "../types/studio-turn";
 import { savedThread } from "./studio-saved-thread";
-import { projectsSchema, studioEventSchema, styleSchema, threadMetaSchema, threadSchema, versionSchema } from "./studio-schemas";
+import { checkedMediaSchema, projectsSchema, studioEventSchema, styleSchema, threadMetaSchema, threadSchema, versionSchema } from "./studio-schemas";
 
 export async function loadStudioProjects(): Promise<StudioProject[]> {
   return projectsSchema.parse(await invoke<unknown>("studio_projects"));
@@ -50,6 +51,10 @@ export async function restoreStudioVersion(thread: string, version: string): Pro
 
 export async function forkStudioThread(thread: string, version: string, title: string): Promise<StudioThread> {
   return threadSchema.parse(await invoke<unknown>("studio_thread_fork", { thread, version, title }));
+}
+
+export async function checkStudioMedia(paths: string[]): Promise<StudioCheckedMedia[]> {
+  return z.array(checkedMediaSchema).parse(await invoke<unknown>("studio_media_check", { paths }));
 }
 
 export async function loadStudioStyles(): Promise<StudioStyle[]> {

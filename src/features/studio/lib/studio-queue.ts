@@ -46,6 +46,14 @@ export function returnedDraft({ text, context, files, images, reference, plan }:
   return joinedDraft({ text, ...context, files, images, reference, plan }, typed);
 }
 
+export function withoutFailed(thread: StudioThread, typed: StudioDraft): { thread: StudioThread; draft: StudioDraft } {
+  const failed = thread.queue.filter((message) => message.state === "failed" && message.kind === "message");
+  return {
+    thread: { ...thread, queue: thread.queue.filter((message) => !failed.includes(message)) },
+    draft: failed.reduceRight((draft, message) => returnedDraft(message, draft), typed),
+  };
+}
+
 export function messageTitle({ text, files }: StudioQueuedMessage) {
   const file = files.at(0)?.split(/[\\/]/).at(-1)?.replace(/\.[^.]+$/, "");
   return shortTitle(file && [FILES_REQUEST, LOOK_REQUEST].includes(firstLine(text)) ? file : text);

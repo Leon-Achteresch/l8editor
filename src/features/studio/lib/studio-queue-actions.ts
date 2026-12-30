@@ -1,13 +1,14 @@
 import { invoke } from "@tauri-apps/api/core";
 import { toast } from "@/lib/toast";
-import type { AiTarget } from "@/features/ai-chat/types/ai-profile";
+import type { StudioAiTarget } from "../types/studio-ai-target";
 import type { StudioDesk } from "../types/studio-desk";
 import type { StudioRunner } from "../types/studio-runner";
 import type { StudioQueueActions } from "../types/studio-state";
 import type { StudioQueuedMessage, StudioThread } from "../types/studio-thread";
 import { EMPTY_DRAFT, isEmptyDraft } from "./studio-drafts";
-import { answerMessage, continueMessage, draftMessage, joinedDraft, messageTitle, movedMessage, promotedQueue, resumedQueue, returnedDraft } from "./studio-queue";
+import { answerMessage, continueMessage, draftMessage, joinedDraft, messageTitle, movedMessage, promotedQueue, resumedQueue, returnedDraft, withoutFailed } from "./studio-queue";
 import { threadCard } from "./studio-card";
+import { asksBeforeSharing } from "./studio-local-talk";
 import { SPEECH_NOTE } from "./studio-messages";
 import { keepVersion } from "./studio-respond";
 import { STUDIO_BUSY } from "./studio-runner";
@@ -23,8 +24,8 @@ function newStudioThread(project: string | null, message: StudioQueuedMessage): 
   };
 }
 
-function sameTarget(left: AiTarget | null, right: AiTarget | null) {
-  return left?.profile === right?.profile && left?.model === right?.model && left?.local === right?.local;
+function sameTarget(left: StudioAiTarget | null, right: StudioAiTarget | null) {
+  return left?.profile === right?.profile && left?.model === right?.model && left?.local === right?.local && left?.recipient === right?.recipient;
 }
 
 export function createQueueActions(desk: StudioDesk, runner: StudioRunner): StudioQueueActions {
@@ -69,11 +70,18 @@ export function createQueueActions(desk: StudioDesk, runner: StudioRunner): Stud
       update({ target });
       runner.pump();
     },
+    shareTalk: () => {
+      const thread = active();
+      const { target } = read();
+      if (!thread || !target) return;
+      update((state) => ({ shared: { ...state.shared, [thread.id]: target.recipient } }));
+      if (thread.queue.some((message) => message.state === "failed")) changeQueue(resumedQueue);
+    },
     changeSettings: (patch) => update((state) => ({ settings: { ...state.settings, ...patch } })),
     send: () => {
       const { draft, target, activeThreadId, newThreadProject } = read();
       const known = active();
-      if (isEmptyDraft(draft) || !target || (activeThreadId !== null && !known) || (known?.transcript.local && !target.local)) return false;
+      if (isEmptyDraft(draft) || !target || (activeThreadId !== null && !known) || asksBeforeSharing(read(), known)) return false;
       const message = draftMessage(draft);
       const thread = known ? { ...known, queue: [...known.queue, message], updatedAt: Date.now() } : newStudioThread(newThreadProject, message);
       update((state) => ({
@@ -101,6 +109,7 @@ export function createQueueActions(desk: StudioDesk, runner: StudioRunner): Stud
       changeQueue((queue) => promotedQueue(queue, id, read().run?.message));
     },
     resumeQueue: () => changeQueue(resumedQueue),
+    sendWithoutFiles: () => changeQueue((queue) => resumedQueue(queue.map((message) => message.state === "failed" ? { ...message, files: [] } : message))),
     stop: () => runner.stop(),
     retry: () => {
       const thread = active();
@@ -128,10 +137,9 @@ export function createQueueActions(desk: StudioDesk, runner: StudioRunner): Stud
     continueInNewThread: () => update((state) => {
       const thread = state.activeThreadId === null ? undefined : state.threads[state.activeThreadId];
       if (!thread) return {};
-      const failed = thread.queue.filter((message) => message.state === "failed" && message.kind === "message");
       const key = newDraftKey(thread.project);
-      const draft = joinedDraft(failed.reduceRight((typed, message) => returnedDraft(message, typed), state.draft), state.drafts[key] ?? EMPTY_DRAFT);
-      const kept = { ...thread, queue: thread.queue.filter((message) => !failed.includes(message)) };
+      const { thread: kept, draft: returned } = withoutFailed(thread, state.draft);
+      const draft = joinedDraft(returned, state.drafts[key] ?? EMPTY_DRAFT);
       return {
         ...withThread(state, kept), problems: without(state.problems, thread.id),
         activeThreadId: null, newThreadProject: thread.project, draft,

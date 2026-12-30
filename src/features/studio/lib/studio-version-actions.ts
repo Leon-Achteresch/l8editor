@@ -3,14 +3,16 @@ import { toast } from "@/lib/toast";
 import type { StudioDesk } from "../types/studio-desk";
 import type { StudioRunner } from "../types/studio-runner";
 import type { StudioVersionActions } from "../types/studio-state";
-import type { StudioVersion } from "../types/studio-thread";
+import type { StudioThread, StudioVersion } from "../types/studio-thread";
 import { recordingBlocks } from "../shell/lib/leave-workspace";
 import { forkStudioThread, restoreStudioVersion } from "./studio-client";
 import { EMPTY_DRAFT } from "./studio-drafts";
+import { StudioFailure } from "./studio-problems";
 import { noted, restoredNote } from "./studio-messages";
 import { openStudioProject } from "./studio-project-open";
+import { withoutFailed } from "./studio-queue";
 import { STUDIO_BUSY } from "./studio-runner";
-import { withThread } from "./studio-state";
+import { withDraft, without, withThread } from "./studio-state";
 
 const VARIANT = / \(Variante(?: \d+)?\)$/;
 
@@ -19,7 +21,7 @@ function withVersion(versions: StudioVersion[], version: StudioVersion) {
 }
 
 export function createVersionActions(desk: StudioDesk, runner: StudioRunner): StudioVersionActions {
-  const { update, read, change, saveSoon } = desk;
+  const { update, read, change, report, saveSoon } = desk;
 
   function active() {
     const { threads, activeThreadId } = read();
@@ -33,6 +35,16 @@ export function createVersionActions(desk: StudioDesk, runner: StudioRunner): St
     let name = `${base} (Variante)`;
     while (titles.has(name)) { count += 1; name = `${base} (Variante ${count})`; }
     return name;
+  }
+
+  function moveFailed(id: string, fork: StudioThread) {
+    update((state) => {
+      const thread = state.threads[id];
+      if (!thread) return {};
+      const { thread: kept, draft } = withoutFailed(thread, EMPTY_DRAFT);
+      return { ...withThread(state, kept), ...withDraft(state, fork.id, draft), problems: without(state.problems, id) };
+    });
+    saveSoon(id);
   }
 
   return {
@@ -49,13 +61,17 @@ export function createVersionActions(desk: StudioDesk, runner: StudioRunner): St
           saveSoon(thread.id);
         });
         if (!started) toast.info(STUDIO_BUSY);
-      } catch (cause) { toast.error(errorMessage(cause, "Die Version konnte nicht zurückgeholt werden.")); }
+      } catch (cause) {
+        if (cause instanceof StudioFailure && cause.kind === "missing") report(thread.id, { kind: cause.kind, message: cause.message });
+        else toast.error(errorMessage(cause, "Die Version konnte nicht zurückgeholt werden."));
+      }
     },
     forkVersion: async (id) => {
       const thread = active();
       if (!thread || recordingBlocks()) return;
       try {
         const fork = await forkStudioThread(thread.id, id, variantTitle(thread.title));
+        if (read().problems[thread.id]?.kind === "missing") moveFailed(thread.id, fork);
         update((state) => ({ ...withThread(state, fork), activeThreadId: fork.id, newThreadProject: null, loadError: null, draft: state.drafts[fork.id] ?? EMPTY_DRAFT }));
       } catch (cause) { toast.error(errorMessage(cause, "Die Variante konnte nicht angelegt werden.")); }
     },

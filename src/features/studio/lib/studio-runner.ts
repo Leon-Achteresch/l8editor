@@ -1,8 +1,8 @@
 import { cancelAgentTurn } from "@/features/ai-chat/lib/ai-chat-client";
 import { EMPTY_ANSWER } from "@/features/ai-chat/lib/turn-events";
-import type { AiTarget } from "@/features/ai-chat/types/ai-profile";
 import { useAiActivityStore } from "@/stores/ai-activity-store";
 import { useRecordingStore } from "@/stores/recording-store";
+import type { StudioAiTarget } from "../types/studio-ai-target";
 import type { StudioDesk } from "../types/studio-desk";
 import type { StudioProblemKind } from "../types/studio-problem";
 import type { StudioRun, StudioRunPhase } from "../types/studio-run";
@@ -11,6 +11,7 @@ import type { StudioQueuedMessage } from "../types/studio-thread";
 import { createApprovalInbox } from "./studio-approvals";
 import { threadCard } from "./studio-card";
 import { giveBack } from "./studio-give-back";
+import { asksBeforeSharing, HELD_BACK } from "./studio-local-talk";
 import { prepareMessage } from "./studio-prepare";
 import { answerProblem, StudioFailure } from "./studio-problems";
 import { heldQueue, nextThread, plannedMessage } from "./studio-queue";
@@ -20,7 +21,6 @@ import { without } from "./studio-state";
 const CANCEL_AGAIN_MS = 1_000;
 const UNSAVED = new Set<StudioProblemKind | undefined>(["save", "version"]);
 export const STUDIO_BUSY = "Gerade läuft eine Antwort. Versuch es danach noch einmal.";
-export const LOCAL_TALK = "Dieses Gespräch blieb bisher auf deinem Gerät. Für diesen Anbieter beginnst du einen neuen Chat.";
 
 export function createRunner(desk: StudioDesk): StudioRunner {
   const { update, read, change, changeRun, report, tell, saveSoon } = desk;
@@ -50,11 +50,11 @@ export function createRunner(desk: StudioDesk): StudioRunner {
     change(id, ({ queue }) => ({ queue: heldQueue(queue, read().run?.message) }));
   }
 
-  function takeBack(id: string, message: StudioQueuedMessage) {
+  function takeBack(id: string, message: StudioQueuedMessage, startsProject: boolean) {
     const waits = useRecordingStore.getState().recording && !read().run?.stopping;
     if (waits) { saveSoon(id); return; }
     if (yieldingTo === null) {
-      giveBack(desk, id, message);
+      giveBack(desk, id, message, startsProject);
       if (!read().run?.stopping) holdQueue(id);
     } else if (yieldingTo !== id) change(id, ({ queue }) => ({ queue: queue.map((queued) => queued.id === message.id ? { ...queued, state: "stopped" } : queued) }));
     saveSoon(id);
@@ -80,14 +80,15 @@ export function createRunner(desk: StudioDesk): StudioRunner {
     tell(problems[id] ? "failed" : asks ? "waiting" : "done", id);
   }
 
-  async function work(id: string, message: StudioQueuedMessage, restarted: boolean, target: AiTarget) {
+  async function work(id: string, message: StudioQueuedMessage, restarted: boolean, target: StudioAiTarget) {
+    const startsProject = read().threads[id]?.project === null;
     const { answer, stillWanted } = begin(id, message.id, "preparing");
     change(id, ({ queue }) => ({ queue: [message, ...queue.filter((queued) => queued.id !== message.id)] }));
     try {
-      if (read().threads[id]?.transcript.local && !target.local) throw new StudioFailure("local", LOCAL_TALK, LOCAL_TALK);
+      if (asksBeforeSharing({ target, shared: read().shared }, read().threads[id] ?? null)) throw new StudioFailure("local", null, HELD_BACK);
       await approvals.open();
       const context = await prepareMessage(desk, id, message, stillWanted);
-      if (context === null) { takeBack(id, message); return; }
+      if (context === null) { takeBack(id, message, startsProject); return; }
       await respondTo(desk, answer, id, message, context, restarted, target, { stop: () => stop(), hold: () => holdQueue(id) });
       settleThread(id);
     } catch (cause) { failMessage(id, message, cause); }

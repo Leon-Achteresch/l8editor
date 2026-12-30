@@ -43,6 +43,7 @@ export interface StudioAnswer {
   startedAt: number;
   workedUntil: number | null;
   finishedAt: number;
+  recipient?: string | null;
 }
 
 export interface StudioThread extends StudioThreadMeta {

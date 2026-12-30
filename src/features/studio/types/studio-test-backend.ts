@@ -33,6 +33,9 @@ export interface FakeStudio {
   threads: Map<string, StudioThread>;
   versions: StudioVersion[];
   current: string | null;
+  originals: StudioVersion[];
+  missing: Set<string>;
+  broken: Map<string, string>;
   calls: [string, unknown][];
   failing: Map<string, string>;
   holding: Map<string, Promise<void>>;

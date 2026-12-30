@@ -3,6 +3,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useAiProfileList } from "@/features/ai-chat/lib/ai-profile-list";
+import type { AiProfile } from "@/features/ai-chat/types/ai-profile";
 import type { ToolUseBlock } from "@/features/ai-chat/types/ai-chat";
 import { MotionProvider } from "@/providers/motion-provider";
 import { useAiActivityStore } from "@/stores/ai-activity-store";
@@ -32,16 +34,18 @@ const PROJECT = "C:\\Videos\\Eins\\Eins.ecproj";
 let studio: FakeStudio;
 let styles: StudioStyle[];
 let models: string[];
+let unreachable: string | null;
+let profiles: AiProfile[];
 let cli: { ready: boolean; hint: string | null; command: string | null };
 
 const state = () => useStudioStore.getState();
 const field = () => screen.findByRole<HTMLTextAreaElement>("combobox", { name: "Nachricht" });
 const use = (id: string, name: string, input: unknown): ToolUseBlock => ({ type: "tool_use", id, name, input });
 
-async function show() {
+async function show(works = cli.ready) {
   const user = userEvent.setup();
   render(<MotionProvider><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><StudioConversation /></QueryClientProvider></MotionProvider>);
-  if (cli.ready) await waitFor(() => expect(state().target).not.toBeNull());
+  if (works) await waitFor(() => expect(state().target).not.toBeNull());
   return user;
 }
 
@@ -63,10 +67,12 @@ beforeEach(() => {
   studio = createFakeStudio();
   styles = STYLES;
   models = ["default"];
+  unreachable = null;
+  profiles = [{ id: "codex", label: "ChatGPT (über Codex)", needsKey: false, ready: true, baseUrl: null, defaultModel: "default" }];
   cli = { ready: true, hint: null, command: null };
   mocks.invoke.mockImplementation(async (command: string, args: Record<string, unknown> = {}) => {
-    if (command === "ai_profiles") return [{ id: "codex", label: "ChatGPT (über Codex)", needsKey: false, ready: true, baseUrl: null, defaultModel: "default" }];
-    if (command === "ai_models") return models;
+    if (command === "ai_profiles") return profiles;
+    if (command === "ai_models") { if (unreachable) throw unreachable; return models; }
     if (command === "ai_cli_status") return cli;
     if (command === "ai_key_status") return { set: false, last4: null };
     if (command === "license_status") return { state: "trial", daysLeft: 14 };
@@ -188,6 +194,89 @@ describe("words", () => {
     await waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull());
     await user.click(await screen.findByRole("option", { name: /Selbstständig.*ohne zu fragen/ }));
     expect(state().settings.approval).toBe("auto");
+  });
+});
+
+describe("getting unstuck", () => {
+  it("lets the user change a wrong address right at the error and in the model menu", async () => {
+    localStorage.setItem("l8editor:ai-profile", "custom");
+    profiles = [{ id: "custom", label: "Eigener Endpunkt", needsKey: false, ready: true, baseUrl: "http://localhost:9/v1", defaultModel: null }];
+    unreachable = "Eigener Endpunkt ist nicht erreichbar. Läuft der Server?";
+    const user = await show(false);
+    expect(await screen.findByText(unreachable)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Adresse ändern" }));
+    expect(screen.getByLabelText<HTMLInputElement>("Adresse").value).toBe("http://localhost:9/v1");
+    await user.click(screen.getByRole("button", { name: "Abbrechen" }));
+    await user.click(screen.getByRole("button", { name: /^KI-Modell/ }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Adresse ändern" }));
+    expect(await screen.findByLabelText("Adresse")).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("shows the address form when the address is removed in the chat of the editor", async () => {
+    localStorage.setItem("l8editor:ai-profile", "custom");
+    profiles = [{ id: "custom", label: "Eigener Endpunkt", needsKey: false, ready: true, baseUrl: "http://localhost:9/v1", defaultModel: "m" }];
+    await show();
+    act(() => useAiProfileList.setState({ profiles: [{ ...profiles[0], ready: false, baseUrl: null }] }));
+    expect(await screen.findByLabelText("Adresse")).toBeTruthy();
+  });
+
+  it("talks about videos, not about issues, when it asks for an Anthropic key", async () => {
+    localStorage.setItem("l8editor:ai-profile", "anthropic");
+    profiles = [{ id: "anthropic", label: "Anthropic (API-Key)", needsKey: true, ready: false, baseUrl: null, defaultModel: "claude-sonnet-5-5" }];
+    await show(false);
+    expect(await screen.findByLabelText("Anthropic-API-Key")).toBeTruthy();
+    expect(screen.getByText(/baut Claude dein Video/)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/GitHub/);
+  });
+
+  it("asks once before a talk from this device goes to an online provider", async () => {
+    const { user, answer } = await sent("Eins");
+    act(() => answer.finish());
+    await waitFor(() => expect(state().run).toBeNull());
+    const id = state().activeThreadId ?? "";
+    act(() => useStudioStore.setState(({ threads }) => ({ threads: { ...threads, [id]: { ...threads[id], transcript: { ...threads[id].transcript, local: true }, answers: threads[id].answers.map((known) => ({ ...known, recipient: null })) } } })));
+    expect(screen.getByText(/^Dieses Gespräch blieb bisher auf deinem Gerät\. Soll jetzt alles an OpenAI \(ChatGPT\) gehen\?$/)).toBeTruthy();
+    await user.type(await field(), "Zwei{Enter}");
+    expect(studio.turns).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: "Ja, hier weiter" }));
+    expect(screen.queryByText(/blieb bisher auf deinem Gerät/)).toBeNull();
+    await user.type(await field(), "{Enter}");
+    await turn(2);
+  });
+
+  it("offers a way out for broken files and for a project file that is gone", async () => {
+    studio.broken.set("C:\\Roh\\weg.mp4", "missing");
+    const user = await show();
+    act(() => state().changeDraft({ files: ["C:\\Roh\\weg.mp4"] }));
+    await user.type(await field(), "Los{Enter}");
+    expect(await screen.findByText("„weg.mp4“ ist nicht mehr da.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Ohne diese Dateien senden" }));
+    const first = await turn(1);
+    act(() => first.finish());
+    await waitFor(() => expect(state().run).toBeNull());
+    const project = studio.path ?? "";
+    studio.path = "C:\\Anderes.ecproj";
+    studio.missing.add(project);
+    await user.type(await field(), "Weiter{Enter}");
+    expect(await screen.findByText(/ist nicht mehr da\. Vielleicht wurde sie umbenannt/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Letzte Version nehmen" })).toBeTruthy();
+    vi.mocked(open).mockResolvedValue("C:\\Videos\\Umbenannt.ecproj" as never);
+    await user.click(screen.getByRole("button", { name: "Datei wählen" }));
+    expect((await turn(2)).project).toBe("C:\\Videos\\Umbenannt.ecproj");
+  });
+
+  it("calls a stop a stop, also for screen readers and in the steps", async () => {
+    const { user, answer } = await sent("Eins");
+    act(() => answer.emit({ type: "message", message: { role: "assistant", content: [use("a", "look", {})] } }));
+    studio.holding.set("ai_cancel", new Promise(() => undefined));
+    await user.type(await field(), "{Escape}");
+    act(() => answer.finish({ error: "Anfrage abgebrochen.", messages: [{ role: "assistant", content: [use("a", "look", {})] }, { role: "user", content: [{ type: "tool_result", tool_use_id: "a", content: "Vom Nutzer abgebrochen.", is_error: true }] }] }));
+    await waitFor(() => expect(state().run).toBeNull());
+    expect(screen.getByText("Die Antwort ist gestoppt.")).toBeTruthy();
+    expect(screen.queryByText(/Antwort ist fertig|nicht geklappt/)).toBeNull();
+    await user.click(screen.getByRole("button", { name: /1 Schritt/ }));
+    expect(await screen.findByLabelText("Abgebrochen")).toBeTruthy();
   });
 });
 

@@ -34,7 +34,8 @@
 .studio-problem { border-color:transparent; background:var(--l8-danger-surface); color:var(--l8-danger); }
 .studio-problem[data-calm] { border-color:var(--l8-line); background:var(--l8-raised); color:var(--l8-ink-2); }
 .studio-problem p, .studio-speech p { margin:0; overflow-wrap:anywhere; }
-.studio-problem > div { display:flex; gap:6px; }
+.studio-problem p { white-space:pre-line; }
+.studio-problem > div { display:flex; flex-wrap:wrap; gap:6px; }
 .studio-problem [aria-disabled] { opacity:.6; pointer-events:none; }
 .studio-speech > svg { color:var(--l8-ink-3); }
 .studio-speech > [data-slot=progress] { width:120px; }

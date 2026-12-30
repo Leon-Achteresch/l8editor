@@ -1,7 +1,10 @@
 import { CircleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { activeThread } from "../lib/studio-active";
+import { asksBeforeSharing } from "../lib/studio-local-talk";
 import { useStudioStore } from "../lib/studio-store";
 import type { StudioProblemKind } from "../types/studio-problem";
+import { useMissingProject } from "./hooks/use-missing-project";
 import type { StudioProblemNoticeProps } from "./types/studio-chat-props";
 
 const HINTS: Partial<Record<StudioProblemKind, string>> = {
@@ -9,11 +12,13 @@ const HINTS: Partial<Record<StudioProblemKind, string>> = {
   interrupted: "Das Gespräch ist vollständig da, das Video steht auf der letzten Version.",
 };
 const RETRY: Partial<Record<StudioProblemKind, string>> = { save: "Erneut speichern", version: "Erneut speichern", interrupted: "Weitermachen" };
-const STARTS_OVER = new Set<StudioProblemKind>(["context", "local"]);
 
 export function StudioProblemNotice({ problem, progressed, queued, loginLabel, onLogin }: StudioProblemNoticeProps) {
   const retry = useStudioStore((state) => state.retry);
   const startOver = useStudioStore((state) => state.continueInNewThread);
+  const sendWithoutFiles = useStudioStore((state) => state.sendWithoutFiles);
+  const asks = useStudioStore((state) => asksBeforeSharing(state, activeThread(state)));
+  const missing = useMissingProject();
   const { kind, message } = problem;
   const label = RETRY[kind] ?? (kind === "answer" && progressed ? "Weitermachen" : "Erneut versuchen");
   const calm = kind === "interrupted";
@@ -22,9 +27,11 @@ export function StudioProblemNotice({ problem, progressed, queued, loginLabel, o
     <p>{message}{HINTS[kind] && <> {HINTS[kind]}</>}</p>
     <div>
       {kind === "login" && <Button size="sm" onClick={onLogin}>{loginLabel}</Button>}
-      {STARTS_OVER.has(kind)
-        ? <Button size="sm" onClick={startOver}>Neuer Chat</Button>
-        : <Button size="sm" variant={kind === "login" ? "ghost" : "secondary"} aria-disabled={queued || undefined} onClick={() => { if (!queued) retry(); }}>{queued ? "Kommt danach" : label}</Button>}
+      {kind === "import" && !queued && <Button size="sm" onClick={sendWithoutFiles}>Ohne diese Dateien senden</Button>}
+      {kind === "missing" && <Button size="sm" onClick={missing.choose}>Datei wählen</Button>}
+      {kind === "missing" && missing.goOn && <Button size="sm" variant="ghost" onClick={missing.goOn}>Letzte Version nehmen</Button>}
+      {kind === "context" && <Button size="sm" onClick={startOver}>Neuer Chat</Button>}
+      {kind !== "context" && kind !== "missing" && !(kind === "local" && asks) && <Button size="sm" variant={kind === "login" || kind === "import" ? "ghost" : "secondary"} aria-disabled={queued || undefined} onClick={() => { if (!queued) retry(); }}>{queued ? "Kommt danach" : label}</Button>}
     </div>
   </section>;
 }

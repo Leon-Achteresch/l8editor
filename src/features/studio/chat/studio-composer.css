@@ -24,6 +24,10 @@
 .studio-composer-send { display:flex; flex-shrink:0; gap:4px; margin-left:auto; padding-left:4px; }
 .studio-model-panel[data-slot=popover-content] { display:flex; flex-direction:column; gap:var(--l8-space-2); width:300px; padding:var(--l8-space-3); font-size:var(--l8-type-sm); }
 .studio-model-field { display:grid; grid-template-columns:88px minmax(0, 1fr); align-items:center; gap:var(--l8-space-2); color:var(--l8-ink-2); }
+.studio-model-address { justify-self:start; align-self:flex-start; margin-left:calc(88px + var(--l8-space-2)); }
+.studio-notice { flex-wrap:wrap; }
+.studio-notice > span:first-child { flex:1 1 200px; }
+.studio-notice-actions { display:flex; flex-wrap:wrap; gap:4px; }
 .studio-model-field > div { display:flex; gap:4px; min-width:0; }
 .studio-model-field [data-slot=select-trigger] { flex:1; width:100%; min-width:0; }
 

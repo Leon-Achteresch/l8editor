@@ -13,17 +13,28 @@ const RESUMED_LABELS: ReadonlyMap<string, string> = new Map([[RESTARTED_NOTE, "N
 export const LOST_IMAGE = "[Bild aus einer früheren Sitzung]";
 const UNANSWERED = "Der Nutzer beantwortet die Fragen nicht und schreibt stattdessen die folgende Nachricht.";
 const LOST_RESULT = "Unterbrochen, bevor ein Ergebnis kam.";
+export const BROKEN_OFF: ReadonlySet<string> = new Set([LOST_RESULT, "Vom Nutzer abgebrochen."]);
+const ORIGINAL = 0;
 const RESTORED = /^\[Hinweis von l8editor: Der Nutzer hat Version (\d+) zurückgeholt\./;
 
 export function restoredNote(version: number) {
   return `[Hinweis von l8editor: Der Nutzer hat Version ${version} zurückgeholt. Lies den Stand neu.]`;
 }
 
+export function versionName(version: number) {
+  return version === ORIGINAL ? "Ausgangsstand" : `Version ${version}`;
+}
+
+export function restoredVersion(text: string): number | null {
+  const number = RESTORED.exec(text)?.[1];
+  return number === undefined ? null : Number(number);
+}
+
 export function noteLabel(text: string): string | null {
   const resumed = RESUMED_LABELS.get(text);
   if (resumed) return resumed;
-  const restored = RESTORED.exec(text);
-  return restored ? `Version ${restored[1]} zurückgeholt` : NOTE_LABELS.get(text) ?? null;
+  const restored = restoredVersion(text);
+  return restored !== null ? `${versionName(restored)} zurückgeholt` : NOTE_LABELS.get(text) ?? null;
 }
 
 export function endsConversation(message: ChatMessage) {

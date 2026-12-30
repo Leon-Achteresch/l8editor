@@ -108,6 +108,14 @@ export interface StudioProblemNoticeProps {
   onLogin: () => void;
 }
 
+export interface StudioNoticeProps {
+  message: string;
+  action: string;
+  onAction: () => void;
+  other: string;
+  onOther: () => void;
+}
+
 export interface StudioEmptyStateProps {
   onPick: (text: string) => void;
 }

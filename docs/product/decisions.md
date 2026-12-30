@@ -188,6 +188,7 @@ Verworfen: eigene Werkzeuge je Wunsch; längere Anleitungen im Prompt (kosten be
 **DA24 · 2026-12-22 · Beim Anbieterwechsel bleibt das Gespräch stehen. Lief es ganz oder teilweise auf dem eigenen Gerät (Adresse `localhost`), sendet der Chat es nicht an einen anderen Anbieter, sondern bietet „Neues Gespräch“ an.**
 Grund: Der Verlauf geht mit jeder Anfrage mit. Wer Ollama oder LM Studio wählt, darf sich darauf verlassen, dass Inhalte auf dem Gerät bleiben (privacy.md).
 Verworfen: Chat bei jedem Wechsel leeren (verliert Gespräche ohne Grund); Verlauf stillschweigend weglassen (das Modell antwortet dann ohne Zusammenhang).
+Im KI-Studio (seit 2026-12-30): Es fragt einmal, statt nur einen neuen Chat anzubieten. Hat der Anbieter in diesem Chat schon geantwortet, geht es ohne Frage weiter.
 
 **DA25 · 2026-12-23 · Führungen: Das Werkzeug `show_steps` beschreibt Schritte aus Anker, Text und Ziel (`done`). Anker stehen in einer JSON-Datei (`src/features/guide/lib/guide-anchors.json`), die Oberfläche und Rust gemeinsam nutzen; Bedienelemente bekommen sie über `guideAnchor()`. Ob ein Schritt erledigt ist, entscheidet nur der Projektstand.**
 - Ablauf: `check.rs` prüft Anker, Ebenen, Zeiten, Werte und Reihenfolge, bevor die Karte erscheint. Passt etwas nicht, geht der Fehler zurück ans Modell, und die Antwort läuft weiter. „Mach du das“ führt dasselbe Ziel über `perform.rs` als einen Undo-Schritt aus; so können Text, Prüfung und Ausführung nicht auseinanderlaufen.

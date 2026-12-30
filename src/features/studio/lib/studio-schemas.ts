@@ -32,9 +32,11 @@ const queuedMessageSchema = z.object({
   queuedAt: z.number().default(0), call: z.string().nullable().default(null), reference: referenceSchema.nullable().default(null), text: z.string(), context: contextSchema, images: z.array(imageSchema), files: z.array(z.string()), plan: z.boolean(),
 });
 
+export const checkedMediaSchema = z.object({ path: z.string(), problem: z.enum(["missing", "empty", "damaged", "unsupported", "locked"]).nullable() });
+
 export const versionSchema = z.object({ id: z.string(), number: z.number(), createdAt: z.number(), end: z.number(), image: z.string().nullable() });
 
-const answerSchema = z.object({ end: z.number(), startedAt: z.number(), workedUntil: z.number().nullable(), finishedAt: z.number() });
+const answerSchema = z.object({ end: z.number(), startedAt: z.number(), workedUntil: z.number().nullable(), finishedAt: z.number(), recipient: z.string().nullable().optional() });
 
 export const studioEventSchema = z.union([turnEventSchema, z.object({ type: z.literal("progress"), text: z.string(), share: z.number() })]);
 

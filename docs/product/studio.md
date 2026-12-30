@@ -29,6 +29,10 @@ Es läuft immer nur eine Antwort, weil die Engine genau ein Projekt offen hat. N
 
 Nachrichten in der Warteschlange tragen ihren Zustand (`planned`, `running`, `stopped`, `failed`) und werden sofort gespeichert. Der Kontextblock entsteht erst, wenn die Nachricht läuft, damit Element- und Ebenen-Nummern stimmen. Fehlt eine Komposition oder Ebene, geht die Notiz mit einem Hinweis mit. „Jetzt senden“ stoppt die laufende Antwort, sichert ihren Stand als Version und startet dann die neue Nachricht. Während einer Antwort wird der Verlauf alle paar Sekunden gespeichert; nach einem Neustart steht der Chat auf „unterbrochen“ und lässt sich fortsetzen. Wechselt während einer Antwort das offene Projekt, hält das Studio sie an. „Stoppen“ hält nur an, was davor schon wartete. Während einer Tonaufnahme (`useRecordingStore`) startet keine Nachricht, Zurückholen und Varianten werden abgelehnt; danach geht es von selbst weiter. Neue Chats haben je Projekt einen eigenen Entwurf.
 
+Kann die App Dateien nicht lesen, importiert sie die guten, nennt jede andere mit Namen und Grund und bietet „Ohne diese Dateien senden“ an. Fehlt die Projektdatei, wählt der Nutzer sie neu (gilt für alle Chats des Projekts) oder macht mit der letzten Version als Variante weiter. Wird ein neues Video vor der ersten Antwort gestoppt, liegen Text und Dateien wieder unter „Neues Video“.
+
+Jede Antwort merkt sich ihren Empfänger (`answers[].recipient`, `null` = auf dem Gerät). Lief ein Teil des Gesprächs auf dem Gerät, fragt das Studio einmal, bevor ein Online-Anbieter es bekommt. Hat dieser Anbieter schon früher in diesem Chat geantwortet, fragt es nicht.
+
 Freigaben kommen wie bisher über `ai:confirm`. Läuft das Studio (`useAiActivityStore`), zeigt sie das Gespräch statt des Dialogs; Anfragen mit `origin: "mcp"` bleiben beim Dialog. `ask_user` ist eine Karte wie `draft_issue`: Der Aufruf beendet die Antwort ohne Ergebnis, die Antwort des Nutzers kommt als `tool_result` in der nächsten Nachricht.
 
 Kontextblock: erste Zeile `Studio-Kontext:`, darunter JSON vom Typ `StudioContext`. Die Oberfläche zeigt daraus Kärtchen und nie den Rohtext.

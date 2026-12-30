@@ -1,4 +1,4 @@
-import type { AiTarget } from "@/features/ai-chat/types/ai-profile";
+import type { StudioAiTarget } from "./studio-ai-target";
 import type { StudioNote } from "./studio-context";
 import type { StudioDraft } from "./studio-draft";
 import type { StudioProblem } from "./studio-problem";
@@ -24,7 +24,8 @@ export interface StudioData {
   run: StudioRun | null;
   approvals: StudioApprovalRequest[];
   problems: Readonly<Record<string, StudioProblem>>;
-  target: AiTarget | null;
+  target: StudioAiTarget | null;
+  shared: Readonly<Record<string, string | null>>;
   settings: StudioSettings;
   watching: boolean;
 }
@@ -37,6 +38,7 @@ export interface StudioThreadActions {
   renameThread: (id: string, title: string) => Promise<void>;
   archiveThread: (id: string, archived: boolean) => Promise<void>;
   deleteThread: (id: string) => Promise<void>;
+  moveProject: (from: string, to: string) => Promise<void>;
 }
 
 export interface StudioDraftActions {
@@ -47,7 +49,8 @@ export interface StudioDraftActions {
 }
 
 export interface StudioQueueActions {
-  setTarget: (target: AiTarget | null) => void;
+  setTarget: (target: StudioAiTarget | null) => void;
+  shareTalk: () => void;
   changeSettings: (patch: Partial<StudioSettings>) => void;
   send: () => boolean;
   editQueued: (id: string) => void;
@@ -62,6 +65,7 @@ export interface StudioQueueActions {
   dismissProblem: () => void;
   continueWithSpeech: () => void;
   continueInNewThread: () => void;
+  sendWithoutFiles: () => void;
 }
 
 export interface StudioVersionActions {

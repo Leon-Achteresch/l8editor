@@ -18,8 +18,9 @@ vi.mock("@tauri-apps/api/event", () => ({ emit: mocks.emit, listen: async (name:
 vi.mock("@tauri-apps/plugin-dialog", () => ({ message: vi.fn(), save: vi.fn(async () => null), open: vi.fn() }));
 vi.mock("@/lib/toast", () => ({ toast: Object.assign(mocks.toast, { error: mocks.toast, info: mocks.toast, success: mocks.toast, warning: mocks.toast }) }));
 
-const CODEX = { profile: "codex", model: "default", local: false } as const;
-const OLLAMA = { profile: "ollama", model: "qwen3:8b", local: true } as const;
+const CODEX = { profile: "codex", model: "default", local: false, recipient: "OpenAI (ChatGPT)" } as const;
+const CLAUDE = { profile: "claude", model: "sonnet", local: false, recipient: "Anthropic (Claude)" } as const;
+const OLLAMA = { profile: "ollama", model: "qwen3:8b", local: true, recipient: null } as const;
 
 let studio: FakeStudio;
 let store: typeof import("./studio-store").useStudioStore;
@@ -170,6 +171,44 @@ describe("stopping", () => {
     await idle();
     expect(studio.turns).toHaveLength(0);
     expect(state().draft.text).toBe("Zu früh");
+  });
+
+  it("gives text and files back to the new video when stopped during the import", async () => {
+    let release = () => undefined as void;
+    studio.holding.set("file.import", new Promise<void>((resolve) => { release = resolve; }));
+    state().changeDraft({ text: "Schneide das", files: ["C:\\Roh\\a.mp4", "C:\\Roh\\b.mp4"] });
+    state().send();
+    await waitFor(() => expect(studio.calls.some(([name]) => name === "file.import")).toBe(true));
+    const started = state().activeThreadId ?? "";
+    studio.threads.set("alt", storedThread({}));
+    state().stop();
+    await state().openThread("alt");
+    release();
+    await idle();
+    expect(state().activeThreadId).toBe("alt");
+    expect(state().threads[started]).toBeUndefined();
+    state().newThread();
+    expect(state().draft).toMatchObject({ text: "Schneide das", files: ["C:\\Roh\\a.mp4", "C:\\Roh\\b.mp4"], media: [] });
+    expect(state().newThreadProject).toBeNull();
+  });
+
+  it("keeps a chat whose project has no other chat, so its message can be found again", async () => {
+    studio.failing.set("file.import", "Kein Zugriff");
+    state().changeDraft({ text: "Schneide das", files: ["C:\\Roh\\a.mp4"] });
+    state().send();
+    await idle();
+    const id = state().activeThreadId ?? "";
+    studio.failing.clear();
+    let release = () => undefined as void;
+    studio.holding.set("project.summary", new Promise<void>((resolve) => { release = resolve; }));
+    state().retry();
+    await waitFor(() => expect(state().run?.phase).toBe("preparing"));
+    state().stop();
+    state().newThread();
+    release();
+    await idle();
+    await state().openThread(id);
+    expect(state().draft).toMatchObject({ text: "Schneide das", files: ["C:\\Roh\\a.mp4"] });
   });
 
   it("keeps the stopped request visible, saves its state and holds the queue", async () => {
@@ -543,7 +582,7 @@ describe("failures", () => {
     state().changeDraft({ text: "Schneide", files: ["C:\\a.mp4"] });
     state().send();
     await idle();
-    expect(state().problems[active()?.id ?? ""]).toMatchObject({ kind: "import", message: "Datei nicht lesbar" });
+    expect(state().problems[active()?.id ?? ""]).toMatchObject({ kind: "import", message: "„a.mp4“ konnte nicht gelesen werden." });
     expect(active()?.queue[0]).toMatchObject({ state: "failed", text: "Schneide", files: ["C:\\a.mp4"] });
     studio.failing.clear();
     state().retry();
@@ -552,6 +591,69 @@ describe("failures", () => {
     answer.finish();
     await idle();
     expect(state().failedThreadIds).toEqual([]);
+  });
+
+  it("names every file that did not work, keeps the good ones and sends without the others", async () => {
+    const lost = "C:\\Roh\\weg.mp4";
+    studio.broken = new Map([[lost, "missing"], ["C:\\Roh\\notiz.txt", "unsupported"], ["C:\\Roh\\leer.mp4", "empty"]]);
+    state().changeDraft({ text: "Schneide", files: [lost, "C:\\Roh\\gut.mp4", "C:\\Roh\\notiz.txt", "C:\\Roh\\leer.mp4"] });
+    state().send();
+    await idle();
+    expect(state().problems[active()?.id ?? ""]).toEqual({ kind: "import", message: [
+      "„weg.mp4“ ist nicht mehr da.", "„notiz.txt“ hat ein Format, das l8editor nicht kennt.", "„leer.mp4“ ist leer.",
+    ].join("\n") });
+    expect(active()?.queue[0]?.context.media.map((media) => media.name)).toEqual(["gut.mp4"]);
+    state().sendWithoutFiles();
+    const answer = await turn(1);
+    expect(readContext(texts(answer.messages)[0] ?? "")?.media.map((media) => media.name)).toEqual(["gut.mp4"]);
+    expect(state().problems[active()?.id ?? ""]).toBeUndefined();
+    answer.finish();
+    await idle();
+  });
+
+  it("says that the project file is gone and goes on with the file the user points to", async () => {
+    const project = "C:\\Videos\\Alt\\Alt.ecproj";
+    for (const id of ["alt", "zweiter"]) studio.threads.set(id, storedThread({ id, project }));
+    await state().loadProjects();
+    await state().openThread("alt");
+    studio.missing.add(project);
+    write("Mach weiter");
+    await idle();
+    expect(state().problems.alt).toEqual({ kind: "missing", message: "Die Projektdatei „Alt.ecproj“ ist nicht mehr da. Vielleicht wurde sie umbenannt oder verschoben." });
+    await state().moveProject(project, "C:\\Videos\\Neu\\Neu.ecproj");
+    expect(studio.calls.filter(([name]) => name === "studio_thread_update").map(([, args]) => args)).toEqual(["zweiter", "alt"].map((id) => ({ id, patch: { project: "C:\\Videos\\Neu\\Neu.ecproj" } })));
+    state().retry();
+    const answer = await turn(1);
+    expect(answer.project).toBe("C:\\Videos\\Neu\\Neu.ecproj");
+    answer.finish();
+    await idle();
+  });
+
+  it("goes on from the last version when the project file is gone and takes the message along", async () => {
+    const project = "C:\\Videos\\Alt\\Alt.ecproj";
+    studio.threads.set("alt", storedThread({ project, versions: [{ id: "v1", number: 1, createdAt: 1, end: 0, image: null }] }));
+    await state().loadProjects();
+    await state().openThread("alt");
+    studio.missing.add(project);
+    write("Mach weiter");
+    await idle();
+    await state().forkVersion("v1");
+    expect(state().activeThreadId).toBe("fork");
+    expect(state().draft.text).toBe("Mach weiter");
+    expect(state().threads.alt?.queue).toEqual([]);
+    expect(state().problems.alt).toBeUndefined();
+  });
+
+  it("shows the state before the first change as soon as the first version is kept", async () => {
+    studio.originals = [{ id: "v0", number: 0, createdAt: 1, end: 1, image: null }];
+    write("Los");
+    (await turn(1)).finish();
+    await idle();
+    expect(active()?.versions.map((version) => version.number)).toEqual([0, 1]);
+    write("Weiter");
+    (await turn(2)).finish();
+    await idle();
+    expect(active()?.versions.map((version) => version.number)).toEqual([0, 1, 2]);
   });
 
   it("reports a failed save, keeps the talk and saves again on demand", async () => {
@@ -603,6 +705,52 @@ describe("failures", () => {
     state().continueInNewThread();
     expect(state().activeThreadId).toBeNull();
     expect(state().draft.text).toBe("Wartet\n\nNeu");
+  });
+
+  it("sends a local talk to an online provider once the user agreed, and does not ask again", async () => {
+    state().setTarget(OLLAMA);
+    write("Geheim");
+    (await turn(1)).finish();
+    await idle();
+    state().setTarget(CODEX);
+    expect(write("Weiter")).toBe(false);
+    state().shareTalk();
+    expect(state().send()).toBe(true);
+    (await turn(2)).finish();
+    await idle();
+    expect(active()?.answers.map((answer) => answer.recipient)).toEqual([null, "OpenAI (ChatGPT)"]);
+    store.setState({ shared: {} });
+    expect(write("Noch etwas")).toBe(true);
+    (await turn(3)).finish();
+    await idle();
+    state().setTarget(CLAUDE);
+    expect(write("Und du?")).toBe(false);
+  });
+
+  it("goes back to the provider that began the talk without asking, but not after an answer that never came", async () => {
+    state().setTarget(CLAUDE);
+    write("Los");
+    (await turn(1)).finish();
+    await idle();
+    state().setTarget(OLLAMA);
+    write("Lokal weiter");
+    (await turn(2)).finish();
+    await idle();
+    state().setTarget(CLAUDE);
+    expect(write("Und zurück")).toBe(true);
+    (await turn(3)).finish();
+    await idle();
+    state().newThread();
+    state().setTarget(CODEX);
+    write("Zweites Video");
+    (await turn(4)).fail("Nicht erreichbar");
+    await idle();
+    state().setTarget(OLLAMA);
+    write("Dann lokal");
+    (await turn(5)).finish();
+    await idle();
+    state().setTarget(CODEX);
+    expect(write("Und jetzt?")).toBe(false);
   });
 });
 

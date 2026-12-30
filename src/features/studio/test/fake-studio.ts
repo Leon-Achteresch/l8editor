@@ -9,7 +9,7 @@ const CANCELLED: AgentTurn = { ...FINISHED, messages: [], error: "Anfrage abgebr
 
 export function createFakeStudio(): FakeStudio {
   return {
-    path: null, dirty: false, epoch: 1, items: [], layers: {}, turns: [], threads: new Map(), versions: [], current: null,
+    path: null, dirty: false, epoch: 1, items: [], layers: {}, turns: [], threads: new Map(), versions: [], current: null, originals: [], missing: new Set(), broken: new Map(),
     calls: [], failing: new Map(), holding: new Map(), dialog: "Speichern", confirm: null,
   };
 }
@@ -28,10 +28,15 @@ function replaceProject(studio: FakeStudio, path: string | null) {
 function engine(studio: FakeStudio, command: string, params: Record<string, unknown>) {
   if (command === "project.summary") return { path: studio.path, dirty: studio.dirty, undo: [], items: studio.items };
   if (command === "file.newProject") replaceProject(studio, null);
-  if (command === "file.open") replaceProject(studio, String(params.path));
+  if (command === "file.open") {
+    if (studio.missing.has(String(params.path))) throw `cannot read ${String(params.path)}: Das System kann die angegebene Datei nicht finden. (os error 2)`;
+    replaceProject(studio, String(params.path));
+  }
   if (command === "file.saveAs" || command === "file.save") { studio.path = String(params.path); studio.dirty = false; }
   if (command === "file.import") {
     const [path] = params.paths as string[];
+    const trouble = studio.broken.get(path);
+    if (trouble !== undefined) return { comps: [], items: [], errors: [`${path}: I/O error: ${trouble} (os error 2)`] };
     const id = studio.items.length + 1;
     studio.items = [...studio.items, { id, name: path.split(/[\\/]/).at(-1) ?? path, type: path.endsWith(".mp3") ? "Audio" : "Video", size: [1920, 1080], duration: 12 }];
     return { comps: [], items: [id], errors: [] };
@@ -72,7 +77,7 @@ export async function answerInvoke(studio: FakeStudio, command: string, args: Re
   if (command === "studio_thread_load") {
     const thread = studio.threads.get(String(args.id));
     if (!thread) throw "Diesen Chat gibt es nicht mehr.";
-    return structuredClone(thread);
+    return { ...structuredClone(thread), versions: [...studio.originals, ...thread.versions] };
   }
   if (command === "studio_thread_update") return { ...studio.threads.get(String(args.id)), ...(args.patch as object) };
   if (command === "studio_thread_delete") { studio.threads.delete(String(args.id)); return null; }
@@ -84,6 +89,13 @@ export async function answerInvoke(studio: FakeStudio, command: string, args: Re
     studio.current = version.id;
     return version;
   }
+  if (command === "studio_thread_fork") {
+    const source = studio.threads.get(String(args.thread));
+    const fork = { ...structuredClone(source), id: "fork", title: String(args.title), project: "C:\\Videos\\Variante.ecproj", queue: [], versions: [] } as unknown as StudioThread;
+    studio.threads.set(fork.id, fork);
+    return structuredClone(fork);
+  }
+  if (command === "studio_media_check") return (args.paths as string[]).map((path) => ({ path, problem: studio.broken.get(path) ?? null }));
   if (command === "studio_version_current") return studio.current;
   if (command === "studio_version_restore") studio.current = String(args.version);
   if (command === "studio_version_restore") return { id: "sicherung", number: 9, createdAt: 1, end: 2, image: null };

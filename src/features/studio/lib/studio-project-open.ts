@@ -1,5 +1,7 @@
 import { engineCall } from "@/editor/lib/engine";
 import { protectUnsavedProject } from "@/features/desktop/lib/project-safety";
+import { errorMessage } from "@/lib/error-message";
+import { fileName } from "@/lib/file-name";
 import { useRecordingStore } from "@/stores/recording-store";
 import { createStudioProject } from "./studio-client";
 import { announceEngineChange, readOpenProject } from "./studio-engine";
@@ -7,6 +9,7 @@ import { samePath } from "./studio-lists";
 import { StudioFailure } from "./studio-problems";
 
 const ACTION = "Projekt wechseln";
+const MISSING = /\(os error [23]\)/;
 const RECORDING = "Beende zuerst die Tonaufnahme.";
 
 async function startProject(title: string) {
@@ -27,6 +30,7 @@ export async function openStudioProject(project: string | null, title: string, s
     await engineCall("file.open", { path: project });
     return project;
   } catch (cause) {
+    if (project !== null && MISSING.test(errorMessage(cause, ""))) throw new StudioFailure("missing", null, `Die Projektdatei „${fileName(project)}“ ist nicht mehr da. Vielleicht wurde sie umbenannt oder verschoben.`);
     throw new StudioFailure("project", cause, project === null ? "Das Projekt konnte nicht angelegt werden." : "Das Projekt konnte nicht geöffnet werden.");
   } finally { await announceEngineChange(); }
 }

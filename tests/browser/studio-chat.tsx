@@ -61,7 +61,9 @@ threads.set(stored.id, stored);
 let speech = 0;
 const profile = (id: string, label: string, defaultModel: string | null) => ({ id, label, defaultModel, needsKey: id === "anthropic", ready: id === "codex" || id === "ollama", baseUrl: id === "ollama" ? "http://localhost:11434/v1" : null });
 const ENGINE: Record<string, (params: Record<string, unknown>) => unknown> = {
-  "project.summary": () => ({ path: useProjectStore.getState().path, dirty: false, activeComp: 1, items: [{ id: 1, name: "Hauptkomposition", type: "Composition" }, { id: 3, name: "theke-am-morgen.mp4", type: "Video", size: [3840, 2160], duration: 18.4 }, { id: 4, name: "herbst-loop.mp3", type: "Audio", duration: 94 }, { id: 5, name: "logo-café.png", type: "Image", size: [800, 800] }] }),
+  "project.summary": () => ({ path: state === "gone" ? "C:/Anderes.ecproj" : useProjectStore.getState().path, dirty: false, activeComp: 1, items: [{ id: 1, name: "Hauptkomposition", type: "Composition" }, { id: 3, name: "theke-am-morgen.mp4", type: "Video", size: [3840, 2160], duration: 18.4 }, { id: 4, name: "herbst-loop.mp3", type: "Audio", duration: 94 }, { id: 5, name: "logo-café.png", type: "Image", size: [800, 800] }] }),
+  "file.import": ({ paths }) => ({ comps: [], items: [], errors: [`${String(paths)}: I/O error (os error 2)`] }),
+  "file.open": ({ path }) => { throw `cannot read ${String(path)}: Das System kann die angegebene Datei nicht finden. (os error 2)`; },
   "comp.info": () => ({ duration: 21, layers: [{ id: 1, name: "Titel" }, { id: 2, name: "Untertitel" }, { id: 3, name: "Theke am Morgen" }] }),
   "item.metadata": () => ({ item: { hasAudio: true } }),
   "file.saveAs": ({ path }) => { useProjectStore.getState().setProject(String(path), 2); return null; },
@@ -69,14 +71,15 @@ const ENGINE: Record<string, (params: Record<string, unknown>) => unknown> = {
   "speech.model.download": () => { speech = 0.1; return null; },
 };
 const REPLIES: Record<string, (args: Record<string, never>) => unknown> = {
+  studio_thread_fork: () => structuredClone(stored),
   l8engine_call: ({ command, params }) => ENGINE[command]?.(params) ?? null,
   "plugin:event|listen": ({ event, handler }) => { if (event === "ai:confirm") confirmations.push(handler); return handler; },
   "plugin:dialog|open": () => ["C:/Roh/latte-art.mp4", "C:/Roh/außenansicht.jpg"],
   ai_agent: (args) => answer(args as never),
   ai_cancel: () => { cancel(); return null; },
   ai_confirm: () => true,
-  ai_profiles: () => [profile("codex", "ChatGPT (über Codex)", "default"), profile("anthropic", "Anthropic (API-Key)", "claude-sonnet-5-5"), profile("ollama", "Ollama", null)],
-  ai_models: () => ["default", "gpt-5.5", "gpt-5.5-mini"],
+  ai_profiles: () => [profile("codex", "ChatGPT (über Codex)", "default"), profile("anthropic", "Anthropic (API-Key)", "claude-sonnet-5-5"), profile("ollama", "Ollama", null), { id: "custom", label: "Eigener Endpunkt", defaultModel: null, needsKey: false, ready: true, baseUrl: "http://localhost:8000/v1" }],
+  ai_models: () => { if (state === "address") throw "Eigener Endpunkt ist nicht erreichbar. Läuft der Server?"; return ["default", "gpt-5.5", "gpt-5.5-mini"]; },
   ai_model_tools: () => "tools",
   ai_key_status: () => ({ set: false, last4: null }),
   ai_cli_status: () => state === "setup" ? { ready: false, hint: "Melde dich bei Codex an.", command: "codex login" } : state === "missing" ? { ready: false, hint: "ChatGPT läuft hier über Codex, ein Programm von OpenAI. Es fehlt auf diesem Rechner: Installiere es und melde dich darin mit deinem ChatGPT-Konto an. Oder wähle oben einen anderen Anbieter.", command: null } : { ready: true, hint: null, command: null },
@@ -87,6 +90,7 @@ const REPLIES: Record<string, (args: Record<string, never>) => unknown> = {
   studio_thread_save: () => { if (state === "full") throw "Der Datenträger ist voll."; return null; },
   studio_version_create: ({ end }) => ({ id: `v-${String(end)}`, number: 3, createdAt: Date.now(), end, image: stored.versions[0]?.image ?? null }),
   studio_version_restore: () => stored.versions.at(-1),
+  studio_media_check: ({ paths }) => (paths as string[]).map((path) => ({ path, problem: path.endsWith(".txt") ? "unsupported" : path.endsWith(".jpg") ? "empty" : "missing" })),
   studio_version_current: () => state === "edited" ? null : useStudioStore.getState().threads[stored.id]?.versions.at(-1)?.id ?? null,
   studio_styles: () => studioStyles(),
   studio_style_save: ({ style }) => style,
@@ -100,12 +104,12 @@ Object.defineProperty(window, "__TAURI_INTERNALS__", { value: { metadata: { curr
 useProjectStore.setState({ path: PROJECT, epoch: 1 });
 
 const store = useStudioStore.getState();
-const NEW = new Set(["empty", "setup", "missing", "notice", "locked", "chips"]);
+const NEW = new Set(["address", "empty", "setup", "missing", "notice", "locked", "chips"]);
 if (!NEW.has(state)) void store.openThread(stored.id).then(() => {
   const start = () => {
     if (!useStudioStore.getState().target) { setTimeout(start, 50); return; }
     if (["finished", "edited", "long", "interrupted", "local"].includes(state)) return;
-    store.changeDraft({ text: state === "question" ? "Bau noch einen Abspann." : "Mach daraus ein schnelles Reel im Takt der Musik, mit Untertiteln." });
+    store.changeDraft({ files: state === "broken" ? ["C:/Roh/interview-teil-1.mp4", "C:/Roh/notizen.txt", "C:/Roh/außenansicht.jpg"] : [], text: state === "question" ? "Bau noch einen Abspann." : "Mach daraus ein schnelles Reel im Takt der Musik, mit Untertiteln." });
     store.send();
     if (state === "queue") for (const text of ["Danach bitte dieselbe Fassung in 16:9 anlegen", "Den Titel oben links statt mittig", "Exportieren"]) { store.changeDraft({ text, files: text.startsWith("Den") ? ["C:/Roh/logo.png"] : [] }); store.send(); }
   };
