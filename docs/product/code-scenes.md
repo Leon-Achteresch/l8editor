@@ -74,6 +74,8 @@ Nachrichten über den `MessagePort` (Typen in `src/features/studio/stage/types/s
 - Eigene CSP der Startseite: kein Netz außer `l8scene`, kein Formular, kein Fenster, kein eingebetteter Rahmen.
 - Der Rahmen hat keine eigene Herkunft (`sandbox="allow-scripts"`), sieht weder App noch Speicher und
   darf keinen Tauri-Befehl aufrufen. Ein Test belegt das in der echten App.
+- Auf dem Mac bremst das System verdeckte Fenster stark. Solange ein Auftrag läuft, spielt die App dort
+  deshalb einen kaum hörbaren Ton (`keep-awake.ts`) und schließt ihn danach immer.
 - Meldet sich eine Szene 90 s nicht, wird der Rahmen entfernt und die KI bekommt eine Fehlermeldung.
 - Die Laufzeit lädt nie etwas aus dem Internet. `TTFLoader` aus three.js ist verboten: er holt
   opentype.js von einem CDN. Schriften liest das mitgelieferte Paket `opentype.js`.

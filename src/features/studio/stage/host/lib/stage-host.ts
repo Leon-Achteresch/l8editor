@@ -1,6 +1,7 @@
 import { errorMessage } from "@/lib/error-message";
 import type { OpenStage, StageBackend, StageHost, StageOpener, StageTalk } from "../types/stage-host";
 import { driveStage } from "./drive-stage";
+import { keepAwake } from "./keep-awake";
 import { StageFailure } from "./stage-failure";
 import { StageStopped } from "./stage-stopped";
 import { talkToStage } from "./stage-talk";
@@ -14,6 +15,7 @@ export function createStageHost(backend: StageBackend, open: StageOpener): Stage
   async function render(id: string, signal: AbortSignal, log: string[]) {
     let stage: OpenStage | null = null;
     let talk: StageTalk | null = null;
+    const sleepAgain = keepAwake();
     try {
       const job = await backend.job(id);
       if (signal.aborted) throw new StageStopped();
@@ -24,6 +26,7 @@ export function createStageHost(backend: StageBackend, open: StageOpener): Stage
     } finally {
       talk?.close();
       stage?.close();
+      sleepAgain();
     }
   }
 

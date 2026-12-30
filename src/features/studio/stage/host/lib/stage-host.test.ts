@@ -6,6 +6,9 @@ import { previewSize } from "./drive-stage";
 import { createStageHost } from "./stage-host";
 import { HUNG, QUIET_TICK_MS, QUIET_TICKS } from "./stage-talk";
 
+const awake = vi.hoisted(() => ({ now: 0 }));
+vi.mock("./keep-awake", () => ({ keepAwake: () => { awake.now += 1; return () => { awake.now -= 1; }; } }));
+
 const JOB: StageJob = { id: "a", kind: "render", code: "", width: 2, height: 2, fps: 4, duration: 1, transparent: false, samples: 4, indexes: null, media: [], fonts: [], camera: null };
 const pixels = (width = 2, height = 2) => new ArrayBuffer(width * height * 4);
 const flush = () => vi.advanceTimersByTimeAsync(0);
@@ -48,8 +51,11 @@ function setUp(runtime: Runtime, job: Partial<StageJob> = {}) {
   return { host, backend, events, done, open };
 }
 
-beforeEach(() => { vi.useFakeTimers(); });
-afterEach(() => { vi.useRealTimers(); });
+beforeEach(() => { vi.useFakeTimers(); Object.assign(awake, { now: 0 }); });
+afterEach(() => {
+  vi.useRealTimers();
+  expect(awake.now).toBe(0);
+});
 
 describe("stage host", () => {
   it("sends the frames in order and asks for exactly one ahead", async () => {
@@ -134,12 +140,28 @@ describe("stage host", () => {
     expect(open.now).toBe(0);
   });
 
+  it("lets a hidden window take its time as long as frames still come", async () => {
+    const pace = QUIET_TICK_MS * QUIET_TICKS - 1_000;
+    let free = 0;
+    const { host, done, events } = setUp((request, reply) => {
+      if (request.type !== "frame") { honest(4)(request, reply); return; }
+      free = Math.max(free, Date.now()) + pace;
+      setTimeout(() => honest(4)(request, reply), free - Date.now());
+    });
+    const finished = host.run("a");
+    await vi.advanceTimersByTimeAsync(pace * 8);
+    await finished;
+    expect(events.filter((event) => event.startsWith("sent"))).toHaveLength(4);
+    expect(done.get("a")).toEqual({ log: [] });
+  });
+
   it("removes the frame at once when a job is cancelled and says nothing more", async () => {
     const { host, backend, done, open } = setUp(honest(3));
     vi.mocked(backend.frame).mockImplementation(() => new Promise(() => undefined));
     const finished = host.run("a");
     await flush();
     expect(open.now).toBe(1);
+    expect(awake.now).toBe(1);
     host.cancel("a");
     await finished;
     expect(open.now).toBe(0);
