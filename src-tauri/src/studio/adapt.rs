@@ -1,4 +1,4 @@
-use crate::agent_tools::{command_of, unpacked};
+use crate::agent_tools::{COMMAND_TOOLS, command_of, unpacked};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 
@@ -72,7 +72,7 @@ fn step(given: &Value) -> Step {
 }
 
 pub fn steps_in(name: &str, input: &Value) -> Option<Value> {
-    if name == COMMAND_BATCH { Some(input.clone()) } else { (command_of(input) == Some(ENGINE_BATCH)).then(|| unpacked(input.get("params"))) }
+    if name == COMMAND_BATCH { Some(input.clone()) } else { (COMMAND_TOOLS.contains(&name) && command_of(input) == Some(ENGINE_BATCH)).then(|| unpacked(input.get("params"))) }
 }
 
 pub fn batch(input: &Value) -> Value {
