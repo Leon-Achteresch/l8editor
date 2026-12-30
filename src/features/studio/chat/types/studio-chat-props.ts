@@ -82,6 +82,11 @@ export interface StudioWorkLogProps {
   duration: number | null;
 }
 
+export interface StudioSceneFaultProps {
+  text: string;
+  running: boolean;
+}
+
 export interface StudioWorkStepProps {
   entry: StudioWorkStepEntry;
   running: boolean;

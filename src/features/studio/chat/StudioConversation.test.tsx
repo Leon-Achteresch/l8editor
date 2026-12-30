@@ -332,6 +332,25 @@ describe("getting unstuck", () => {
     expect((await turn(2)).project).toBe("C:\\Videos\\Umbenannt.ecproj");
   });
 
+  it("keeps an error in scene code quiet while the AI repairs it, with the details behind the fold", async () => {
+    const { user, answer } = await sent("Eins");
+    const fault = "Fehler im Szenencode, Zeile 2: title is not defined\n2 | title.show()\nBerichtige die Stelle mit edits.";
+    act(() => {
+      answer.emit({ type: "message", message: { role: "assistant", content: [use("a", "code_scene", { action: "preview", scene: "Auftakt" })] } });
+      answer.emit({ type: "result", result: { type: "tool_result", tool_use_id: "a", content: fault, is_error: true } });
+    });
+    const line = await screen.findByRole("button", { name: /Fehler im Code, wird berichtigt/ });
+    expect(screen.queryByText(/title is not defined/)).toBeNull();
+    expect(screen.queryByLabelText("Nicht geklappt")).toBeNull();
+    await user.click(line);
+    expect(await screen.findByText(/title is not defined/)).toBeTruthy();
+    act(() => {
+      answer.emit({ type: "message", message: { role: "assistant", content: [use("b", "code_scene", { action: "render", scene: "Auftakt" })] } });
+      answer.emit({ type: "result", result: { type: "tool_result", tool_use_id: "b", content: "Auf dem Datenträger des Projekts ist zu wenig Platz.", is_error: true } });
+    });
+    expect(await screen.findByText(/zu wenig Platz/)).toBeTruthy();
+  });
+
   it("calls a stop a stop, also for screen readers and in the steps", async () => {
     const { user, answer } = await sent("Eins");
     act(() => answer.emit({ type: "message", message: { role: "assistant", content: [use("a", "look", {})] } }));
