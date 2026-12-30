@@ -262,3 +262,34 @@ fn impossible_requests_say_what_to_change() {
     assert!(front.lab.tool("code_scene", json!({"action": "loeschen"})).unwrap_err().contains("guide, preview, read, render"));
     assert!(front.jobs.lock().unwrap().is_empty());
 }
+
+fn filmed(front: &Front) -> Value {
+    let folder = front.lab.videos.path();
+    let (pattern, clip) = (folder.join("Muster.png"), folder.join("Schwenk.mp4"));
+    let shade = |x: u32, y: u32| (((x / 14).wrapping_mul(73) ^ (y / 14).wrapping_mul(151)).wrapping_mul(2_654_435_761) >> 24) as u8;
+    image::RgbImage::from_fn(640, 360, |x, y| image::Rgb([shade(x, y); 3])).save(&pattern).unwrap();
+    let mut backend = l8engine_automation::Backend::headless(l8engine_host::session());
+    let mut run = |command: &str, input: Value| backend.exec(command, input).unwrap();
+    run("comp.new", json!({"name": "Schwenk", "width": 320, "height": 180, "duration": 2, "frameRate": 30}));
+    let item = run("file.import", json!({"paths": [pattern]}))["items"][0].clone();
+    let layer = run("layer.addItem", json!({"item": item, "time": 0}))["layer"].clone();
+    for (time, position) in [(0, [120, 80]), (2, [200, 100])] {
+        run("prop.addKey", json!({"layer": layer, "path": "transform/position", "value": position, "time": time}));
+    }
+    run("renderQueue.export", json!({"outputs": [{"format": "h264", "output": clip}], "wait": true}));
+    front.lab.call("file.import", json!({"paths": [clip]}))["items"][0].clone()
+}
+
+#[test]
+fn a_scene_takes_over_the_camera_of_a_video() {
+    let front = Front::new();
+    let item = filmed(&front);
+    front.scene("preview", json!({"code": CODE, "duration": 1, "times": [0], "transparent": true, "camera": {"item": item, "from": 0.5}})).unwrap();
+    let camera = front.last_job().camera.unwrap();
+    for part in ["fov", "position", "quaternion"] {
+        assert_eq!(camera[part].as_array().unwrap().len(), 30, "{part}");
+    }
+    let still = front.lab.call("file.import", json!({"paths": [front.lab.videos.path().join("Muster.png")]}))["items"][0].clone();
+    let error = front.scene("preview", json!({"code": CODE, "duration": 1, "times": [0], "camera": {"item": still}})).unwrap_err();
+    assert!(error.contains("nur bei Videos"), "{error}");
+}
