@@ -108,6 +108,7 @@ Zusätzlich zu den Werkzeugen des KI-Chats, aber ohne dessen Karten `draft_issue
 | `check_video` | prüft Text außerhalb des sicheren Bereichs, zu kurze Lesezeit, leere oder schwarze Stellen, Pegel, Lücken |
 | `export_video` | MP4 in den Ordner `Export` neben dem Projekt schreiben |
 | `save_style` | aktuellen Look als Stil speichern |
+| `code_scene` | Einstellung als Code ansehen, rechnen und als Video einsetzen, siehe [code-scenes.md](code-scenes.md) |
 | `tasks` | Aufgabenliste im Chat zeigen und abhaken |
 | `ask_user` | Karte mit höchstens drei Fragen und Antworten zum Anklicken |
 
