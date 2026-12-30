@@ -6,4 +6,5 @@
 .studio-chat-pane > header > .studio-thread-state:not([data-state]) { display:none; }
 .studio-chat-pane[data-pane=active] > header { box-shadow:inset 0 -1px var(--l8-accent); color:var(--l8-ink); font-weight:var(--l8-weight-medium); }
 .studio-chat-pane[data-pane=beside] .studio-composer { opacity:.72; transition:opacity var(--l8-duration-fast) var(--l8-ease-out); }
+.studio-chat-pane[inert] { opacity:.5; }
 .studio-chat-pane[data-pane=beside]:hover .studio-composer { opacity:1; }

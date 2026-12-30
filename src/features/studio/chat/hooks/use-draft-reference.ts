@@ -16,8 +16,8 @@ export function useDraftReference(): ReferenceController {
   useEffect(() => {
     if (!video) return;
     const sheet = sentSheet(video, wish);
-    change({ reference: { text: referenceText(video, wish), image: sheet ? { type: "image", media_type: sheet.mediaType, data: sheet.data } : null } });
-  }, [video, wish, change]);
+    change({ reference: { text: referenceText(video, wish), image: sheet ? { type: "image", media_type: sheet.mediaType, data: sheet.data } : null } }, key);
+  }, [video, wish, change, key]);
   useEffect(() => { if (!kept) forget(); }, [kept]);
-  return { ...reference, clear: () => { reference.clear(); change({ reference: null }); } };
+  return { ...reference, clear: () => { reference.clear(); change({ reference: null }, key); } };
 }

@@ -53,10 +53,10 @@ export interface StudioThreadActions {
 }
 
 export interface StudioDraftActions {
-  changeDraft: (patch: Partial<StudioDraft>) => void;
-  addNote: (note: StudioNote) => void;
-  updateNote: (note: StudioNote) => void;
-  removeNote: (id: string) => void;
+  changeDraft: (patch: Partial<StudioDraft> | ((draft: StudioDraft) => Partial<StudioDraft>), chat?: string) => void;
+  addNote: (note: StudioNote, chat?: string) => void;
+  updateNote: (note: StudioNote, chat?: string) => void;
+  removeNote: (id: string, chat?: string) => void;
 }
 
 export interface StudioQueueActions {
@@ -68,14 +68,14 @@ export interface StudioQueueActions {
   removeQueued: (id: string) => void;
   moveQueued: (id: string, by: number) => void;
   sendNow: (id: string) => void;
-  resumeQueue: () => void;
+  resumeQueue: (thread?: string) => void;
   stop: () => void;
   stopThread: (id: string) => Promise<void>;
   retry: () => void;
   answerCard: (call: string, content: string) => void;
   answerApproval: (id: string, approve: boolean) => void;
   dismissProblem: () => void;
-  continueWithSpeech: () => void;
+  continueWithSpeech: (thread: string) => void;
   continueInNewThread: () => void;
   sendWithoutFiles: () => void;
 }

@@ -7,6 +7,7 @@ export interface NoteRange {
 }
 
 export interface EditedNote {
+  chat: string;
   note: StudioNote;
   known: boolean;
 }

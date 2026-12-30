@@ -14,11 +14,10 @@ export function usePastedImages() {
     event.preventDefault();
     const key = draftKey(useStudioStore.getState());
     Promise.all(files.map(imageBlock)).then((blocks) => {
-      const now = useStudioStore.getState();
-      if (draftKey(now) !== key) return;
-      const images = [...now.draft.images, ...blocks];
-      if (images.length > MAX_IMAGES) toast.info(`Höchstens ${MAX_IMAGES} Bilder je Nachricht.`);
-      change({ images: images.slice(0, MAX_IMAGES) });
+      change(({ images }) => {
+        if (images.length + blocks.length > MAX_IMAGES) toast.info(`Höchstens ${MAX_IMAGES} Bilder je Nachricht.`);
+        return { images: [...images, ...blocks].slice(0, MAX_IMAGES) };
+      }, key);
     }).catch((cause: unknown) => {
       console.error("Das Bild konnte nicht eingefügt werden.", cause);
       toast.error("Das Bild konnte nicht eingefügt werden.");

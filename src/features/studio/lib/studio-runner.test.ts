@@ -1026,8 +1026,11 @@ describe("restart and questions", () => {
     asked.emit({ type: "message", message: { role: "assistant", content: [{ type: "tool_use", id: "frage", name: "ask_user", input: { questions: [] } }] } });
     asked.finish({ messages: [{ role: "assistant", content: [{ type: "tool_use", id: "frage", name: "ask_user", input: { questions: [] } }] }] });
     await idle();
-    state().continueWithSpeech();
+    const id = state().activeThreadId ?? "";
+    state().newThread();
+    state().continueWithSpeech(id);
     const resumed = await turn(2);
+    expect(resumed.studio.thread).toBe(id);
     expect(texts(resumed.messages).at(-1)).toBe(SPEECH_NOTE);
     expect(resumed.messages.at(-1)?.content[0]).toMatchObject({ type: "tool_result", tool_use_id: "frage" });
     resumed.finish();

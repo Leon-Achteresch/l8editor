@@ -7,7 +7,7 @@ const openThread = vi.fn(async (id: string) => { useStudioStore.setState({ activ
 
 beforeEach(() => {
   openThread.mockClear();
-  showStudio([sampleProject("Film", FILM, [sampleThread("alt", FILM, 50), sampleThread("neu", FILM, 5), sampleThread("weg", FILM, 1, { archived: true })]), sampleProject("Intro", INTRO, [])]);
+  showStudio([sampleProject("Film", FILM, [sampleThread("alt", FILM, 50), sampleThread("neu", FILM, 5), sampleThread("weg", FILM, 1, { archived: true }), sampleThread("kind", FILM, 0, { parent: { thread: "neu", call: "ruf" } })]), sampleProject("Intro", INTRO, [])]);
   useStudioStore.setState({ openThread });
 });
 

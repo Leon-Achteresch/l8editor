@@ -18,7 +18,7 @@ export function StudioQueue({ messages, blocked }: StudioQueueProps) {
   const failed = messages.every((message) => message.state === "failed");
   const title = held ? "Warteschlange angehalten" : failed ? "Nicht gesendet" : blocked ?? "Kommt danach";
   return <m.section {...reveal} className="studio-queue" aria-label="Warteschlange">
-    <header><span role="status">{title}</span>{held && <Button size="xs" variant="ghost" onClick={resume}><Play aria-hidden="true" />Fortsetzen</Button>}</header>
+    <header><span role="status">{title}</span>{held && <Button size="xs" variant="ghost" onClick={() => resume()}><Play aria-hidden="true" />Fortsetzen</Button>}</header>
     <ol ref={list} onPointerMove={onPointerMove}>{messages.map((message, index) => <StudioQueueRow key={message.id} message={message} position={index + 1} count={messages.length} running={running} onGrab={grab} />)}</ol>
   </m.section>;
 }

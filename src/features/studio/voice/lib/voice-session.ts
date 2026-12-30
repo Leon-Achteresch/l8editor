@@ -131,8 +131,8 @@ export function cancelVoice(chat = activeChat()) {
   if (phase === "recognising") stopDictation(session.id);
 }
 
-export function recogniseAgain() {
-  const session = sessions.get(activeChat());
+export function recogniseAgain(chat = activeChat()) {
+  const session = sessions.get(chat);
   if (!session?.wav) return;
   session.id = crypto.randomUUID();
   void recognise(session, session.wav);

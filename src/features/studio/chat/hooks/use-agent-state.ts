@@ -1,6 +1,7 @@
 import { activeApproval } from "../../lib/studio-active";
 import { findMeta } from "../../lib/studio-lists";
 import { endsConversation } from "../../lib/studio-messages";
+import { runOf } from "../../lib/studio-runs";
 import { useStudioStore } from "../../lib/studio-store";
 import { latestPicture } from "../lib/latest-picture";
 import { runLabel } from "../lib/run-label";
@@ -16,7 +17,7 @@ function firstLine(text: string) {
 export function useAgentState({ child, title, text, seconds, error, stopped: halted }: StudioAgentTask, parentRuns: boolean): StudioAgentLook {
   const meta = useStudioStore((state) => child === null ? undefined : findMeta(state.projects, child));
   const thread = useStudioStore((state) => child === null ? undefined : state.threads[child]);
-  const run = useStudioStore((state) => child === null ? undefined : state.background[child]);
+  const run = useStudioStore((state) => runOf(state, child));
   const problem = useStudioStore((state) => child === null ? undefined : state.problems[child]?.message) ?? error;
   const asks = useStudioStore((state) => child !== null && activeApproval({ ...state, activeThreadId: child }) !== undefined);
   const elapsed = useElapsed(run?.startedAt ?? null);

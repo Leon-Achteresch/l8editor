@@ -335,6 +335,24 @@ it("opens the project once per chosen chat, however fast the engine answers", as
   expect(await screen.findByRole("region", { name: "Kompositionsvorschau" })).toBeTruthy();
 });
 
+it("opens the project of the chat beside when it takes the focus, but not while the AI works", async () => {
+  editorState.execute.mockImplementation(async (command, params) => { if (command === "file.open") openInEngine(params.path); return true; });
+  await openStudio();
+  chooseChat(/^Chat schnitt/);
+  await settle();
+  const before = opened().length;
+  await act(async () => { await useStudioStore.getState().openBeside("logo"); });
+  expect(opened()).toHaveLength(before);
+  act(() => useStudioStore.setState({ run: sampleRun("schnitt") }));
+  act(() => useStudioStore.getState().focusBeside());
+  await settle();
+  expect(opened()).toHaveLength(before);
+  act(() => { useStudioStore.setState({ run: null }); useStudioStore.getState().focusBeside(); });
+  await settle();
+  act(() => useStudioStore.getState().focusBeside());
+  await waitFor(() => expect(opened().slice(before)).toEqual([INTRO]));
+});
+
 it("keeps the last choice when chats are chosen faster than their projects open", async () => {
   const waiting: (() => void)[] = [];
   editorState.execute.mockImplementation((command, params) => command === "file.open"

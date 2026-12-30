@@ -1,8 +1,9 @@
 import { X } from "lucide-react";
 import type { SyntheticEvent } from "react";
+import { useRecordingStore } from "@/stores/recording-store";
 import { IconButton } from "@/components/interaction/IconButton";
 import { useStudioStore } from "../lib/studio-store";
-import { mayLeaveWorkspace, recordingBlocks } from "../shell/lib/leave-workspace";
+import { recordingBlocks } from "../shell/lib/leave-workspace";
 import { threadHeading } from "../shell/lib/thread-heading";
 import { threadState } from "../shell/lib/thread-state";
 import { StudioThreadTitle } from "../shell/StudioThreadTitle";
@@ -16,19 +17,21 @@ export function StudioChatPane({ pane, split, children }: StudioChatPaneProps) {
   const project = useStudioStore((state) => beside ? state.beside?.project ?? null : state.newThreadProject);
   const title = useStudioStore((state) => threadHeading({ ...state, activeThreadId: id, newThreadProject: project }).title);
   const mark = useStudioStore((state) => id === null ? null : threadState({ id, unread: false }, state));
+  const locked = useRecordingStore((state) => state.recording) && beside;
   const { focusBeside, closeBeside } = useStudioStore.getState();
-  const takeFocus = (event: SyntheticEvent) => {
+  const takeFocus = ({ currentTarget }: SyntheticEvent) => {
     if (!beside) return;
-    if (recordingBlocks()) { event.preventDefault(); event.stopPropagation(); return; }
-    void mayLeaveWorkspace();
+    const { activeElement } = document;
+    if (activeElement instanceof HTMLElement && !currentTarget.contains(activeElement)) activeElement.blur();
     focusBeside();
   };
   const close = () => {
+    if (!beside && recordingBlocks()) return;
     if (!beside) focusBeside();
     closeBeside();
   };
   return <StudioPaneContext value={pane}>
-    <section className="studio-chat-pane" data-pane={split ? pane : undefined} aria-label={split ? `Chat ${title}` : undefined} onPointerDownCapture={takeFocus} onFocusCapture={takeFocus}>
+    <section className="studio-chat-pane" data-pane={split ? pane : undefined} aria-label={split ? `Chat ${title}` : undefined} inert={locked} onPointerDownCapture={takeFocus} onFocusCapture={takeFocus}>
       {split && <header>
         <StudioThreadState state={mark} />
         <StudioThreadTitle withProject={false} />

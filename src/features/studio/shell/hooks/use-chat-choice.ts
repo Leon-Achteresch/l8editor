@@ -56,6 +56,8 @@ export function useChatChoice(workspace: EditorWorkspaceState): ChatChoice {
     if (built && activeThreadId !== null && state.problems[activeThreadId] === undefined) choice.openChosenProject(activeThreadId);
     const variant = activeThreadId !== null && previous.activeThreadId !== null && activeThreadId !== previous.activeThreadId && !findMeta(previous.projects, activeThreadId);
     if (variant) choice.openChosenProject(activeThreadId);
+    const focused = activeThreadId !== previous.activeThreadId && previous.beside !== null && previous.beside.thread === activeThreadId;
+    if (focused && activeThreadId !== null) void mayLeaveWorkspace().then((allowed) => { if (allowed && useStudioStore.getState().activeThreadId === activeThreadId) choice.openChosenProject(activeThreadId); });
   }), [choice]);
   return choice;
 }

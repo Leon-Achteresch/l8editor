@@ -31,8 +31,7 @@ export function StudioChats() {
     return () => setWatching(false);
   }, [setWatching, visible]);
   const over = useFileDrop(visible, (paths) => {
-    const { files } = useStudioStore.getState().draft;
-    changeDraft({ files: [...new Set([...files, ...paths])] });
+    changeDraft(({ files }) => ({ files: [...new Set([...files, ...paths])] }));
     focusComposer();
   });
   return <div className="studio-chats" data-studio-drop={visible ? "on" : "off"}>

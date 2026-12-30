@@ -41,10 +41,10 @@ export function StudioComposer({ provider, input, onManageStyles }: StudioCompos
   };
   const speakingIn = useVoiceComposer({ input, onSend: submit });
   const chooseFiles = async () => {
+    const chat = draftKey(useStudioStore.getState());
     try {
       const paths = await open({ title: "Dateien anhängen", multiple: true, directory: false });
-      const { files } = useStudioStore.getState().draft;
-      if (paths?.length) change({ files: [...new Set([...files, ...paths])] });
+      if (paths?.length) change(({ files }) => ({ files: [...new Set([...files, ...paths])] }), chat);
     } catch (cause) { toast.error(errorMessage(cause, "Die Dateiauswahl ließ sich nicht öffnen.")); }
     input.current?.focus();
   };

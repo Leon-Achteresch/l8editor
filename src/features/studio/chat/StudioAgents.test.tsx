@@ -38,6 +38,14 @@ it("shows what each subagent does, opens it, puts it beside and stops only the r
   expect(useStudioStore.getState().openThread).toHaveBeenCalledExactlyOnceWith("eins");
 });
 
+it("shows a subagent at work again when the user writes on in its chat", async () => {
+  useStudioStore.setState({ background: {}, run: sampleRun("eins", { startedAt: Date.now() }) });
+  render(<StudioAgents call={CALL} result={undefined} running={false} />);
+  expect(row("Eröffnung, Arbeitet")).toBeTruthy();
+  await userEvent.setup().click(screen.getByRole("button", { name: "Eröffnung stoppen" }));
+  expect(useStudioStore.getState().stopThread).toHaveBeenCalledExactlyOnceWith("eins");
+});
+
 it("says when a subagent waits for a permission, and when it failed", () => {
   render(<StudioAgents call={CALL} result={undefined} running />);
   act(() => useStudioStore.setState({ approvals: [{ request: { id: "f", tool: "font", args: {}, expires_in_ms: 1 }, thread: "zwei", expiresAt: 1 }] }));

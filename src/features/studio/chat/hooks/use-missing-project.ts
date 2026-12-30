@@ -18,8 +18,8 @@ export function useMissingProject() {
       const path = await open({ title: "Projektdatei wählen", filters: [{ name: "L8 Projekt", extensions: [...PROJECT_EXTENSIONS] }], multiple: false, directory: false });
       if (!path) return;
       await moveProject(missing.project, path);
-      const now = activeThread(useStudioStore.getState());
-      if (now?.id === missing.id && now.queue.length > 0) useStudioStore.getState().resumeQueue();
+      const { threads, resumeQueue } = useStudioStore.getState();
+      if (threads[missing.id]?.queue.length) resumeQueue(missing.id);
     } catch (cause) { toast.error(errorMessage(cause, "Die Dateiauswahl ließ sich nicht öffnen.")); }
   }
 

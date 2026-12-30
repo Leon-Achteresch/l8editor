@@ -28,7 +28,7 @@ export function VoiceBar({ chat }: VoiceBarProps) {
   };
   return <div ref={bar} className="voice" role="group" aria-label="Spracheingabe" aria-description="Enter sendet, Escape verwirft" tabIndex={-1} onKeyDown={onKeyDown}>
     {written && <p className="voice-written">{written}</p>}
-    {phase === "model" && <StudioSpeechModel thread={`voice:${chat}`} onReady={recogniseAgain} />}
+    {phase === "model" && <StudioSpeechModel thread={`voice:${chat}`} onReady={() => recogniseAgain(chat)} />}
     <div className="voice-bar" data-phase={phase}>
       <IconButton icon={<X size={15} />} title="Aufnahme verwerfen" tooltip="Escape" tooltipSide="top" size="icon-sm" onClick={() => cancelVoice()} />
       {phase === "listening" && stream && <VoiceListening stream={stream} />}

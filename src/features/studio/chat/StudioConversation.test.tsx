@@ -780,6 +780,17 @@ describe("two chats side by side", () => {
     expect(within(right).getByRole("button", { name: "Stoppen" })).toBeTruthy();
   });
 
+  it("locks the other half during a recording, so nothing lands in the wrong chat", async () => {
+    const { user, left, right } = await showBoth();
+    act(() => useRecordingStore.setState({ recording: true }));
+    expect(right.hasAttribute("inert")).toBe(true);
+    expect(left.hasAttribute("inert")).toBe(false);
+    await user.click(screen.getByRole("button", { name: "Eins schließen" }));
+    expect(state()).toMatchObject({ activeThreadId: "eins", beside: { thread: "zwei" } });
+    act(() => useRecordingStore.setState({ recording: false }));
+    expect(right.hasAttribute("inert")).toBe(false);
+  });
+
   it("closes the pane whose cross is pressed and keeps the other one", async () => {
     const { user } = await showBoth();
     await user.click(screen.getByRole("button", { name: "Eins schließen" }));
