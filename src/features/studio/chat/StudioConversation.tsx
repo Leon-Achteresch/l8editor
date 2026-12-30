@@ -3,6 +3,7 @@ import { useRef } from "react";
 import { useAiActivityStore } from "@/stores/ai-activity-store";
 import { useRecordingStore } from "@/stores/recording-store";
 import { activeApproval, activeThread } from "../lib/studio-active";
+import { projectIsBusy } from "../lib/studio-queue";
 import { runOf } from "../lib/studio-runs";
 import { useStudioStore } from "../lib/studio-store";
 import { useComposerFocus } from "./hooks/use-composer-focus";
@@ -25,6 +26,7 @@ import "./studio-composer.css";
 
 const CHAT_BUSY = "Wartet auf den KI-Chat im Editor";
 const OTHER_CHAT = "Wartet auf einen anderen Chat";
+const MEMORY = "Wartet auf freien Arbeitsspeicher";
 const NO_PROVIDER = "Wartet auf einen Anbieter";
 const RECORDING = "Wartet, bis die Tonaufnahme fertig ist";
 
@@ -35,6 +37,7 @@ export function StudioConversation({ provider, over, onManageStyles }: StudioCon
   const fresh = useStudioChat((state) => state.activeThreadId === null);
   const run = useStudioChat((state) => runOf(state, state.activeThreadId));
   const taken = useStudioChat((state) => state.run !== null);
+  const cramped = useStudioChat((state) => state.shortOfMemory && !projectIsBusy(state, activeThread(state)?.project ?? null));
   const approval = useStudioChat(activeApproval);
   const answerApproval = useStudioChat((state) => state.answerApproval);
   const targeted = useStudioChat((state) => state.target !== null);
@@ -45,7 +48,7 @@ export function StudioConversation({ provider, over, onManageStyles }: StudioCon
   useComposerFocus(input);
   const keptFocus = useKeptFocus(input);
   const queue = thread?.queue.filter((message) => message.id !== run?.message) ?? [];
-  const blocked = run ? null : recording ? RECORDING : chatBusy ? CHAT_BUSY : taken ? OTHER_CHAT : targeted ? null : NO_PROVIDER;
+  const blocked = run ? null : recording ? RECORDING : chatBusy ? CHAT_BUSY : taken ? cramped ? MEMORY : OTHER_CHAT : targeted ? null : NO_PROVIDER;
   const pick = (start: string) => {
     const written = useStudioStore.getState().draft.text;
     const { insert, replaced, caret } = startedText(written, start);

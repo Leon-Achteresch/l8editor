@@ -152,8 +152,8 @@ fn a_subagent_keeps_its_new_name_and_stays_deleted() {
     let endpoint = serve_by(|body| if answers(body) == 0 { Say::Call("get_project", json!({})) } else { Say::Text("Gut.") });
     let patch = || serde_json::from_value(json!({"title": "Umbenannt", "pinned": true})).unwrap();
     let tell = |event: ChildEvent| match (&event.event, event.title.as_str()) {
-        (Happening::Started, "Anfang") => drop(threads::update(&lab.root(), &event.child, patch()).unwrap()),
-        (Happening::Started, _) => threads::delete(&lab.root(), &event.child).unwrap(),
+        (Happening::Started { .. }, "Anfang") => drop(threads::update(&lab.root(), &event.child, patch()).unwrap()),
+        (Happening::Started { .. }, _) => threads::delete(&lab.root(), &event.child).unwrap(),
         _ => {}
     };
     let requests = AiRequests::default();

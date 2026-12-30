@@ -45,6 +45,7 @@ export interface FakeStudio {
   holding: Map<string, Promise<void>>;
   dialog: string;
   capacity: StudioCapacity | null;
+  opening: boolean;
   found: StudioFound[];
   confirm: ((payload: unknown) => void) | null;
 }

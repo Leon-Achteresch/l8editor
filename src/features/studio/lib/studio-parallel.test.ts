@@ -35,6 +35,7 @@ async function turn(count: number) {
   return studio.turns[count - 1];
 }
 
+const STARTED = { type: "started", asked: { role: "user", content: [{ type: "text", text: "Bau die Eröffnung" }] } };
 const tell = (name: string, payload: unknown) => mocks.events.get(name)?.({ payload });
 
 beforeEach(async () => {
@@ -218,6 +219,37 @@ describe("answers beside the open project", () => {
     await waitFor(() => expect(state().problems[b]?.kind).toBe("missing"));
   });
 
+  it("gives the message back when it is stopped while the background engine still opens", async () => {
+    startVideo("Video A");
+    await turn(1);
+    const b = startVideo("Video B");
+    await turn(2);
+    studio.opening = true;
+    studio.broken.set(state().threads[b]?.project ?? "", "missing");
+    state().stop();
+    await waitFor(() => expect(state().threads[b]).toBeUndefined());
+    expect(state().problems).toEqual({});
+    expect(state()).toMatchObject({ activeThreadId: null, newThreadProject: null, draft: { text: "Video B" } });
+  });
+
+  it("asks again by itself when only the memory was short, and says so meanwhile", async () => {
+    startVideo("Video A");
+    await turn(1);
+    studio.capacity = { ...ROOM, freeMemoryGb: 1.5, mayStart: false };
+    vi.useFakeTimers();
+    try {
+      startVideo("Video B");
+      await vi.advanceTimersByTimeAsync(100);
+      expect(state().shortOfMemory).toBe(true);
+      studio.capacity = ROOM;
+      await vi.advanceTimersByTimeAsync(9_000);
+      expect(studio.turns).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(2_000);
+    } finally { vi.useRealTimers(); }
+    expect((await turn(2)).studio.place).toBe("background");
+    expect(state().shortOfMemory).toBe(false);
+  });
+
   it("does not stop the other answer for Jetzt senden while there is room", async () => {
     studio.capacity = { ...ROOM, mayStart: false };
     const a = startVideo("Video A");
@@ -245,17 +277,23 @@ describe("subagents", () => {
     const a = startVideo("Drei Szenen");
     const main = await turn(1);
     main.emit({ type: "message", message: { role: "assistant", content: [{ type: "tool_use", id: "ruf", name: "delegate", input: { tasks: [{ title: "Szene eins", task: "Bau die Eröffnung" }] } }] } });
-    await waitFor(() => expect(state().run?.live.messages).toHaveLength(1));
-    event("kind", { type: "started" });
-    expect(state().threads.kind?.transcript.messages[0]?.content).toEqual([{ type: "text", text: "Bau die Eröffnung" }]);
+    event("kind", STARTED);
+    expect(state().run?.live.messages).toEqual([]);
     event("kind", { type: "message", message: { role: "assistant", content: [{ type: "tool_use", id: "s", name: "code_scene", input: { action: "preview" } }] } });
     expect(findMeta(state().projects, "kind")).toMatchObject({ title: "Szene eins", parent: { thread: a, call: "ruf" }, project: state().threads[a]?.project });
     expect(state().runningThreadIds).toContain("kind");
-    event("kind", { type: "result", result: { type: "tool_result", tool_use_id: "s", content: "{}", image: "AAAA" } });
+    event("kind", { type: "result", result: { type: "tool_result", tool_use_id: "s", content: "{}", image: "ERSTES" } });
+    event("kind", { type: "message", message: { role: "assistant", content: [{ type: "tool_use", id: "t", name: "code_scene", input: { action: "preview" } }] } });
+    event("kind", { type: "result", result: { type: "tool_result", tool_use_id: "t", content: "{}", image: "LETZTES" } });
+    expect(state().background.kind?.live.messages).toEqual([]);
+    await waitFor(() => expect(state().background.kind?.live.messages).toHaveLength(4));
     event("kind", { type: "text", text: "Steht." });
     event("kind", { type: "ended", state: "done", error: null, scenes: [], seconds: 1 });
     expect(state().runningThreadIds).toEqual([a]);
-    expect(state().threads.kind?.transcript.messages.at(-1)).toEqual({ role: "assistant", content: [{ type: "text", text: "Steht." }] });
+    const talk = state().threads.kind?.transcript.messages ?? [];
+    expect(talk[0]).toEqual(STARTED.asked);
+    expect(talk.flatMap(({ content }) => content).flatMap((block) => block.type === "tool_result" ? [block.image] : [])).toEqual([undefined, "LETZTES"]);
+    expect(talk.at(-1)).toEqual({ role: "assistant", content: [{ type: "text", text: "Steht." }] });
     expect(state().threads.kind?.answers).toHaveLength(1);
     expect(studio.threads.has("kind")).toBe(false);
     main.finish();
@@ -265,8 +303,8 @@ describe("subagents", () => {
   it("stops one alone and reports a failure only there", async () => {
     startVideo("Zwei Szenen");
     const main = await turn(1);
-    event("eins", { type: "started" });
-    event("zwei", { type: "started" });
+    event("eins", STARTED);
+    event("zwei", STARTED);
     void state().stopThread("eins");
     expect(studio.calls).toContainEqual(["ai_cancel", { id: "eins" }]);
     expect(studio.calls).not.toContainEqual(["ai_cancel", { id: main.id }]);
@@ -280,7 +318,7 @@ describe("subagents", () => {
   it("ends those still running when their chat ends", async () => {
     startVideo("Eine Szene");
     const main = await turn(1);
-    event("kind", { type: "started" });
+    event("kind", STARTED);
     main.finish();
     await waitFor(() => expect(state().run).toBeNull());
     expect(state().runningThreadIds).toEqual([]);
@@ -291,7 +329,7 @@ describe("deleting with a way back", () => {
   it("hides the chat with its subagents at once, brings both back and deletes only after the wait", async () => {
     const a = startVideo("Video A");
     const main = await turn(1);
-    tell("studio:child", { parent: a, call: "ruf", child: "kind", title: "Szene", event: { type: "started" } });
+    tell("studio:child", { parent: a, call: "ruf", child: "kind", title: "Szene", event: STARTED });
     tell("studio:child", { parent: a, call: "ruf", child: "kind", title: "Szene", event: { type: "ended", state: "done", error: null, scenes: [], seconds: 1 } });
     main.finish();
     await waitFor(() => expect(state().run).toBeNull());

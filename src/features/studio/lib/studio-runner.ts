@@ -13,13 +13,13 @@ import type { StudioTurnPlace } from "../types/studio-turn";
 import { createApprovalInbox } from "./studio-approvals";
 import { createBackgroundInbox } from "./studio-background-inbox";
 import { threadCard } from "./studio-card";
-import { createChildInbox, endChildren } from "./studio-child-inbox";
+import { createChildInbox } from "./studio-child-inbox";
 import { studioCapacity } from "./studio-client";
 import { giveBack } from "./studio-give-back";
 import { samePath } from "./studio-lists";
 import { HELD_BACK, needsConsent } from "./studio-local-talk";
 import { prepareInBackground, prepareMessage } from "./studio-prepare";
-import { answerProblem, isRefusal, StudioFailure } from "./studio-problems";
+import { answerProblem, isCancelled, isRefusal, StudioFailure } from "./studio-problems";
 import { dropUnusedProject } from "./studio-project-open";
 import { confirmProvider } from "./studio-provider-check";
 import { heldQueue, nextThread, plannedMessage, projectIsBusy } from "./studio-queue";
@@ -29,16 +29,19 @@ import { isShown, without } from "./studio-state";
 
 const CANCEL_AGAIN_MS = 1_000;
 const REFUSED_REST_MS = 3_000;
+const ASK_AGAIN_MS = 10_000;
 const UNSAVED = new Set<StudioProblemKind | undefined>(["save", "version"]);
 export const STUDIO_BUSY = "Gerade läuft eine Antwort. Versuch es danach noch einmal.";
 
 export function createRunner(desk: StudioDesk): StudioRunner {
   const { update, read, change, changeRun, report, tell, saveSoon } = desk;
-  const inboxes = [createApprovalInbox(update, read, (thread) => tell("waiting", thread)), createBackgroundInbox(desk), createChildInbox(desk)];
+  const children = createChildInbox(desk);
+  const inboxes = [createApprovalInbox(update, read, (thread) => tell("waiting", thread)), createBackgroundInbox(desk), children.open];
   const working = new Map<string, Promise<void>>();
   const yielding = new Map<string, string>();
   const resting = new Set<string>();
   let spreading: Promise<void> | null = null;
+  let askAgain: ReturnType<typeof setTimeout> | null = null;
 
   function begin(thread: string, message: string | null, phase: StudioRunPhase, provider: StudioAiTarget | null, place: StudioTurnPlace) {
     const answer = crypto.randomUUID();
@@ -52,7 +55,7 @@ export function createRunner(desk: StudioDesk): StudioRunner {
   }
 
   function end(thread: string, answer: string) {
-    endChildren(desk, thread);
+    children.endAll(thread);
     yielding.delete(answer);
     working.delete(thread);
     update((state) => {
@@ -82,7 +85,6 @@ export function createRunner(desk: StudioDesk): StudioRunner {
   function waitAgain(id: string) {
     resting.add(id);
     setTimeout(() => { resting.delete(id); pump(); }, REFUSED_REST_MS);
-    change(id, ({ queue }) => ({ queue: queue.map((queued) => queued.state === "running" ? { ...queued, state: "planned" } : queued) }));
     saveSoon(id);
   }
 
@@ -126,7 +128,8 @@ export function createRunner(desk: StudioDesk): StudioRunner {
       settleThread(id);
     } catch (cause) {
       if (startsProject && place === "background") await dropUnusedProject(desk, id);
-      if (isRefusal(cause)) waitAgain(id);
+      if (isCancelled(cause)) takeBack(id, message, startsProject, answer);
+      else if (isRefusal(cause)) waitAgain(id);
       else failMessage(id, message, cause);
     }
     finally { end(id, answer); }
@@ -164,7 +167,9 @@ export function createRunner(desk: StudioDesk): StudioRunner {
     while (mayLeaveApp()) {
       const capacity = await studioCapacity().catch((cause: unknown) => { console.error("Weitere Antworten lassen sich gerade nicht starten.", cause); return null; });
       const next = mayLeaveApp();
-      if (!next || !capacity?.mayStart || ownAnswers(read()).length >= capacity.most) return;
+      if (!next) return;
+      update({ shortOfMemory: capacity !== null && !capacity.mayStart && capacity.running < capacity.most });
+      if (!capacity?.mayStart || ownAnswers(read()).length >= capacity.most) { askAgain ??= setTimeout(() => { askAgain = null; void spread(); }, ASK_AGAIN_MS); return; }
       start(next.thread, next.message, next.provider, "background");
     }
   }

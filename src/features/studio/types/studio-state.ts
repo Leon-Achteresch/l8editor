@@ -25,6 +25,7 @@ export interface StudioData {
   drafts: Readonly<Record<string, StudioDraft>>;
   run: StudioRun | null;
   background: Readonly<Record<string, StudioRun>>;
+  shortOfMemory: boolean;
   approvals: StudioApprovalRequest[];
   problems: Readonly<Record<string, StudioProblem>>;
   target: StudioAiTarget | null;

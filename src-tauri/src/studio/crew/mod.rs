@@ -34,7 +34,7 @@ pub enum End {
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum Happening {
-    Started,
+    Started { asked: Message },
     Ended { state: End, error: Option<String>, scenes: Vec<String>, seconds: f64 },
     #[serde(untagged)]
     Turn(TurnEvent),

@@ -1,3 +1,4 @@
+import { CANCELLED } from "@/features/ai-chat/lib/chat-notes";
 import { CONTEXT_TOO_LONG } from "@/features/ai-chat/lib/context-limit";
 import { errorMessage } from "@/lib/error-message";
 import { fileName } from "@/lib/file-name";
@@ -11,6 +12,10 @@ const REFUSALS = new Set(["studio-capacity", "studio-project-busy"]);
 
 export function isRefusal(cause: unknown) {
   return REFUSALS.has(errorMessage(cause, ""));
+}
+
+export function isCancelled(cause: unknown) {
+  return errorMessage(cause, "") === CANCELLED;
 }
 
 export class StudioFailure extends Error {

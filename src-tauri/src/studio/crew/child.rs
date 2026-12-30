@@ -83,7 +83,7 @@ impl<'a> Child<'a> {
             open: true,
         };
         threads::save(&host.root, Thread { meta: child.meta.clone(), transcript: Talk { messages: child.asked.clone(), local: child.local, ..Talk::default() }, ..Thread::default() })?;
-        child.tell(Happening::Started);
+        child.tell(Happening::Started { asked: child.asked[0].clone() });
         Ok(child)
     }
 

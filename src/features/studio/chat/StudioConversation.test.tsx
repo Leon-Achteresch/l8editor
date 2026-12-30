@@ -586,6 +586,18 @@ describe("answers", () => {
     expect(screen.queryByRole("region", { name: "Warteschlange" })).toBeNull();
   });
 
+  it("says whether a message waits for another chat or for memory", async () => {
+    const { user, answer } = await sent("Eins");
+    act(() => state().newThread());
+    await user.type(await field(), "Zwei{Enter}");
+    expect(await screen.findByText("Wartet auf einen anderen Chat")).toBeTruthy();
+    act(() => useStudioStore.setState({ shortOfMemory: true }));
+    expect(screen.getByText("Wartet auf freien Arbeitsspeicher")).toBeTruthy();
+    act(() => answer.finish());
+    const second = await turn(2);
+    act(() => second.finish());
+  });
+
   it("shows a queued answer as given, and opens the question again when it is removed", async () => {
     const { user, answer } = await sent("Los");
     act(() => answer.finish({ messages: [{ role: "assistant", content: [use("q", "ask_user", { questions: [{ question: "Welches Format?", options: ["Hoch", "Quer"] }] })] }] }));

@@ -13,7 +13,7 @@ const CANCELLED: AgentTurn = { ...FINISHED, messages: [], error: "Anfrage abgebr
 export function createFakeStudio(): FakeStudio {
   return {
     path: null, dirty: false, epoch: 1, items: [], layers: {}, turns: [], threads: new Map(), versions: [], profiles: PROFILES, current: null, originals: [], missing: new Set(), broken: new Map(),
-    capacity: { running: 1, most: 1, freeMemoryGb: 8, mayStart: false }, found: [], calls: [], failing: new Map(), holding: new Map(), dialog: "Speichern", confirm: null,
+    capacity: { running: 1, most: 1, freeMemoryGb: 8, mayStart: false }, opening: false, found: [], calls: [], failing: new Map(), holding: new Map(), dialog: "Speichern", confirm: null,
   };
 }
 
@@ -80,7 +80,12 @@ export async function answerInvoke(studio: FakeStudio, command: string, args: Re
   if (command === "l8engine_call") return engine(studio, name, args.params as Record<string, unknown>);
   if (command === "ai_agent") return startTurn(studio, args as unknown as Parameters<typeof startTurn>[1]);
   if (command === "ai_profiles") return studio.profiles;
-  if (command === "ai_cancel") { studio.turns.find((turn) => turn.id === args.id)?.finish(CANCELLED); return null; }
+  if (command === "ai_cancel") {
+    const turn = studio.turns.find((known) => known.id === args.id);
+    if (studio.opening && turn?.studio.place === "background") turn.fail("Anfrage abgebrochen.");
+    else turn?.finish(CANCELLED);
+    return null;
+  }
   if (command === "ai_confirm") return true;
   if (command === "studio_projects") return [...studio.threads.values()].map((thread) => ({ path: thread.project, name: thread.title, updatedAt: thread.updatedAt, exists: true, threads: [thread] }));
   if (command === "studio_project_create") return { path: `C:\\Videos\\${String(args.name)}\\${String(args.name)}.ecproj` };

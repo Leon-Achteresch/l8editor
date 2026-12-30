@@ -89,7 +89,8 @@ Formen, die Rust liefert:
 - `delegate`, Eingabe: `media` sind Nummern aus dem Studio-Kontext, `example` ist der Name einer Code-Szene oder eines
   Beispiels aus `guide`. Ergebnis: `{results: [{child, title, state: "done"|"failed"|"stopped", text, scenes, renamed?,
   seconds, error?}]}`. Gibt es einen Szenennamen schon, bekommt die neue Szene eine Nummer, `renamed` sagt es.
-- `studio:child.event` ist ein Turn-Ereignis (`text`, `message`, `result`, `progress`) oder `{type: "started"}` oder
+- `studio:child.event` ist ein Turn-Ereignis (`text`, `message`, `result`, `progress`) oder
+  `{type: "started", asked}` (`asked` ist die erste Nachricht des Subagenten, wie Rust sie speichert) oder
   `{type: "ended", state, error, scenes, seconds}`.
 - Einzeln stoppen: `ai_cancel(<child>)`. Schreibt der Nutzer später im Chat eines Subagenten, läuft das wie jede
   Nachricht über `ai_agent`; Rust erkennt am `parent`, dass nur Ansehen und Entwerfen geht. Versionen entstehen dort

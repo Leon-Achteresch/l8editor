@@ -26,7 +26,7 @@ const SAVE_EVERY_MS = 3_000;
 const PROJECT_REPLACED = "Ein anderes Projekt wurde geöffnet. Die Antwort wurde angehalten.";
 const VERSION_FAILED = "Das Projekt konnte nicht gespeichert werden.";
 
-function showEvents({ update }: StudioDesk, answer: string, events: StudioEvent[]) {
+export function showEvents({ update }: StudioDesk, answer: string, events: StudioEvent[]) {
   update((state) => {
     const run = runWith(state, answer);
     if (!run) return {};
@@ -92,7 +92,7 @@ export async function respondTo(desk: StudioDesk, answer: string, id: string, me
   const run = runWith(desk.read(), answer);
   if (!run) return;
   if ("cause" in outcome && !run.live.messages.length && !run.live.text && (place === "background" || isRefusal(outcome.cause))) {
-    desk.change(id, () => ({ transcript: thread.transcript }));
+    desk.change(id, ({ queue }) => ({ transcript: thread.transcript, queue: queue.map((queued) => queued.id === message.id ? { ...queued, state: "planned" } : queued) }));
     throw place === "background" ? backgroundFailure(outcome.cause, current.files) : outcome.cause;
   }
   const behind = "turn" in outcome ? outcome.turn.background : null;

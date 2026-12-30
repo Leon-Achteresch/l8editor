@@ -54,7 +54,7 @@ export const studioEventSchema = z.union([turnEventSchema, z.object({ type: z.li
 
 export const childEventSchema = z.object({
   parent: z.string(), call: z.string(), child: z.string(), title: z.string(),
-  event: z.union([studioEventSchema, z.object({ type: z.literal("started") }), z.object({ type: z.literal("ended"), state: z.enum(["done", "failed", "stopped"]), error: z.string().nullish().transform((error) => error ?? null) })]),
+  event: z.union([studioEventSchema, z.object({ type: z.literal("started"), asked: messageSchema }), z.object({ type: z.literal("ended"), state: z.enum(["done", "failed", "stopped"]), error: z.string().nullish().transform((error) => error ?? null) })]),
 });
 
 export const backgroundEventSchema = z.object({ thread: z.string(), state: z.enum(["opening", "running", "saving", "done", "failed"]) });

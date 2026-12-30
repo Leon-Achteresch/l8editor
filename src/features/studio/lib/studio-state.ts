@@ -14,7 +14,7 @@ export function initialStudioData(): StudioData {
     threads: {}, activeThreadId: null, newThreadProject: null, loadError: null,
     beside: null, runningThreadIds: [], waitingThreadIds: [], failedThreadIds: [], interruptedThreadIds: [], queuedThreadIds: [],
     draft: drafts[NEW_THREAD] ?? EMPTY_DRAFT, drafts,
-    run: null, background: {}, approvals: [], problems: {},
+    run: null, background: {}, shortOfMemory: false, approvals: [], problems: {},
     target: null, shared: {}, settings: readSettings(), watching: false,
   };
 }
