@@ -1,4 +1,5 @@
 use crate::ai::provider::{Block, Message};
+use crate::studio::fonts::file::Added;
 use crate::studio::context::{MARK, Medium, medium, text};
 use l8engine_engine::Session;
 use l8engine_engine::project::{Comp, ItemId, LayerId};
@@ -51,10 +52,10 @@ fn read(text: &str) -> Option<Value> {
     serde_json::from_str(text.strip_prefix(MARK)?).ok().filter(Value::is_object)
 }
 
-pub fn completed(session: &Session, mut question: Message, added: Vec<Medium>) -> Message {
+pub fn completed(session: &Session, mut question: Message, (added, fonts): (Vec<Medium>, Vec<Added>)) -> Message {
     let place = question.content.iter().position(|block| matches!(block, Block::Text { text } if read(text).is_some()));
     let known = place.and_then(|place| if let Block::Text { text } = &question.content[place] { read(text) } else { None });
-    if known.is_none() && added.is_empty() {
+    if known.is_none() && added.is_empty() && fonts.is_empty() {
         return question;
     }
     let mut context = known.unwrap_or_else(|| json!({"media": [], "notes": [], "styles": [], "layers": []}));
@@ -62,6 +63,9 @@ pub fn completed(session: &Session, mut question: Message, added: Vec<Medium>) -
     context["media"] = json!(media);
     context["notes"] = json!(each(&context, "notes", |note| note_now(session, note)));
     context["layers"] = json!(each(&context, "layers", |mention| layer_now(session, mention)));
+    if !fonts.is_empty() {
+        context["fonts"] = json!(fonts);
+    }
     let block = Block::Text { text: text(&context) };
     match place {
         Some(place) => question.content[place] = block,
@@ -84,7 +88,7 @@ mod tests {
     }
 
     fn done(lab: &Lab, question: Message, added: Vec<Medium>) -> Message {
-        lab.engine.with(move |backend| completed(backend.session().unwrap(), question, added)).unwrap().recv().unwrap()
+        lab.engine.with(move |backend| completed(backend.session().unwrap(), question, (added, Vec::new()))).unwrap().recv().unwrap()
     }
 
     #[test]

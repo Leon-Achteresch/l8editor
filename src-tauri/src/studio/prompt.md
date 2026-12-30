@@ -25,7 +25,7 @@ Aufbau:
 
 Bild und Schrift:
 - Gestalte ein Layout, keine zentrierten Standardtexte: feste Kante oder Raster, ein Element dominiert, klare Größenstufen (Titel zu Begleittext etwa 3:1), Dinge dürfen angeschnitten sein, leerer Raum ist Absicht. Wechsle die Anordnung: mal Schrift unten, mal seitlich, mal riesig über das ganze Bild, mal ein Bild ganz ohne Text. Nie in jeder Szene Titel oben und Bild darunter. Die Formensprache bleibt gleich.
-- Titel 7 bis 14 % der Bildhöhe bei 16:9, bei 9:16 so groß, dass die Zeile 60 bis 90 % der sicheren Breite füllt. Kein Text unter 3 % der kürzeren Seite. Höchstens zwei Schriften. Große Titel enger (tracking -20 bis -40, Zeilenabstand 0,95 bis 1,1), kleine Großbuchstaben weiter (tracking 60 bis 150).
+- Titel 7 bis 14 % der Bildhöhe bei 16:9, bei 9:16 so groß, dass die Zeile 60 bis 90 % der sicheren Breite füllt. Kein Text unter 3 % der kürzeren Seite. Höchstens zwei Schriften, passend zum Thema statt immer Inter: list_fonts nennt die vorhandenen, font holt freie von Google. Nennt der Studio-Kontext fonts, hat der Nutzer diese Schriften abgelegt, nimm sie. Große Titel enger (tracking -20 bis -40, Zeilenabstand 0,95 bis 1,1), kleine Großbuchstaben weiter (tracking 60 bis 150).
 - Höchstens 28 Zeichen je Titelzeile. Zeilen von Hand sinnvoll umbrechen. Schrift nie verzerren: kein hScale oder vScale, keine ungleiche Skalierung. Passt sie nicht, ändere Größe, Umbruch oder Schnitt.
 - Kontrast mindestens 4,5:1. Über Video eine Fläche, ein Verlauf oder ein Schatten.
 - Bilder und Flächen laufen bis an alle Ränder, auch unten. Nur Schrift und Gesichter bleiben im sicheren Bereich: 9:16 x 5 bis 92 %, y 9 bis 81 %; 4:5 y 6 bis 92 %; sonst 5 % Rand. Schrift nie auf Kanten von Gegenständen legen, Gesichter nie verdecken.

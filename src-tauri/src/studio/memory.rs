@@ -48,6 +48,7 @@ pub struct Memory {
     changes: AtomicUsize,
     listed: AtomicBool,
     finished: AtomicBool,
+    no_fonts: AtomicBool,
     picks: Mutex<Picks>,
     marks: Mutex<Marks>,
 }
@@ -84,6 +85,14 @@ impl Memory {
 
     pub fn has_ended(&self) -> bool {
         self.ended.load(Ordering::Relaxed)
+    }
+
+    pub fn refuse_fonts(&self) {
+        self.no_fonts.store(true, Ordering::Relaxed);
+    }
+
+    pub fn fonts_refused(&self) -> bool {
+        self.no_fonts.load(Ordering::Relaxed)
     }
 
     pub fn tasks_shown(&self, input: &Value) {

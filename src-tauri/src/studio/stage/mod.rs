@@ -2,7 +2,7 @@ mod assets;
 mod camera;
 pub mod commands;
 mod drafts;
-mod fonts;
+pub(in crate::studio) mod fonts;
 #[cfg(test)]
 pub mod front;
 mod guide;

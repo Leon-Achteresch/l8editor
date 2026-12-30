@@ -2,6 +2,7 @@ use crate::ai::answer_undo::reply;
 use crate::l8engine::Engine;
 use crate::studio::context::{Medium, medium};
 use crate::studio::files::write;
+use crate::studio::fonts::{self, file::Added};
 use crate::studio::host::read;
 use crate::studio::media_check::{self, Problem};
 use l8engine_automation::Backend;
@@ -95,11 +96,15 @@ impl BackEngine {
         Ok(started)
     }
 
-    pub async fn open(&self, project: &str, is_fresh: bool, files: &[String]) -> Result<Vec<Medium>, String> {
-        let (project, files) = (project.to_string(), files.to_vec());
+    pub async fn open(&self, project: &str, is_fresh: bool, files: &[String]) -> Result<(Vec<Medium>, Vec<Added>), String> {
+        let project = project.to_string();
+        let (typefaces, files): (Vec<String>, Vec<String>) = files.iter().cloned().partition(|file| fonts::file::is_font(file));
         reply(self.engine.with(move |backend| {
             open(backend, &project, is_fresh)?;
-            import(backend, &files)
+            let media = import(backend, &files)?;
+            let added = fonts::import(Path::new(&project), &typefaces)?;
+            backend.session().into_iter().filter(|_| !added.is_empty()).for_each(fonts::show);
+            Ok((media, added))
         })?)
         .await
         .map_err(|_| INTERRUPTED.to_string())?

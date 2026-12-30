@@ -145,3 +145,13 @@ Formen:
 - Google Fonts: Werkzeug `font` `{search}` und `{add: "Familie"}`. Beim ersten Mal fragt die App einmal, ob Schriften von
   Google geladen werden dürfen; danach lädt die KI sie selbst. Nur Familien mit freier Lizenz, die Lizenz liegt daneben.
 - Jede neue Verbindung steht in `connections.ts` und `privacy.md`.
+
+Formen:
+
+- `studio_fonts_add(thread, files)` → `[{family, weights, italic}]`. Kopiert nach `Schriften/<Familie>/`, `.woff2` wird zu
+  `.ttf`. Im Hintergrund genügt es, die Dateien in `StudioTurn.files` zu legen. In beiden Fällen steht das Ergebnis im
+  Kontextblock: `StudioContext.fonts?: [{family, weights, italic}]`.
+- Werkzeug `font`: `{search}` oder `{add, weights?, italic?}`. Die erste Frage kommt als `ai:confirm` mit `tool: "font"`. Sagt der
+  Nutzer nein, fragt die KI in dieser Antwort nicht noch einmal.
+- `studio_font_consent()` → `{googleFonts}`, `studio_font_consent_set(googleFonts)` nimmt die Zustimmung zurück oder gibt sie.
+- Größen wie „Fraunces 72pt“ gehören zum Namen, den Google in die Datei schreibt; die KI bekommt den genauen Namen.

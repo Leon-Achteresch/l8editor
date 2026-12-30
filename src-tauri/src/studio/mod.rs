@@ -7,6 +7,7 @@ mod context;
 pub mod crew;
 pub mod dictation;
 mod files;
+pub mod fonts;
 pub mod host;
 #[cfg(test)]
 mod lab;
@@ -39,6 +40,7 @@ pub struct Studio {
     turns: Arc<Mutex<HashMap<String, Arc<Mutex<()>>>>>,
     pub desk: background::desk::Desk,
     pub skills: Arc<skills::Shelf>,
+    pub fonts: Arc<fonts::Google>,
     seen: Arc<Mutex<Option<versions::Seen>>>,
     pub stage: Arc<stage::job::Stage>,
 }

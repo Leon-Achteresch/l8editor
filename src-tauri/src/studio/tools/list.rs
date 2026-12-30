@@ -1,4 +1,4 @@
-use super::{ADD_GRAPHIC, ASK_USER, CAPTIONS, CHECK_VIDEO, CODE_SCENE, DELEGATE, EXPORT_VIDEO, LOOK, ROUGH_CUT, SAVE_STYLE, SKILL, SPACE, TASKS, TRANSCRIPT};
+use super::{ADD_GRAPHIC, ASK_USER, CAPTIONS, CHECK_VIDEO, CODE_SCENE, DELEGATE, EXPORT_VIDEO, FONT, LOOK, ROUGH_CUT, SAVE_STYLE, SKILL, SPACE, TASKS, TRANSCRIPT};
 use crate::ai::chat_tools::is_card;
 use crate::ai::provider::{Message, Tool};
 use crate::ai::style_tool::tools_for;
@@ -201,6 +201,17 @@ fn own() -> Vec<Tool> {
                 "search": {"type": "string", "description": "in den hinzugefügten Skills suchen"},
                 "suggest": {"type": "string", "description": "Link zu einem Skill auf GitHub oder skills.sh"},
                 "reason": {"type": "string", "description": "nur mit suggest: wozu, ein Satz"}
+            }),
+            &[],
+        ),
+        tool(
+            FONT,
+            "Sucht und lädt freie Schriften von Google Fonts ins Projekt, für Textebenen und Code-Szenen. Beim ersten Mal fragt die App den Nutzer.",
+            json!({
+                "search": {"type": "string", "description": "Name oder sans serif, serif, display, handwriting, monospace"},
+                "add": {"type": "string", "description": "genauer Name der Familie"},
+                "weights": {"type": "array", "items": {"type": "integer"}, "description": "nur mit add, sonst 400 bis 900"},
+                "italic": {"type": "boolean", "description": "nur mit add: auch kursiv"}
             }),
             &[],
         ),
