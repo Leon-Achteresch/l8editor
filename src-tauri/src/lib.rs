@@ -76,7 +76,6 @@ pub fn run() {
             app.manage(ai::capability::ModelChecks::default());
             app.manage(ai::transcript::TranscriptFiles::default());
             app.manage(studio::stage::connected(app.handle()));
-            studio::dictation::clean_up(app.handle());
             system_limits::use_in_engine();
             let handle = app.handle().clone();
             let settings = mcp::config::config_dir(&app.config().identifier).join(preferences::FOLDER);

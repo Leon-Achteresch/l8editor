@@ -168,6 +168,7 @@ fn own() -> Vec<Tool> {
                 "media": {"type": "object", "additionalProperties": {"type": ["integer", "string"]}, "description": "{name: Nummer} für Bilder, SVG, Videos, glb"},
                 "fonts": {"type": "array", "items": {"type": "string"}, "description": "[\"Inter:700\"], sonst Inter 400 bis 800"},
                 "camera": {"type": "object", "properties": {"item": item, "from": {"type": "number", "description": "s im Video"}}, "required": ["item"], "additionalProperties": false, "description": "Kamera eines echten Videos übernehmen, dazu transparent"},
+                "clear": {"type": "array", "items": {"type": "string", "enum": ["width", "height", "camera"]}, "description": "diese Einstellungen wieder entfernen"},
                 "times": {"type": "array", "items": {"type": "number"}, "maxItems": 12, "description": "nur preview: genaue Zeiten in s"},
                 "count": {"type": "integer", "minimum": 1, "maximum": 12, "description": "nur preview, sonst 6"},
                 "start": {"type": "number", "description": "nur render: ab s; ohne bleibt eine eingesetzte Szene, wo sie ist"},

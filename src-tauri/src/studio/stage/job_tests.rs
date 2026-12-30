@@ -69,17 +69,19 @@ fn a_frame_waits_until_the_one_before_is_taken() {
 #[test]
 fn the_start_page_allows_no_network_and_no_inline_script_but_its_own() {
     let stage = Stage::default();
-    let (first, second) = (get(&stage, "l8scene://localhost/"), get(&stage, "l8scene://localhost"));
+    let first = get(&stage, "l8scene://localhost/");
+    assert_eq!(get(&stage, "l8scene://localhost").body(), first.body());
     assert_eq!((first.status(), head(&first, "content-type")), (StatusCode::OK, "text/html; charset=utf-8"));
     let rules = head(&first, "content-security-policy");
-    assert_ne!(rules, head(&second, "content-security-policy"), "every page has its own nonce");
-    let nonce = rules.split("'nonce-").nth(1).unwrap().split('\'').next().unwrap();
-    assert_eq!(rules, policy(nonce));
-    assert!(String::from_utf8(first.body().clone()).unwrap().contains(&format!("<script nonce=\"{nonce}\">")));
+    assert_eq!(rules, policy());
+    let page = String::from_utf8(first.body().clone()).unwrap();
+    let script = page.split("<script>").nth(1).unwrap().split("</script>").next().unwrap();
+    let hash = l8engine_automation::base64::encode(&<sha2::Sha256 as sha2::Digest>::digest(script.as_bytes()));
+    assert!(!page.contains("nonce") && !script.contains('\r'), "a scene could read a nonce and use it in a frame of its own");
     let own = if cfg!(windows) { "http://l8scene.localhost" } else { "l8scene:" };
     let directive = |name: &str| rules.split("; ").find_map(|rule| rule.strip_prefix(&format!("{name} "))).unwrap_or_else(|| panic!("{name}")).to_string();
     assert_eq!(directive("default-src"), "'none'");
-    assert_eq!(directive("script-src"), format!("'nonce-{nonce}' 'unsafe-eval'"));
+    assert_eq!(directive("script-src"), format!("'sha256-{hash}' 'unsafe-eval'"));
     for name in ["connect-src", "img-src", "font-src", "media-src"] {
         assert_eq!(directive(name), format!("{own} data: blob:"), "{name}");
     }
@@ -135,5 +137,17 @@ fn media_and_fonts_are_served_only_while_their_job_runs() {
     assert_eq!(urls.len(), 3);
     for url in urls.iter() {
         assert_eq!(get(&front.lab.studio.stage, url).status(), StatusCode::NOT_FOUND, "{url}");
+    }
+}
+
+#[test]
+fn a_very_flat_scene_can_be_previewed() {
+    for (width, height, shown) in [(1_920, 30, (960, 15)), (4_096, 16, (960, 4))] {
+        let front = Front::new();
+        front.plays(move |job, spec| async move {
+            assert!(job.frame(0, shown, &painted(&spec, 0, shown)).await.unwrap());
+            job.done(None, vec![]);
+        });
+        front.scene("preview", json!({"code": CODE, "duration": 1, "times": [0], "width": width, "height": height})).unwrap();
     }
 }

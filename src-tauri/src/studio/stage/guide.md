@@ -179,6 +179,8 @@ Typische Fehler
 - Alles schwebt: Dinge mit `kit.stand` aufsetzen oder deutlich schweben lassen, nie knapp über dem Boden.
 - Text in der Farbe des Hintergrunds, dünne Schrift unter Gewicht 500, zentrierte Textblöcke mit mehr als zwei Zeilen.
 - Zu viele Objekte und Effekte. Lieber ein Motiv in guter Nähe als zehn kleine.
+- Übergang mit einer flachen Farbfläche oder halb durchsichtigem HTML über dem Bild: sieht nach Folie aus. Stattdessen `exposure` und `bloom` für 0,1 s hochziehen, die Kamera durch ein Objekt fahren oder hart auf den Schlag schneiden.
+- Eis und Glas aus mattem Material wirken wie Stein: `frosted` mit `attenuationColor`, dahinter Licht, das durchscheint.
 - Reines Schwarz und reines Weiß als Fläche. Besser `#0e1524` oder `#f7f3ec`.
 - Objekte liegen im selben Punkt oder stecken ineinander: Raumtabelle prüfen.
 

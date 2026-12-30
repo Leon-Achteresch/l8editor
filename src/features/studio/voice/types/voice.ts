@@ -9,7 +9,6 @@ export interface VoiceProblem {
 
 export interface VoiceState {
   phase: VoicePhase;
-  draft: string | null;
   stream: MediaStream | null;
   startedAt: number;
   problem: VoiceProblem | null;

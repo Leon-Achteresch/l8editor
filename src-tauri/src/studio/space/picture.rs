@@ -119,7 +119,7 @@ impl Pen<'_> {
             }
             let (share, pixels) = (format!("{percent}%"), format!("{:.0}", self.size.1 * percent as f64 / 100.0));
             let tall = text_size("0", LETTER).1;
-            let height = (y - tall / 2).clamp(top, bottom - tall);
+            let height = (y - tall / 2).clamp(top, (bottom - tall).max(top));
             self.canvas.write(&share, (left - text_size(&share, LETTER).0 - 5, height), LETTER, LABEL);
             self.canvas.write(&pixels, (right + 5, height), LETTER, LABEL);
         }

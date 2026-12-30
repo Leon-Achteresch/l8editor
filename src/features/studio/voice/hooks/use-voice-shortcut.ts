@@ -1,8 +1,7 @@
 import { useEffect } from "react";
 import { matchesPaletteShortcut, OPEN_OVERLAY } from "@/components/motion/lib/palette-shortcut";
-import { finishVoice, startVoice } from "../lib/voice-session";
+import { cancelVoice, finishVoice, startVoice, voiceIn } from "../lib/voice-session";
 import { VOICE_KEYS } from "../lib/voice-shortcut";
-import { useVoiceStore } from "../lib/voice-store";
 
 export const HOLD_MS = 500;
 
@@ -15,14 +14,18 @@ export function useVoiceShortcut(enabled: boolean) {
       event.preventDefault();
       event.stopPropagation();
       if (event.repeat) return;
-      if (useVoiceStore.getState().phase === "listening") { finishVoice("text"); return; }
+      const { phase } = voiceIn();
+      if (phase === "listening") finishVoice("text");
+      if (phase !== "idle") return;
       pressedAt = performance.now();
       void startVoice();
     };
     const release = () => {
       const held = pressedAt !== null && performance.now() - pressedAt >= HOLD_MS;
       pressedAt = null;
-      if (held && useVoiceStore.getState().phase === "listening") finishVoice("send");
+      if (!held) return;
+      if (voiceIn().phase === "asking") cancelVoice();
+      else finishVoice("send");
     };
     const forget = () => { pressedAt = null; };
     window.addEventListener("keydown", press, true);

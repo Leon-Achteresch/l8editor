@@ -28,7 +28,8 @@ export function StudioComposerInput({ input, onSend, onManageStyles }: StudioCom
     if (event.nativeEvent.isComposing || menu.onKeyDown(event)) return;
     if (event.key === "Escape" && answering) { event.preventDefault(); stop(); }
     if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); onSend(); }
-    if (event.key !== "ArrowUp" || text) return;
+    const modified = event.altKey || event.ctrlKey || event.metaKey || event.shiftKey;
+    if (event.key !== "ArrowUp" || modified || text) return;
     const last = lastSentText(useStudioStore.getState());
     if (last) { event.preventDefault(); change({ text: last }); }
   };

@@ -36,7 +36,7 @@ export function StudioComposer({ provider, input, onManageStyles }: StudioCompos
     event?.preventDefault();
     if (sendable) send();
   };
-  const speaking = useVoiceComposer({ input, onSend: submit });
+  const speakingIn = useVoiceComposer({ input, onSend: submit });
   const chooseFiles = async () => {
     try {
       const paths = await open({ title: "Dateien anhängen", multiple: true, directory: false });
@@ -50,7 +50,7 @@ export function StudioComposer({ provider, input, onManageStyles }: StudioCompos
     <VoiceProblemNotice />
     <ReferenceCard reference={reference} cost={false} />
     <StudioComposerChips hideReference={reference.video !== null} />
-    {speaking ? <VoiceBar /> : <>
+    {speakingIn !== null ? <VoiceBar key={speakingIn} chat={speakingIn} /> : <>
       <StudioComposerInput input={input} onSend={submit} onManageStyles={onManageStyles} />
       <StudioComposerTools provider={provider} reference={reference} sendable={sendable} onFiles={() => void chooseFiles()} onManageStyles={onManageStyles} />
     </>}

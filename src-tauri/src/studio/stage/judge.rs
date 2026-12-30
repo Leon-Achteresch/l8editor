@@ -36,7 +36,7 @@ fn grid(width: usize, height: usize, pixels: &[u8]) -> Grid {
             *count += 1;
         }
     }
-    sums.into_iter().map(|(sum, count)| sum.map(|sum| sum as f32 / count.max(1) as f32)).collect()
+    sums.into_iter().filter(|(_, count)| *count > 0).map(|(sum, count)| sum.map(|sum| sum as f32 / count as f32)).collect()
 }
 
 fn brightest(grid: &Grid) -> f32 {

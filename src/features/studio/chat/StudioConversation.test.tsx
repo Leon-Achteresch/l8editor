@@ -143,6 +143,8 @@ describe("writing", () => {
     expect((await field()).value).toBe("");
     act(() => answer.finish());
     expect(await screen.findByText("Fertig.")).toBeTruthy();
+    await user.type(await field(), "{Alt>}{ArrowUp}{/Alt}{Control>}{ArrowUp}{/Control}{Shift>}{ArrowUp}{/Shift}");
+    expect(state().draft.text).toBe("");
     await user.type(await field(), "{ArrowUp}");
     expect((await field()).value).toBe("Zeile eins\nZeile zwei");
   });

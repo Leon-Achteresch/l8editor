@@ -76,9 +76,9 @@
 .studio-archive-row { color: var(--l8-ink-3); }
 .studio-project-missing { display: inline-flex; align-items: center; flex-shrink: 0; gap: 4px; color: var(--l8-warning); font-size: var(--l8-type-xs); font-weight: var(--l8-weight-regular); }
 
-.studio-tree-actions { position: absolute; top: 4px; right: 4px; display: flex; opacity: 0; transition: opacity var(--l8-duration-fast); }
+.studio-tree-actions { position: absolute; top: 4px; right: 4px; display: flex; opacity: 0; }
 .studio-tree-actions > button { border-radius: var(--l8-radius-2xs); }
-.studio-tree-row:is(:hover, :focus-within, [data-menu]) > .studio-tree-actions { opacity: 1; }
+.studio-tree-row:is(:hover, :focus-within, [data-menu]) > .studio-tree-actions { opacity: 1; transition: opacity var(--l8-duration-fast); }
 .studio-tree-row:is(:hover, :focus-within, [data-menu]) > .studio-thread-note, .studio-project-row:not(.studio-archive-row):is(:hover, :focus-within, [data-menu]) > .studio-tree-count, .studio-thread-row:is(:hover, :focus-within, [data-menu]) > .studio-project-missing { visibility: hidden; }
 
 .studio-thread-state { display: grid; flex-shrink: 0; place-items: center; width: 16px; height: 16px; }

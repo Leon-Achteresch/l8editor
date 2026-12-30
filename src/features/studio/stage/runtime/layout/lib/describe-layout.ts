@@ -11,6 +11,9 @@ const MOST_OBJECTS = 60;
 const rounded = (value: number, digits: number) => Number(value.toFixed(digits)) + 0;
 
 function tidy(object: StageObject): StageObject {
+  if (![...object.box, ...object.world, ...object.size, object.distance, object.visible].every(Number.isFinite)) {
+    throw new Error(`„${object.name}“ hat in diesem Bild keine gültige Lage oder Größe (NaN oder unendlich). position, rotation und scale prüfen: Oft teilt eine Rechnung durch 0 oder ein Wert fehlt.`);
+  }
   const triple = (values: [number, number, number]) => values.map((value) => rounded(value, 2)) as [number, number, number];
   return { ...object, box: object.box.map((value) => rounded(value, 1)) as StageObject["box"], world: triple(object.world), size: triple(object.size), distance: rounded(object.distance, 2), visible: rounded(Math.min(1, Math.max(0, object.visible)), 2) };
 }

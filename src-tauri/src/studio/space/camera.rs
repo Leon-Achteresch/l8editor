@@ -194,6 +194,11 @@ pub fn solved_track(session: &Session, item: &Value, from: f64, fps: f64, frames
     Ok(move |cancel: &Arc<AtomicBool>| Ok(job.run(&Watch { cancel, progress: &|_| {} })?.track(from, fps, frames)))
 }
 
+#[cfg(test)]
+pub fn forget_solved() {
+    SOLVED.lock().unwrap_or_else(PoisonError::into_inner).clear();
+}
+
 fn follow(film: &impl Film, from: f64, step: f64, count: usize, watch: &Watch) -> Result<CameraTracks, String> {
     let (width, height) = fit(film.size(), SIDE);
     let mut analyzer = TrackAnalyzer::new([f64::from(width), f64::from(height)], AnalyzeOpts::default());

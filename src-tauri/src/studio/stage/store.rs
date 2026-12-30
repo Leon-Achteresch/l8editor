@@ -1,3 +1,4 @@
+use super::camera::UsedCamera;
 use super::scene::{Scene, same_scene};
 use super::types::StageObject;
 use crate::studio::files::{explain, read_json};
@@ -29,6 +30,8 @@ pub struct Stored {
     pub layout: Vec<Moment>,
     #[serde(default)]
     pub hints: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub camera: Option<UsedCamera>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -113,6 +116,15 @@ pub fn layout_at(project: &Project, item: ItemId, time: f64) -> Option<SceneLayo
     Some(SceneLayout { width: stored.width, height: stored.height, time: near.time, objects: near.objects })
 }
 
+fn files_in(folder: &Path) -> impl Iterator<Item = std::fs::DirEntry> + use<> {
+    std::fs::read_dir(folder).into_iter().flatten().flatten()
+}
+
+pub fn bytes_in(project_folder: &Path) -> u64 {
+    let sizes = files_in(&project_folder.join(FOLDER)).flat_map(|scene| files_in(&scene.path())).filter_map(|file| Some(file.metadata().ok()?.len()));
+    sizes.sum()
+}
+
 pub struct Place {
     folder: PathBuf,
     hash: String,
@@ -142,7 +154,7 @@ impl Place {
     pub fn open(&self) -> Result<Draft, String> {
         let draft = Draft { folder: self.folder.clone(), files: Vec::new() };
         std::fs::create_dir_all(&self.folder).map_err(|error| explain(NOT_WRITTEN, &error))?;
-        let old = std::fs::read_dir(&self.folder).into_iter().flatten().flatten().map(|entry| entry.path()).filter(|path| ending(path) == UNFINISHED);
+        let old = files_in(&self.folder).map(|entry| entry.path()).filter(|path| ending(path) == UNFINISHED);
         old.for_each(|path| {
             let _ = std::fs::remove_file(path);
         });

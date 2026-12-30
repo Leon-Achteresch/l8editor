@@ -48,6 +48,9 @@ fn a_render_becomes_a_layer_in_one_undo_step() {
     assert!(near(front.lab.pixel(2.0, 200, 150), GROUND), "{:?}", front.lab.pixel(2.0, 200, 150));
     let files = front.files();
     assert_eq!(files.len(), 2, "{files:?}");
+    let folder = front.lab.videos.path();
+    let sizes: u64 = files.iter().map(|name| std::fs::metadata(folder.join("Szenen/Titel").join(name)).unwrap().len()).sum();
+    assert_eq!(store::bytes_in(folder), sizes);
     assert!(files[0].ends_with(".json") && files[1].ends_with(".mp4") && files[0][..HASH_CHARS] == files[1][..HASH_CHARS]);
     assert!(front.lab.events.lock().unwrap().iter().any(|event| matches!(event, crate::ai::turn_log::TurnEvent::Progress { text, .. } if text == RENDERING)));
     assert_eq!(front.lab.undo_steps(), 1);
@@ -286,10 +289,102 @@ fn a_scene_takes_over_the_camera_of_a_video() {
     let item = filmed(&front);
     front.scene("preview", json!({"code": CODE, "duration": 1, "times": [0], "transparent": true, "camera": {"item": item, "from": 0.5}})).unwrap();
     let camera = front.last_job().camera.unwrap();
-    for part in ["fov", "position", "quaternion"] {
-        assert_eq!(camera[part].as_array().unwrap().len(), 30, "{part}");
-    }
+    assert_eq!((camera.fov.len(), camera.position.len(), camera.quaternion.len()), (30, 30, 30));
     let still = front.lab.call("file.import", json!({"paths": [front.lab.videos.path().join("Muster.png")]}))["items"][0].clone();
     let error = front.scene("preview", json!({"code": CODE, "duration": 1, "times": [0], "camera": {"item": still}})).unwrap_err();
     assert!(error.contains("nur bei Videos"), "{error}");
+}
+
+#[test]
+fn a_used_camera_survives_a_restart() {
+    let front = Front::new();
+    let item = filmed(&front);
+    let wish = json!({"item": item, "from": 0.5});
+    front.lab.tool("space", json!({"item": item, "track": true})).unwrap();
+    front.scene("render", json!({"code": CODE, "duration": 1, "transparent": true, "camera": wish})).unwrap();
+    let used = front.last_job().camera.unwrap();
+    crate::studio::space::camera::forget_solved();
+    let told = front.scene("render", json!({"edits": [{"find": "speed = 1", "replace": "speed = 2"}]})).unwrap();
+    assert!(front.last_job().camera.unwrap() == used && !told.contains("neu gelöst"), "{told}");
+    front.scene("render", json!({"duration": 0.5})).unwrap();
+    assert_eq!(front.last_job().camera.unwrap().position, used.position[..15]);
+    front.scene("preview", json!({"duration": 1, "times": [0]})).unwrap();
+    assert!(front.last_job().camera.unwrap() == used, "a shorter version in between forgets nothing");
+    let other = json!({"action": "preview", "scene": "Andere", "code": CODE, "duration": 1, "times": [0], "camera": wish});
+    front.lab.tool("code_scene", other).unwrap();
+    assert!(front.last_job().camera.unwrap() != used, "without the kept camera the object would jump");
+    let told = front.scene("preview", json!({"times": [0], "camera": {"item": item, "from": 0.25}})).unwrap();
+    assert!(told.contains("neu gelöst"), "{told}");
+    front.scene("preview", json!({"times": [0], "clear": ["camera"]})).unwrap();
+    assert!(front.last_job().camera.is_none());
+}
+
+fn guarded(front: &Front, guard: impl Fn() -> Result<(), String> + Send + Sync + 'static) {
+    front.lab.engine.with(|backend| backend.session().unwrap().edit_guard = Some(std::sync::Arc::new(move |_, _| guard()))).unwrap().recv().unwrap();
+}
+
+fn fails_at(front: &Front, edit: usize) {
+    let count = std::sync::atomic::AtomicUsize::new(0);
+    guarded(front, move || if count.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1 == edit { Err("Nein".into()) } else { Ok(()) });
+}
+
+#[test]
+fn a_stop_while_the_engine_places_the_scene_keeps_its_files() {
+    let front = Front::new();
+    let placing = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let begun = placing.clone();
+    guarded(&front, move || {
+        begun.store(true, std::sync::atomic::Ordering::Relaxed);
+        std::thread::sleep(Duration::from_millis(300));
+        Ok(())
+    });
+    let call = json!({"action": "render", "scene": "Titel", "code": CODE, "duration": 1});
+    front.lab.host(async |host| {
+        let stop = async {
+            while !placing.load(std::sync::atomic::Ordering::Relaxed) {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        };
+        tokio::select! {
+            _ = host.run("code_scene", &call) => panic!("the stop came too late"),
+            () = stop => {}
+        }
+    });
+    assert_eq!((front.layers().len(), front.files().len()), (1, 2));
+    assert!(std::path::Path::new(&front.sources()[0]).is_file());
+}
+
+#[test]
+fn a_placement_that_fails_halfway_changes_nothing() {
+    let front = Front::new();
+    fails_at(&front, 2);
+    assert!(front.scene("render", json!({"code": CODE, "duration": 1})).unwrap_err().contains("Nein"));
+    assert_eq!((front.sources().len(), front.layers().len(), front.lab.undo_steps()), (0, 0, 0));
+    assert!(!front.lab.videos.path().join("Szenen").exists());
+    front.scene("render", json!({"code": CODE, "duration": 1})).unwrap();
+    let before = (front.sources(), front.layers());
+    fails_at(&front, 2);
+    assert!(front.scene("render", json!({"duration": 2})).is_err());
+    assert_eq!((front.sources(), front.layers()), before);
+    assert!(std::path::Path::new(&before.0[0]).is_file() && front.files().len() == 2);
+}
+
+#[test]
+fn a_locked_draft_file_does_not_hide_the_placed_scene() {
+    let front = Front::new();
+    let drafts = threads::folder(&front.lab.root(), "chat").unwrap().join("scenes.json");
+    let blocked = drafts.clone();
+    front.plays(move |job, spec| {
+        let blocked = blocked.clone();
+        async move {
+            std::fs::remove_file(&blocked).unwrap();
+            std::fs::create_dir(&blocked).unwrap();
+            deliver(job, spec).await;
+        }
+    });
+    let told = front.scene("render", json!({"code": CODE, "duration": 1})).unwrap();
+    assert!(told.contains("Eingesetzt: Ebene") && told.contains(NOT_KEPT), "{told}");
+    assert_eq!(front.layers().len(), 1);
+    std::fs::remove_dir(&drafts).unwrap();
+    assert!(front.scene("read", json!({})).unwrap().contains("speed = 1"), "the code comes from the placed scene");
 }

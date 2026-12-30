@@ -33,7 +33,26 @@ const average = (frame, x, y, side = 12) => {
   return sum.map((value) => value / side ** 2);
 };
 
+const ESCAPE = `export default async function scene() {
+  const nonce = await new Promise((done) => {
+    addEventListener("securitypolicyviolation", ({ originalPolicy }) => done(/nonce-([^']+)/.exec(originalPolicy)?.[1] ?? "keine"), { once: true });
+    const script = document.createElement("script");
+    script.textContent = "1";
+    document.body.append(script);
+  });
+  const nested = await new Promise((done) => {
+    const frame = document.createElement("iframe");
+    addEventListener("message", ({ source }) => { if (source === frame.contentWindow) done("läuft"); });
+    frame.onload = () => done("gesperrt");
+    frame.srcdoc = "<script nonce='" + nonce + "'>parent.postMessage(1, '*')</scr" + "ipt>";
+    document.body.append(frame);
+  });
+  console.log([typeof window.chrome, typeof window.ipc, nonce, nested].join(" "));
+}`;
+
 try {
+  const sealed = await render(ESCAPE);
+  check("Rahmen gibt weder Brücke noch Skriptrecht her", sealed.log.join() === "undefined undefined keine gesperrt", sealed.error?.message ?? sealed.log.join());
   for (const name of readdirSync(exampleDir).filter((file) => file.endsWith(".js"))) {
     const code = readFileSync(join(exampleDir, name), "utf8");
     const { frames, error, log, layouts } = await render(code, { indexes: [75, 12, 160, 75] }, { layout: true });

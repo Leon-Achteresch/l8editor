@@ -1,5 +1,7 @@
 import type * as THREE from "three";
 
+const LOST = "Die Grafikkarte hat das Bild nicht geliefert: Ihre Verbindung ist abgerissen. Szene noch einmal rechnen; passiert es wieder, die Szene einfacher machen.";
+
 const nextTurn = () => new Promise<void>((resolve) => {
   const channel = new MessageChannel();
   channel.port1.onmessage = () => {
@@ -21,19 +23,21 @@ export function startReading(renderer: THREE.WebGLRenderer, target: THREE.WebGLR
   gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
   const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
   gl.flush();
+  if (!fence || gl.isContextLost()) throw new Error(LOST);
   return async () => {
-    while (fence) {
+    while (true) {
       const state = gl.clientWaitSync(fence, 0, 0);
       if (state === gl.CONDITION_SATISFIED || state === gl.ALREADY_SIGNALED) break;
-      if (state === gl.WAIT_FAILED || gl.isContextLost()) throw new Error("Die Grafikkarte hat das Bild nicht geliefert.");
+      if (state === gl.WAIT_FAILED || gl.isContextLost()) throw new Error(LOST);
       await nextTurn();
     }
-    if (fence) gl.deleteSync(fence);
+    gl.deleteSync(fence);
     const pixels = new ArrayBuffer(bytes);
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer);
     gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, new Uint8Array(pixels));
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
     gl.deleteBuffer(buffer);
+    if (gl.isContextLost()) throw new Error(LOST);
     return pixels;
   };
 }

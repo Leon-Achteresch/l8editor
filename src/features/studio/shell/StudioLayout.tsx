@@ -7,7 +7,7 @@ import { useMotionFeedback } from "@/hooks/use-motion-feedback";
 import { useStudioStore } from "../lib/studio-store";
 import { useStudioColumns } from "./hooks/use-studio-columns";
 import { containKeys } from "./lib/contain-keys";
-import { startTyping } from "./lib/start-typing";
+import { keepSelectValue, startTyping } from "./lib/start-typing";
 import { setStudioFooter } from "./lib/studio-frame-store";
 import { StudioThreadBar } from "./StudioThreadBar";
 import type { StudioLayoutProps } from "./types/studio-layout";
@@ -32,7 +32,7 @@ export function StudioLayout({ narrow, sidebar, conversation, preview, maximized
     containKeys(event);
   };
   const previewPane = <m.div {...reveal} className="studio-preview-pane" data-maximized={maximized || undefined}><PanelBoundary name="Vorschau">{preview}</PanelBoundary></m.div>;
-  return <div className="studio-layout" data-list={sidebar ? "open" : "closed"} data-panel={beside ? "beside" : covered ? "over" : "closed"} data-maximized={maximized || undefined}>
+  return <div className="studio-layout" data-list={sidebar ? "open" : "closed"} data-panel={beside ? "beside" : covered ? "over" : "closed"} data-maximized={maximized || undefined} onKeyDownCapture={keepSelectValue}>
     <ResizablePanelGroup {...columns} orientation="horizontal" className="studio-layout-columns">
       {sidebar && <>
         <ResizablePanel id="studio-sidebar" {...(usesMacWindowHeader() ? MAC_SIDEBAR_WIDTH : SIDEBAR_WIDTH)} groupResizeBehavior="preserve-pixel-size" className="studio-layout-pane">
@@ -42,17 +42,17 @@ export function StudioLayout({ narrow, sidebar, conversation, preview, maximized
             <div ref={setStudioFooter} className="studio-sidebar-footer" />
           </m.nav>
         </ResizablePanel>
-        <ResizableHandle className="studio-layout-separator" aria-label="Breite Chatliste" />
+        <ResizableHandle className="studio-layout-separator" aria-label="Breite Chatliste" inert={maximized} disabled={maximized} />
       </>}
       <ResizablePanel id="studio-conversation" {...(split ? TWO_CHATS_WIDTH : CONVERSATION_WIDTH)} className="studio-layout-pane">
-        <StudioThreadBar />
+        <StudioThreadBar inert={maximized} />
         <div className="studio-main">
           <section className="studio-panel studio-conversation-pane" aria-label="Gespräch" tabIndex={-1} inert={covered || maximized} onKeyDown={onKeyDown}><PanelBoundary name="Gespräch">{conversation}</PanelBoundary></section>
           {covered && previewPane}
         </div>
       </ResizablePanel>
       {beside && <>
-        <ResizableHandle className="studio-layout-separator" aria-label="Breite Vorschau" />
+        <ResizableHandle className="studio-layout-separator" aria-label="Breite Vorschau" inert={maximized} disabled={maximized} />
         <ResizablePanel id="studio-preview" {...PREVIEW_WIDTH} className="studio-layout-pane">{previewPane}</ResizablePanel>
       </>}
     </ResizablePanelGroup>

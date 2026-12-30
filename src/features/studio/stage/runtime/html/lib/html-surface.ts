@@ -48,8 +48,9 @@ export function createHtmlSurface({ label, width, height, markup, overlay, fonts
       if (key === drawn) return;
       const image = new Image();
       if (text.trim()) {
-        const body = await embed(toXhtml(text));
-        const source = svgDocument(body, await fonts.css(text), width, height, scale);
+        const xhtml = toXhtml(text);
+        const body = await embed(xhtml);
+        const source = svgDocument(body, await fonts.css(xhtml), width, height, scale);
         image.src = SVG_PREFIX + encodeURIComponent(source);
         await image.decode().catch(() => { throw explain(label, source, body); });
       }

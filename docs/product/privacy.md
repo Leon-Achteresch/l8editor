@@ -240,7 +240,6 @@ die App dort.
 | Letztes KI-Gespräch je Projekt, ohne Bilder | Ordner `chats` der App-Daten; „Neues Gespräch“ löscht es |
 | Auswertung der letzten 40 Stilvorlagen mit ihren kleinen Einzelbildern | Ordner `references` der App-Daten |
 | Aufnahmen mit dem Mikrofon | Ordner `Aufnahmen` neben dem Projekt; ohne gespeichertes Projekt Ordner `Aufnahmen` der App-Daten |
-| Gesprochene Nachrichten im KI-Studio | Ordner `Diktat` im Cache der App, nur solange die Erkennung läuft; danach gelöscht, nach einem Absturz beim nächsten Start |
 | Medien aus einer gemeinsamen Sitzung, bei der du Gast warst | Ordner `l8editor/Gemeinsam bearbeitet` in deinen Dokumenten |
 | Importierte Canva-Designs | Ordner `canva` der App-Daten |
 | MCP-Einstellung und Protokoll der MCP-Aufrufe (Werkzeug, Zeit, Ergebnis) | `mcp.json` und `mcp-audit.jsonl` der App-Daten; das Protokoll lässt sich leeren |
@@ -265,7 +264,7 @@ starten.
 
 Im KI-Studio hört die App zu, sobald du „Nachricht sprechen“ anklickst oder das Kürzel
 drückst, höchstens 5 Minuten. Den Ton macht das Sprachmodell auf deinem Rechner zu Text,
-er wird nie verschickt. Danach löscht die App ihn und merkt sich auch keine Abschrift.
+er wird nie verschickt. Er bleibt im Arbeitsspeicher und landet nie auf der Platte.
 Mit „Senden“ geht nur der Text an deinen KI-Anbieter, wie eine getippte Nachricht.
 
 Unter Windows erlaubt die App ihrer eigenen Oberfläche den Zugriff auf das Mikrofon

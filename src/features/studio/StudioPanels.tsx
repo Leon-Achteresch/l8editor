@@ -13,6 +13,7 @@ import { usePreviewPress } from "./shell/hooks/use-preview-press";
 import { useStudioEntry } from "./shell/hooks/use-studio-entry";
 import { useStudioPanes } from "./shell/hooks/use-studio-panes";
 import { useThreadSteps } from "./shell/hooks/use-thread-steps";
+import { useWaitingAnswer } from "./shell/hooks/use-waiting-answer";
 import { informEditor } from "./shell/lib/inform-editor";
 import { useStudioLayoutStore } from "./shell/lib/studio-layout-store";
 import { StudioLayout } from "./shell/StudioLayout";
@@ -31,6 +32,7 @@ export function StudioPanels({ workspace, timelineSession }: StudioWorkspaceProp
   const onKeys = useThreadSteps(choice.openThread);
   usePreviewPress();
   useNarrowSwitch();
+  useWaitingAnswer();
   const { playing } = workspace;
   const showPicture = useEffectEvent(() => { if (!playing) return; useStudioLayoutStore.setState({ tab: "video" }); if (!preview) togglePreview(); });
   useEffect(() => { showPicture(); }, [playing]);
