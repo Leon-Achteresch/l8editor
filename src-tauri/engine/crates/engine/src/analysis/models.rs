@@ -1107,8 +1107,8 @@ mod availability_tests {
     }
 }
 
-#[cfg(test)]
 #[cfg(not(target_arch = "wasm32"))]
+#[cfg(test)]
 mod download_tests {
     use super::*;
     use std::io::{Read, Write};
