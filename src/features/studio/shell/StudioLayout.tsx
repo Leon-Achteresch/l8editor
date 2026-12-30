@@ -39,17 +39,17 @@ export function StudioLayout({ narrow, sidebar, conversation, preview, maximized
             <div ref={setStudioFooter} className="studio-sidebar-footer" />
           </m.nav>
         </ResizablePanel>
-        <ResizableHandle className="studio-layout-separator" aria-label="Breite Chatliste" />
+        <ResizableHandle className="studio-layout-separator" aria-label="Breite Chatliste" inert={maximized} disabled={maximized} />
       </>}
       <ResizablePanel id="studio-conversation" {...CONVERSATION_WIDTH} className="studio-layout-pane">
-        <StudioThreadBar />
+        <StudioThreadBar inert={maximized} />
         <div className="studio-main">
           <section className="studio-panel studio-conversation-pane" aria-label="Gespräch" tabIndex={-1} inert={covered || maximized} onKeyDown={onKeyDown}><PanelBoundary name="Gespräch">{conversation}</PanelBoundary></section>
           {covered && previewPane}
         </div>
       </ResizablePanel>
       {beside && <>
-        <ResizableHandle className="studio-layout-separator" aria-label="Breite Vorschau" />
+        <ResizableHandle className="studio-layout-separator" aria-label="Breite Vorschau" inert={maximized} disabled={maximized} />
         <ResizablePanel id="studio-preview" {...PREVIEW_WIDTH} className="studio-layout-pane">{previewPane}</ResizablePanel>
       </>}
     </ResizablePanelGroup>

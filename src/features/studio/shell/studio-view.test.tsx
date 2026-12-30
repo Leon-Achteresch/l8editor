@@ -289,7 +289,10 @@ it("fills the window with the video and brings conversation and timeline back", 
   await user.click(screen.getByRole("button", { name: "Video maximieren" }));
   await waitFor(() => expect(conversation.hasAttribute("inert")).toBe(true));
   expect(screen.queryByRole("separator", { name: "Höhe Timeline" })).toBeNull();
+  const behind = () => ["Breite Chatliste", "Breite Vorschau"].map((name) => screen.getByRole("separator", { name })).concat(document.querySelector<HTMLElement>(".studio-thread-bar") ?? []);
+  expect(behind().map((element) => element.hasAttribute("inert"))).toEqual([true, true, true]);
   await user.click(screen.getByRole("button", { name: "Video verkleinern" }));
+  expect(behind().map((element) => element.hasAttribute("inert"))).toEqual([false, false, false]);
   await waitFor(() => expect(conversation.hasAttribute("inert")).toBe(false));
   expect(screen.getByRole("separator", { name: "Höhe Timeline" })).toBeTruthy();
 });
@@ -713,13 +716,19 @@ it("ignores shortcuts right after the preview was hidden", async () => {
   expect(edits()).toEqual([]);
 });
 
+const loadedThread = () => ({ ...sampleThread("schnitt", FILM, 5), transcript: { messages: [], pendingResults: [], local: false }, queue: [], versions: [], answers: [] });
+const openStudioNarrow = async (user: ReturnType<typeof userEvent.setup>) => {
+  await openApp("/studio");
+  await waitFor(() => expect(activeChat()).toBe("schnitt"));
+  await user.click(await screen.findByRole("button", { name: "Vorschau" }));
+  await screen.findByRole("region", { name: "Kompositionsvorschau" });
+};
 const waitForAnswer = () => act(() => useStudioStore.setState({ approvals: [approval], waitingThreadIds: ["schnitt"] }));
 
 it("shows in the editor that an approval waits in the studio", async () => {
   const user = userEvent.setup();
   await openStudio();
-  const thread = { ...sampleThread("schnitt", FILM, 5), transcript: { messages: [], pendingResults: [], local: false }, queue: [], versions: [], answers: [] };
-  act(() => useStudioStore.setState({ threads: { schnitt: thread }, watching: true }));
+  act(() => useStudioStore.setState({ threads: { schnitt: loadedThread() }, watching: true }));
   waitForAnswer();
   expect(screen.getByRole("button", { name: "KI-Studio" })).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Editor" }));
@@ -730,6 +739,34 @@ it("shows in the editor that an approval waits in the studio", async () => {
   await user.click(screen.getByRole("button", { name: "Editor" }));
   act(() => useStudioStore.setState({ approvals: [], waitingThreadIds: [] }));
   await waitFor(() => expect(screen.getByRole("button", { name: "KI-Studio" })).toBeTruthy());
+});
+
+const conversationIsCovered = () => screen.getByRole("region", { name: "Gespräch", hidden: true }).hasAttribute("inert");
+
+it("makes room for a waiting approval while the video fills the window and lets the user enlarge it again", async () => {
+  const user = userEvent.setup();
+  await openStudio();
+  await user.click(screen.getByRole("button", { name: "Video maximieren" }));
+  await waitFor(() => expect(conversationIsCovered()).toBe(true));
+  waitForAnswer();
+  await waitFor(() => expect(conversationIsCovered()).toBe(false));
+  await user.click(screen.getByRole("button", { name: "Video maximieren" }));
+  await settle();
+  expect(conversationIsCovered()).toBe(true);
+});
+
+it("uncovers a question in a narrow window as soon as open input is saved", async () => {
+  const user = userEvent.setup();
+  inNarrowWindow()(true);
+  await openStudioNarrow(user);
+  let saved = false;
+  openDraft(async () => saved);
+  act(() => useStudioStore.setState({ threads: { schnitt: loadedThread() }, waitingThreadIds: ["schnitt"] }));
+  const notice = await screen.findByText("„Chat schnitt“ wartet auf deine Antwort.");
+  expect(conversationIsCovered()).toBe(true);
+  saved = true;
+  await user.click(within(notice.closest("li") ?? document.body).getByRole("button", { name: "Öffnen" }));
+  await waitFor(() => expect(conversationIsCovered()).toBe(false));
 });
 
 it("asks for the saved state after every answer, also when no version was made", async () => {
