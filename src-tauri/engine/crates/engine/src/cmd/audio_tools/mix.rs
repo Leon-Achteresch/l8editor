@@ -1,7 +1,9 @@
-use l8engine_project::{Comp, ItemId, LayerId};
+use l8engine_project::{Comp, ItemId, LayerId, Project};
 use l8engine_render::audio::{audible, mix_comp};
+use l8engine_render::{ExprHost, FootageSource};
 use l8engine_time::Tick;
 use serde_json::Value;
+use std::sync::Arc;
 
 use super::super::{bad, layers_or, layers_p};
 use crate::{EngineError, Result, Session};
@@ -23,7 +25,24 @@ pub(super) fn span(comp: &Comp, layers: Option<&[LayerId]>, rate: u32) -> Span {
     Span { start, end, frames: (seconds * f64::from(rate)).round() as usize }
 }
 
+#[derive(Clone)]
+pub(super) struct Sounds {
+    project: Arc<Project>,
+    footage: Arc<dyn FootageSource>,
+    expr: Option<Arc<dyn ExprHost>>,
+}
+
+impl Sounds {
+    pub(super) fn of(s: &Session) -> Sounds {
+        Sounds { project: s.project.clone(), footage: s.footage.clone(), expr: s.expr.clone() }
+    }
+}
+
 pub(super) fn render(s: &Session, cid: ItemId, layers: Option<&[LayerId]>, rate: u32, cmd: &str, sink: &mut dyn FnMut(&[f32])) -> Result<Span> {
+    render_from(&Sounds::of(s), cid, layers, rate, cmd, sink)
+}
+
+pub(super) fn render_from(s: &Sounds, cid: ItemId, layers: Option<&[LayerId]>, rate: u32, cmd: &str, sink: &mut dyn FnMut(&[f32])) -> Result<Span> {
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
     let heard = |id: &LayerId| layers.is_none_or(|layers| layers.contains(id));
     if !comp.layers.iter().any(|layer| heard(&layer.id) && audible(&s.project, layer)) {

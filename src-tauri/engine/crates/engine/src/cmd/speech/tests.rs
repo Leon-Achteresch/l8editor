@@ -28,7 +28,9 @@ fn session(folder: &Path, sound: Vec<f32>, has_audio: bool) -> (Session, u64) {
     s.prefs.disk.media_cache_folder = folder.join("cache").to_string_lossy().into_owned();
     let duration = Tick::from_seconds_f64(sound.len() as f64 / 16_000.0);
     s.footage = Arc::new(Sound(sound));
-    let media = Footage { kind: FootageKind::Audio, has_audio, duration, path: "talk.wav".into(), ..Default::default() };
+    let file = folder.join("talk.wav");
+    std::fs::write(&file, "RIFF").unwrap();
+    let media = Footage { kind: FootageKind::Audio, has_audio, duration, path: file.to_string_lossy().into_owned(), ..Default::default() };
     let item = Arc::make_mut(&mut s.project).add_item("Talk", l8engine_color::Label::SeaFoam, None, ItemKind::Footage(media));
     (s, item.0)
 }
@@ -44,6 +46,22 @@ fn a_missing_model_names_the_command_and_the_size() {
     let error = failure(&mut s, json!({"item": item, "wait": true}));
     assert!(error.contains(r#"speech.model.download {"id": "whisper-small"} (966 MB)"#) && error.contains("whisper-base"), "{error}");
     assert!(s.tasks.is_empty());
+}
+
+#[test]
+fn a_missing_file_is_named_instead_of_silence() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut s, item) = session(dir.path(), vec![0.0; 16_000], true);
+    let inner = s.execute_checked("comp.new", json!({"name": "Innen", "duration": 1})).unwrap()["comp"].clone();
+    s.execute_checked("layer.addItem", json!({"item": item, "time": 0})).unwrap();
+    let outer = s.execute_checked("comp.new", json!({"name": "Aussen", "duration": 1})).unwrap()["comp"].clone();
+    s.execute_checked("layer.addItem", json!({"item": inner, "time": 0})).unwrap();
+    assert!(failure(&mut s, json!({"comp": outer})).contains("no speech model"));
+    std::fs::remove_file(dir.path().join("talk.wav")).unwrap();
+    for params in [json!({"item": item}), json!({"comp": inner}), json!({"comp": outer})] {
+        let error = failure(&mut s, params);
+        assert!(error.ends_with("missing media: Talk"), "{error}");
+    }
 }
 
 #[test]

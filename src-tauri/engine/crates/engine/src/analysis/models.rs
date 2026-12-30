@@ -533,6 +533,8 @@ fn spawn(
     }
 }
 
+const STALLED_SECONDS: u32 = 30;
+
 /// The notice kept next to `m`'s weights.
 fn notice_path(dir: &Path, m: &ModelInfo) -> PathBuf {
     dir.join(format!("{}.NOTICE.txt", m.file_name))
@@ -548,15 +550,21 @@ fn accept_download(part: &Path, target: &Path, size: u64, sha256: &str) -> std::
     std::fs::rename(part, target).map_err(|e| format!("cannot write {}: {e}", target.display()))
 }
 
+fn without_curl(task: Task, url: &str, error: &std::io::Error) -> String {
+    let by_hand = if task == Task::Speech { String::new() } else { format!("; or download {url} in a browser and use Install from File") };
+    format!("downloading needs curl ({error}){by_hand}")
+}
+
 /// Fetch one file with the system's curl, verify it and move it into place.
-fn fetch(url: &str, target: &Path, size: u64, sha256: &str) -> std::result::Result<(), String> {
+fn fetch(task: Task, (url, target): (&str, &Path), size: u64, sha256: &str, patience: u32) -> std::result::Result<(), String> {
     let part = part_path(target);
+    let patience = patience.to_string();
     let out = std::process::Command::new("curl")
-        .args(["-fsSL", "--retry", "2", "--connect-timeout", "20", "-o"])
+        .args(["-fsSL", "--retry", "2", "--connect-timeout", "20", "--speed-limit", "1000", "--speed-time", &patience, "-o"])
         .arg(&part)
         .arg(url)
         .output()
-        .map_err(|e| format!("downloading needs curl ({e}); or download {url} in a browser and use Install from File"))?;
+        .map_err(|e| without_curl(task, url, &e))?;
     let accepted = if out.status.success() {
         accept_download(&part, target, size, sha256)
     } else {
@@ -720,9 +728,9 @@ fn download(s: &mut Session, p: &Value, task: Task) -> Result<Value> {
     spawn(s.models.lane(task), k.label, format!("Downloading {} ({size})…", m.name), wait, None, m.id, move |_| {
         std::fs::create_dir_all(&dir).map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
         for c in seg::companions(m.id) {
-            fetch(c.url, &dir.join(c.file_name), c.size, c.sha256)?;
+            fetch(task, (c.url, &dir.join(c.file_name)), c.size, c.sha256, STALLED_SECONDS)?;
         }
-        fetch(m.url, &dir.join(m.file_name), m.size, m.sha256)?;
+        fetch(task, (m.url, &dir.join(m.file_name)), m.size, m.sha256, STALLED_SECONDS)?;
         crate::config::FileOps::write(&crate::config::StdFiles, &notice_path(&dir, m), seg::notice(m).as_bytes())
             .map_err(|e| format!("cannot write the notice: {e}"))?;
         Ok(format!("{}: {} downloaded and verified", k.label, m.name))
@@ -1096,5 +1104,39 @@ mod availability_tests {
         }
         assert_eq!(models_for_platform(Task::Speech, false).map(|m| m.id).collect::<Vec<_>>(), ["whisper-base", "whisper-small"]);
         assert_eq!(models_for_platform(Task::Speech, true).count(), 0);
+    }
+}
+
+#[cfg(test)]
+#[cfg(not(target_arch = "wasm32"))]
+mod download_tests {
+    use super::*;
+    use std::io::{Read, Write};
+
+    #[test]
+    fn a_stalled_download_ends_by_itself() {
+        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/model.bin", server.local_addr().unwrap());
+        std::thread::spawn(move || {
+            let mut open = Vec::new();
+            while let Ok((mut stream, _)) = server.accept() {
+                let _ = stream.read(&mut [0; 1024]);
+                let _ = stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 1000000\r\n\r\nstart");
+                open.push(stream);
+            }
+        });
+        let folder = tempfile::tempdir().unwrap();
+        let target = folder.path().join("model.bin");
+        let begun = std::time::Instant::now();
+        let error = fetch(Task::Speech, (&url, &target), 1_000_000, "", 1).unwrap_err();
+        assert!(error.starts_with("download failed") && begun.elapsed().as_secs() < 25, "{error}");
+        assert_eq!(std::fs::read_dir(folder.path()).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn only_models_with_an_installer_mention_it() {
+        let missing = || std::io::Error::from(std::io::ErrorKind::NotFound);
+        assert!(!without_curl(Task::Speech, "https://example.org/a", &missing()).contains("Install from File"));
+        assert!(without_curl(Task::Face, "https://example.org/a", &missing()).contains("Install from File"));
     }
 }

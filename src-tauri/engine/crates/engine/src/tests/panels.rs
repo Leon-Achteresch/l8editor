@@ -760,3 +760,17 @@ fn a_proxy_in_use_that_cannot_be_decoded_reports_why() {
     s.execute("footage.open", json!({"item": item.0})).unwrap();
     assert_eq!(s.execute("footage.info", json!({})).unwrap()["problem"], want);
 }
+
+#[test]
+fn a_crashing_job_ends_as_failed() {
+    let mut s = Session::new();
+    s.spawn_task("test", "Broken job", false, |_| panic!("broken on purpose")).unwrap();
+    let begun = std::time::Instant::now();
+    while !s.poll_jobs() {
+        assert!(begun.elapsed().as_secs() < 10, "the job never ends");
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    assert!(s.jobs().is_empty());
+    let last = s.job_log.last().unwrap();
+    assert_eq!((last.status.as_str(), last.message.as_str()), ("failed", "the task crashed"));
+}

@@ -52,7 +52,7 @@ fn reference(s: &str, results: &[Value]) -> Option<Result<Value>> {
 }
 
 /// Replace every `$N…` string in `v` (recursively) with the referenced result.
-fn substitute(v: &Value, results: &[Value], services: &dyn Services, inserted: &Cell<usize>) -> Result<Value> {
+fn substitute(v: &Value, literal: &[Value], results: &[Value], services: &dyn Services, inserted: &Cell<usize>) -> Result<Value> {
     Ok(match v {
         Value::String(s) => match reference(s, results) {
             Some(r) => {
@@ -68,8 +68,14 @@ fn substitute(v: &Value, results: &[Value], services: &dyn Services, inserted: &
             }
             None => v.clone(),
         },
-        Value::Array(a) => Value::Array(a.iter().map(|x| substitute(x, results, services, inserted)).collect::<Result<_>>()?),
-        Value::Object(o) => Value::Object(o.iter().map(|(k, x)| Ok((k.clone(), substitute(x, results, services, inserted)?))).collect::<Result<_>>()?),
+        Value::Array(a) => Value::Array(a.iter().map(|x| substitute(x, literal, results, services, inserted)).collect::<Result<_>>()?),
+        Value::Object(o) => {
+            let field = |(k, x): (&String, &Value)| {
+                let value = if literal.iter().any(|name| name == k) { x.clone() } else { substitute(x, literal, results, services, inserted)? };
+                Ok((k.clone(), value))
+            };
+            Value::Object(o.iter().map(field).collect::<Result<_>>()?)
+        }
         _ => v.clone(),
     })
 }
@@ -122,8 +128,9 @@ fn run_steps(s: &mut Session, p: &Value) -> Result<Value> {
             let raw = step.get("params").cloned().unwrap_or_else(|| json!({}));
             let params = match step.get("literalParams") {
                 Some(Value::Bool(true)) => raw,
-                None | Some(Value::Bool(false)) => substitute(&raw, results, s.services.as_ref(), &inserted)?,
-                _ => return Err(bad("engine.batch", "literalParams must be a boolean")),
+                None | Some(Value::Bool(false)) => substitute(&raw, &[], results, s.services.as_ref(), &inserted)?,
+                Some(Value::Array(names)) if names.iter().all(Value::is_string) => substitute(&raw, names, results, s.services.as_ref(), &inserted)?,
+                _ => return Err(bad("engine.batch", "literalParams must be a boolean or a list of parameter names")),
             };
             let result = s.execute_checked(id, params)?;
             if s.tracking_cancelled() {
@@ -191,7 +198,7 @@ pub fn specs() -> Vec<CommandSpec> {
         menu: &[],
         shortcut: None,
         alt_shortcuts: &[],
-        params: "{steps: [{command, params?, literalParams?: bool}], label? (undo step name, default Batch), atomic?: bool (default true: a failing step rolls the whole batch back)} → {steps, results: [each step's result]}; a string param \"$N\" or \"$N.key.0\" is step N's result (1-based), e.g. {\"layer\": \"$1.layer\"}",
+        params: "{steps: [{command, params?, literalParams?: true or the names of parameters whose text stays as it is}], label? (undo step name, default Batch), atomic?: bool (default true: a failing step rolls the whole batch back)} → {steps, results: [each step's result]}; a string param \"$N\" or \"$N.key.0\" is step N's result (1-based), e.g. {\"layer\": \"$1.layer\"}",
         enabled: always,
         run: batch,
         // The steps journal themselves.
@@ -201,7 +208,7 @@ pub fn specs() -> Vec<CommandSpec> {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
+    use serde_json::{Value, json};
 
     use crate::Session;
 
@@ -311,6 +318,23 @@ mod tests {
         // Bad references are reported.
         let e = s.execute_checked("engine.batch", json!({"steps": [{"command": "layer.rename", "params": {"layer": "$3.layer", "name": "x"}}]})).unwrap_err();
         assert!(e.to_string().contains("refers to step 3"), "{e}");
+    }
+
+    #[test]
+    fn named_parameters_keep_their_text_beside_references() {
+        let mut s = Session::default();
+        s.execute("comp.new", json!({"width": 100, "height": 100})).unwrap();
+        let steps = |literal: Value| {
+            json!({"steps": [
+                {"command": "layer.newText", "params": {"text": "a"}},
+                {"command": "layer.setText", "params": {"layer": "$1.layer", "text": "$20"}, "literalParams": literal},
+            ]})
+        };
+        assert!(s.execute_checked("engine.batch", steps(Value::Null)).is_err());
+        assert!(s.execute_checked("engine.batch", steps(json!([1]))).is_err());
+        s.execute_checked("engine.batch", steps(json!(["text"]))).unwrap();
+        let shown = s.active_comp().unwrap().layers.iter().any(|layer| layer.props.prop("text/sourceText").and_then(|text| text.value.as_text()).is_some_and(|text| text.text == "$20"));
+        assert!(shown);
     }
 
     #[test]

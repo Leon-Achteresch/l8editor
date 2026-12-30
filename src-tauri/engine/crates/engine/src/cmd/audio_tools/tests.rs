@@ -105,6 +105,9 @@ fn normalizing_reaches_the_target_and_undoes_in_one_step() {
     assert_eq!(change["limitedByPeak"], false);
     let after = run(&mut s, "audio.loudness", json!({"layers": [layer]}))["integrated"].as_f64().unwrap();
     assert!((after + 16.0).abs() < 0.1, "{after}");
+    let job = s.loudness_job(s.active_comp_id().unwrap());
+    let elsewhere = std::thread::spawn(move || job().unwrap()).join().unwrap();
+    assert_eq!(elsewhere, run(&mut s, "audio.loudness", json!({})));
     assert!(s.undo());
     assert!(s.project.same_content(&before));
 

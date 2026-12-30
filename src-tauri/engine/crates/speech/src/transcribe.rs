@@ -20,6 +20,7 @@ const LEAD: usize = 20;
 const SHORTEST_SOUND: usize = 6;
 const SHORTEST_REST: usize = 30;
 const LONGEST_UNHEARD: usize = 100;
+const SHORTEST_STEP: usize = 1_500;
 const SHORT_PAUSE: usize = 8;
 const PAUSE: usize = 20;
 const LONG_PAUSE: usize = 50;
@@ -228,6 +229,7 @@ impl Whisper {
             language: &code,
         };
         let mut seek = 0;
+        let mut crept = false;
         while let Some(audible) = recording.activity.next_audible(seek) {
             seek = seek.max(audible.saturating_sub(LEAD));
             let keep_going = || progress(seconds(seek, duration));
@@ -241,7 +243,7 @@ impl Whisper {
                     out.segments.push(segment);
                 }
             }
-            seek = next;
+            (seek, crept) = advance(seek, next, total, crept);
         }
         if !out.segments.is_empty() {
             out.language = Some(code);
@@ -302,6 +304,11 @@ impl Whisper {
     }
 }
 
+fn advance(seek: usize, next: usize, total: usize, crept: bool) -> (usize, bool) {
+    let far = (seek + SHORTEST_STEP).min(total.max(next));
+    if next >= far { (next, false) } else if crept { (far, false) } else { (next, true) }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -330,6 +337,21 @@ mod tests {
         let plain = split(&[T, 5, 6], T, 0, 3000);
         assert_eq!((plain.texts, plain.next, plain.finished), (vec![vec![5, 6]], 3000, false));
         assert_eq!(split(&[], T, 300, 200).next, 500);
+    }
+
+    #[test]
+    fn stray_words_in_music_cannot_slow_the_search_to_a_crawl() {
+        let total = 18_000;
+        let (mut seek, mut crept, mut windows) = (0, false, 0);
+        while seek < total {
+            (seek, crept) = advance(seek, seek + 4, total, crept);
+            windows += 1;
+        }
+        assert!(windows <= 26, "{windows} windows for three minutes");
+        assert_eq!(advance(3_000, 3_200, total, false), (3_200, true), "speech after a pause gets a second look");
+        assert_eq!(advance(3_200, 6_100, total, true), (6_100, false));
+        assert_eq!(advance(17_000, 18_000, total, true), (18_000, false));
+        assert_eq!(advance(17_000, 17_050, total, true), (18_000, false));
     }
 
     #[test]

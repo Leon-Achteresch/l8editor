@@ -1,11 +1,31 @@
 use super::speech_mix::Spoken;
 use super::{CommandSpec, bad, comp_id};
 use crate::{Result, Session, query};
-use l8engine_project::{ItemId, ItemKind};
+use l8engine_project::{ItemId, ItemKind, LayerSource, Project};
 use serde_json::Value;
+use std::collections::BTreeSet;
 
 const CMD: &str = "speech.transcribe";
 const MAX_HOURS: f64 = 3.0;
+
+fn heard(project: &Project, id: ItemId, found: &mut BTreeSet<ItemId>) {
+    if !found.insert(id) {
+        return;
+    }
+    let layers = project.comp(id).into_iter().flat_map(|comp| comp.layers.iter());
+    for layer in layers.filter(|layer| l8engine_render::audio::audible(project, layer)) {
+        if let LayerSource::Footage { item } | LayerSource::Comp { item } = layer.source {
+            heard(project, item, found);
+        }
+    }
+}
+
+fn check_media(s: &Session, id: ItemId) -> Result<()> {
+    let mut found = BTreeSet::new();
+    heard(&s.project, id, &mut found);
+    let gone: Vec<&str> = super::relink_moved::missing_items(s, Some(&found)).iter().filter_map(|(id, _)| s.project.item(*id)).map(|item| item.name.as_str()).collect();
+    if gone.is_empty() { Ok(()) } else { Err(bad(CMD, format!("missing media: {}", gone.join(", ")))) }
+}
 
 fn target(s: &Session, p: &Value) -> Result<(Spoken, f64, String)> {
     let named = p.get("item").filter(|item| !item.is_null());
@@ -15,6 +35,7 @@ fn target(s: &Session, p: &Value) -> Result<(Spoken, f64, String)> {
     };
     let item = s.project.item(id).ok_or_else(|| bad(CMD, format!("there is no item {}", id.0)))?;
     let name = item.name.clone();
+    check_media(s, id)?;
     match &item.kind {
         ItemKind::Footage(media) if media.has_audio => Ok((Spoken::Item(id, Box::new(media.clone())), media.duration.seconds(), name)),
         ItemKind::Footage(_) => Err(bad(CMD, "the media has no sound")),
