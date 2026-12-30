@@ -109,8 +109,9 @@ async fn plan(host: &StudioHost<'_>, input: &Value) -> Result<Plan, String> {
     let fonts = blocking(move || fonts::chosen(&families)).await?;
     let (camera, camera_hint) = match scene.camera.clone() {
         Some(wish) => {
-            let before = found.as_ref().and_then(Used::stored).and_then(|stored| stored.camera);
+            let before = drafts::camera(&host.root, &host.turn.thread, &scene.name, found.as_ref())?;
             let (camera, hint) = tracked(host, wish, target.rate, target.frames, before).await?;
+            drafts::keep_camera(&host.root, &host.turn.thread, &scene.name, &camera)?;
             (Some(camera), hint)
         }
         None => (None, None),
