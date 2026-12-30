@@ -18,7 +18,9 @@
 .editor .track-timeline .timeline-track-clip:disabled { opacity: 1; border-left-color: color-mix(in srgb, var(--clip-edge), transparent 45%); color: var(--l8-ink-3); }
 .editor .track-timeline .timeline-track-clip:disabled:not([aria-pressed=true]) { background: color-mix(in srgb, var(--l8-key), transparent 45%); }
 .editor .track-timeline .timeline-track-clip:focus-visible { outline: 2px solid var(--l8-ink); outline-offset: -2px; }
-.track-trim-handle { --trim-handle-size: 8px; position: absolute; top: 3px; height: var(--timeline-clip-height); border-radius: var(--l8-radius-xs); cursor: ew-resize; touch-action: none; }
+.track-trim { position: absolute; top: 3px; height: var(--timeline-clip-height); container: track-trim / inline-size; pointer-events: none; }
+.track-trim-handle { position: absolute; top: 0; bottom: 0; width: min(8px, 25%); border-radius: var(--l8-radius-xs); cursor: ew-resize; touch-action: none; pointer-events: auto; }
+@container track-trim (max-width: 24px) { .track-trim-handle { pointer-events: none; } }
 .track-trim-handle:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--l8-label-violet), var(--l8-ink) 40%); }
 [data-track-kind=audio] .track-trim-handle:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--l8-label-teal), var(--l8-ink) 40%); }
 .track-trim-handle[aria-disabled=true] { pointer-events: none; }

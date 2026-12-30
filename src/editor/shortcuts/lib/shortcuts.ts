@@ -54,5 +54,5 @@ export function editorOwnsKeyboard(command?: string) {
   if (acceptsShortcutInInput(command)) return true;
   if (!(active instanceof HTMLElement)) return true;
   if (active.closest('input,textarea,select,[contenteditable="true"],[role="textbox"],[role="combobox"]') || active.isContentEditable) return false;
-  return command === "edit.undo" || command === "edit.redo" || !active.closest('[role="slider"],[role="spinbutton"]');
+  return command === "edit.undo" || command === "edit.redo" || !active.closest('[role="slider"]:not(.track-trim-handle),[role="spinbutton"]');
 }

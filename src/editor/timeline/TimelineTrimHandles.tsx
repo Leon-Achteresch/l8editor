@@ -17,6 +17,7 @@ export function TimelineTrimHandles({ layer, duration, frameRate, busy, execute,
       onKeyDown={(event) => {
         if (locked || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
         event.preventDefault();
+        event.stopPropagation();
         const next = Math.max(min, Math.min(max, layer[edge] + (event.key === "ArrowLeft" ? -frame : frame)));
         void execute("layer.timing", { layers: [layer.id], [edge]: next, ...(edge === "out" && next > Math.max(duration, layer.out) && { extend: true }) });
       }} />;
