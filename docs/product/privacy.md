@@ -225,6 +225,7 @@ die App dort.
 | Letztes KI-Gespräch je Projekt, ohne Bilder | Ordner `chats` der App-Daten; „Neues Gespräch“ löscht es |
 | Auswertung der letzten 40 Stilvorlagen mit ihren kleinen Einzelbildern | Ordner `references` der App-Daten |
 | Aufnahmen mit dem Mikrofon | Ordner `Aufnahmen` neben dem Projekt; ohne gespeichertes Projekt Ordner `Aufnahmen` der App-Daten |
+| Gesprochene Nachrichten im KI-Studio | Ordner `Diktat` im Cache der App, nur solange die Erkennung läuft; danach gelöscht, nach einem Absturz beim nächsten Start |
 | Medien aus einer gemeinsamen Sitzung, bei der du Gast warst | Ordner `l8editor/Gemeinsam bearbeitet` in deinen Dokumenten |
 | Importierte Canva-Designs | Ordner `canva` der App-Daten |
 | MCP-Einstellung und Protokoll der MCP-Aufrufe (Werkzeug, Zeit, Ergebnis) | `mcp.json` und `mcp-audit.jsonl` der App-Daten; das Protokoll lässt sich leeren |
@@ -241,10 +242,16 @@ Fehlermeldungen und Absturz bietet die App nur 24 Stunden lang für eine Meldung
 Für eine KI-Antwort über Codex legt sie Anweisungen und
 Vorschaubilder in einen temporären Ordner und löscht ihn danach.
 
-Das Mikrofon nutzt die App nur, wenn du unter „Ton aufnehmen“ auf „Aufnehmen“ klickst,
-höchstens 30 Minuten am Stück. Die KI und Programme mit MCP-Zugang können keine Aufnahme
-starten. Die Datei bleibt auf deinem Rechner, bis du sie löschst. Nur „Transkribieren“
-sendet den Ton einer Komposition, siehe Abschnitt 4.
+Das Mikrofon nutzt die App nur in zwei Fällen. Unter „Ton aufnehmen“ nimmt sie auf,
+sobald du auf „Aufnehmen“ klickst, höchstens 30 Minuten am Stück. Die Datei bleibt auf
+deinem Rechner, bis du sie löschst. Nur „Transkribieren“ sendet den Ton einer
+Komposition, siehe Abschnitt 4. Die KI und Programme mit MCP-Zugang können keine Aufnahme
+starten.
+
+Im KI-Studio hört die App zu, sobald du „Nachricht sprechen“ anklickst oder das Kürzel
+drückst, höchstens 5 Minuten. Den Ton macht das Sprachmodell auf deinem Rechner zu Text,
+er wird nie verschickt. Danach löscht die App ihn und merkt sich auch keine Abschrift.
+Mit „Senden“ geht nur der Text an deinen KI-Anbieter, wie eine getippte Nachricht.
 
 Unter Windows erlaubt die App ihrer eigenen Oberfläche den Zugriff auf das Mikrofon
 auch, sobald du den Bereich „Wiedergabe“ in den Einstellungen öffnest. Nur so nennt

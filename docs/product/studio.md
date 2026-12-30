@@ -22,6 +22,8 @@ Hat ein Projekt mehrere Kompositionen, wählt man sie über dem Bild aus: zuerst
 
 Eingabefeld: Dateien ablegen oder auswählen, Bilder einfügen, `@` für Medien und Ebenen, `#` für Stile, Anbieter, Modell, Denkaufwand, „Erst planen“, Freigabe („Nachfragen“ oder „Selbstständig“), Senden, Stoppen. Während eine Antwort läuft, kommt die nächste Nachricht in die Warteschlange; sie lässt sich ändern, löschen und vorziehen („Jetzt senden“ stoppt die laufende Antwort).
 
+Sprechen statt tippen: Das Mikrofon im Eingabefeld oder Strg/Cmd+Umschalt+O hört sofort zu, höchstens fünf Minuten. „Senden“ (Enter) erkennt den Text und schickt ihn ab, „Text“ (oder noch einmal das Kürzel) legt ihn zum Ändern ins Feld, Escape verwirft. Wer das Kürzel gedrückt hält, sendet beim Loslassen. Vorhandener Text und Anhänge bleiben, das Gesprochene kommt dahinter. Wechselt man Chat oder Ansicht, endet die Aufnahme und der Text wartet im Feld ihres Chats. Lässt sich eine Nachricht gerade nicht senden, etwa weil eine Zustimmung fehlt, bleibt der Text im Feld. Läuft eine Antwort, kommt die Nachricht in die Warteschlange; eine Spracheingabe zählt nicht als Tonaufnahme (`useRecordingStore`). Fehlt das Sprachmodell, erscheint die Karte zum Laden, danach geht es mit derselben Aufnahme weiter. War nur Rauschen zu hören, sagt die Leiste „Nichts gehört“, statt Text zu erfinden. Code: `src/features/studio/voice/`.
+
 Es läuft immer nur eine Antwort, weil die Engine genau ein Projekt offen hat. Nachrichten an andere Chats warten; danach speichert das Studio, öffnet deren Projekt und macht weiter. Andere Chats lassen sich währenddessen lesen. Alter KI-Chat und Studio laufen nie gleichzeitig (`useAiActivityStore`).
 
 ## Ablauf einer Nachricht
@@ -63,6 +65,7 @@ Daten unter `<App-Datenordner>/studio/`. Zeiten in Millisekunden seit 1970, JSON
 | `studio_styles` | – | `StudioStyle[]`, mitgelieferte und eigene |
 | `studio_style_save` | `style` | `StudioStyle` |
 | `studio_style_delete` | `id` | – ; mitgelieferte bleiben |
+| `studio_dictation` | Rohkörper WAV (16 kHz, Mono, höchstens 5 Minuten), Kopfzeilen `x-dictation-id` und `x-dictation-language` | `string`, leer ohne Sprache; Fehler `speech-model-missing`, wenn das Modell fehlt. Rechnet in einer eigenen Engine-Sitzung, das offene Projekt bleibt unberührt. Die Sprache wird erkannt; bei kurzen Aufnahmen (unter 8 Sekunden) in einer anderen Sprache als Englisch gilt die der App. `ai_cancel` mit der Kennung bricht ab |
 
 Version 0 ist der unberührte Stand: Bevor die KI in einem Chat zum ersten Mal etwas an einem Projekt mit Komposition ändert, speichert Rust ihn; gelingt das nicht, ändert die KI nichts. `end` zählt die Bitte mit, die Karte steht also bei der ersten Antwort. Sie kommt nur in `versions` von `studio_thread_load`, nicht als Ergebnis von `studio_version_create`. Eine Variante davon beginnt vor der Bitte.
 

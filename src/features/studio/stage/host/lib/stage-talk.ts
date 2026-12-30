@@ -47,7 +47,9 @@ export function talkToStage(port: StagePort, signal: AbortSignal, log: string[])
     if (quiet === QUIET_TICKS) broken.reject(new StageFailure(HUNG));
   }
 
-  const guard = <T>(work: Promise<T>): Promise<T> => Promise.race([work, broken.promise]);
+  function guard<T>(work: Promise<T>): Promise<T> {
+    return Promise.race([work, broken.promise]);
+  }
 
   async function within<T>(work: Promise<T>): Promise<T> {
     quiet = 0;

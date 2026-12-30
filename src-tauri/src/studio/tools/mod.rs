@@ -9,7 +9,7 @@ pub mod input;
 mod list;
 mod look;
 mod rough_cut;
-mod speech;
+pub mod speech;
 mod style;
 mod takes;
 mod tasks;

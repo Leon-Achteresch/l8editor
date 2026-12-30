@@ -75,6 +75,7 @@ pub fn run() {
             app.manage(ai::capability::ModelChecks::default());
             app.manage(ai::transcript::TranscriptFiles::default());
             app.manage(studio::Studio::default());
+            studio::dictation::clean_up(app.handle());
             system_limits::use_in_engine();
             let handle = app.handle().clone();
             let settings = mcp::config::config_dir(&app.config().identifier).join(preferences::FOLDER);
@@ -206,6 +207,7 @@ pub fn run() {
             studio::commands::studio_styles,
             studio::commands::studio_style_save,
             studio::commands::studio_style_delete,
+            studio::dictation::studio_dictation,
             drag_layers::l8engine_drag_layers,
             playback_priority::l8engine_playback_priority,
             desktop::desktop_info
