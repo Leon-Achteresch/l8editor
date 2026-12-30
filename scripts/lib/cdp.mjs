@@ -4,11 +4,13 @@ const POLL_MS = 50;
 
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function findPage(port, deadline, retryMs) {
+const isPage = (target) => target.type === "page";
+
+async function findPage(port, deadline, retryMs, wanted) {
   while (Date.now() < deadline) {
     try {
       const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-      const page = targets.find((target) => target.type === "page" && target.webSocketDebuggerUrl);
+      const page = targets.find((target) => wanted(target) && target.webSocketDebuggerUrl);
       if (page) return page.webSocketDebuggerUrl;
     } catch { await pause(retryMs); continue; }
     await pause(retryMs);
@@ -16,8 +18,8 @@ async function findPage(port, deadline, retryMs) {
   throw new Error(`No WebView page on CDP port ${port}`);
 }
 
-export async function connectPage(port, retryMs = RETRY_MS) {
-  const socket = new WebSocket(await findPage(port, Date.now() + CONNECT_TIMEOUT_MS, retryMs));
+export async function connectPage(port, retryMs = RETRY_MS, wanted = isPage) {
+  const socket = new WebSocket(await findPage(port, Date.now() + CONNECT_TIMEOUT_MS, retryMs, wanted));
   await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = () => reject(new Error("CDP connection failed")); });
   const waiting = new Map();
   let next = 0;

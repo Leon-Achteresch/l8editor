@@ -1,6 +1,7 @@
 use super::job::Stage;
 use crate::studio::Studio;
-use crate::studio::files::new_id;
+use l8engine_automation::base64;
+use sha2::{Digest, Sha256};
 use tauri::http::{Method, Request, Response, StatusCode, header};
 use tauri::{Manager, Runtime, UriSchemeContext, UriSchemeResponder};
 
@@ -22,15 +23,21 @@ pub fn address(token: &str, group: &str, index: usize) -> String {
     format!("{BASE}/{token}/{group}/{index}")
 }
 
-pub fn policy(nonce: &str) -> String {
+fn boot() -> String {
+    BOOT.replace("\r\n", "\n")
+}
+
+pub fn policy() -> String {
+    let script = base64::encode(&Sha256::digest(boot().as_bytes()));
     let own = format!("{SOURCE} data: blob:");
     format!(
-        "default-src 'none'; script-src 'nonce-{nonce}' 'unsafe-eval'; style-src 'unsafe-inline'; connect-src {own}; img-src {own}; font-src {own}; media-src {own}; worker-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; webrtc 'block'; sandbox allow-scripts"
+        "default-src 'none'; script-src 'sha256-{script}' 'unsafe-eval'; style-src 'unsafe-inline'; connect-src {own}; img-src {own}; font-src {own}; media-src {own}; worker-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; webrtc 'block'; sandbox allow-scripts"
     )
 }
 
-fn page(nonce: &str) -> String {
-    format!("<!doctype html><html lang=\"de\"><head><meta charset=\"utf-8\"><title>Szene</title><style>html,body{{margin:0;overflow:hidden;background:transparent}}</style></head><body><script nonce=\"{nonce}\">{BOOT}</script></body></html>")
+fn page() -> String {
+    let boot = boot();
+    format!("<!doctype html><html lang=\"de\"><head><meta charset=\"utf-8\"><title>Szene</title><style>html,body{{margin:0;overflow:hidden;background:transparent}}</style></head><body><script>{boot}</script></body></html>")
 }
 
 fn respond(status: StatusCode, mime: &str, policy: &str, body: Vec<u8>) -> Response<Vec<u8>> {
@@ -68,8 +75,7 @@ pub fn answer(stage: &Stage, request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
     }
     let path = request.uri().path();
     if path.is_empty() || path == "/" {
-        let Ok(nonce) = new_id() else { return missing() };
-        return respond(StatusCode::OK, HTML, &policy(&nonce), page(&nonce).into_bytes());
+        return respond(StatusCode::OK, HTML, &policy(), page().into_bytes());
     }
     let mut parts = path.strip_prefix('/').unwrap_or_default().split('/');
     let (Some(token), Some(group), Some(index), None) = (parts.next(), parts.next(), parts.next(), parts.next()) else { return missing() };

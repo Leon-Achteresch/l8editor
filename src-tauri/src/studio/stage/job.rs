@@ -14,7 +14,6 @@ pub const SOUND_RATE: u32 = 48_000;
 pub const GONE: &str = "Dieser Auftrag läuft nicht mehr.";
 const CHANNELS: usize = 2;
 const BYTES_PER_PIXEL: usize = 4;
-const SMALLEST_SIDE: u32 = 16;
 const MOST_OBJECTS: usize = 60;
 const MOST_NAME_CHARS: usize = 80;
 const MOST_TEXT_CHARS: usize = 200;
@@ -130,7 +129,7 @@ impl Job {
             JobKind::Render => (width, height) == (spec.width, spec.height),
             JobKind::Preview => {
                 let skew = (i64::from(width) * i64::from(spec.height) - i64::from(height) * i64::from(spec.width)).unsigned_abs();
-                width.min(height) >= SMALLEST_SIDE.min(spec.width).min(spec.height) && width <= spec.width && height <= spec.height && skew <= u64::from(spec.width.max(spec.height))
+                width.min(height) > 0 && width <= spec.width && height <= spec.height && skew <= u64::from(spec.width.max(spec.height))
             }
         };
         if !fits || bytes != width as usize * height as usize * BYTES_PER_PIXEL {

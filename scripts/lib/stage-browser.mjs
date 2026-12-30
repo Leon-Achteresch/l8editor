@@ -1,4 +1,5 @@
 import { execFile, spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -22,11 +23,11 @@ const MAX_FRAME_BYTES = 256 * 1024 * 1024;
 const run = promisify(execFile);
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const boot = readFileSync(new URL("../../src-tauri/src/studio/stage/boot.js", import.meta.url), "utf8");
-const NONCE = "stage";
-const bootPage = `<!doctype html><html lang="de"><head><meta charset="utf-8"><style>html,body{margin:0;overflow:hidden;background:transparent}</style></head><body><script nonce="${NONCE}">${boot}</script></body></html>`;
+const boot = readFileSync(new URL("../../src-tauri/src/studio/stage/boot.js", import.meta.url), "utf8").replaceAll("\r\n", "\n");
+const bootHash = createHash("sha256").update(boot).digest("base64");
+const bootPage = `<!doctype html><html lang="de"><head><meta charset="utf-8"><style>html,body{margin:0;overflow:hidden;background:transparent}</style></head><body><script>${boot}</script></body></html>`;
 
-const policy = (own) => `default-src 'none'; script-src 'nonce-${NONCE}' 'unsafe-eval'; style-src 'unsafe-inline'; connect-src ${own}; img-src ${own}; font-src ${own}; media-src ${own}; worker-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; sandbox allow-scripts`;
+const policy = (own) => `default-src 'none'; script-src 'sha256-${bootHash}' 'unsafe-eval'; style-src 'unsafe-inline'; connect-src ${own}; img-src ${own}; font-src ${own}; media-src ${own}; worker-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; sandbox allow-scripts`;
 
 async function stageHost(job, options) {
   const runtime = await (await fetch("/runtime.js")).text();
