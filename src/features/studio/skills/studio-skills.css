@@ -15,7 +15,7 @@
 .studio-skill:is(:hover, :focus-within) > .studio-skill-actions { opacity:1; }
 .studio-skill-found { margin-top:var(--l8-space-3); }
 .studio-skill-found h3 { margin-bottom:var(--l8-space-1); color:var(--l8-ink-3); font-size:var(--l8-type-xs); font-weight:var(--l8-weight-medium); }
-.studio-skill-source > svg { display:inline; margin-right:3px; vertical-align:-1px; }
+.studio-skill-found .studio-skill-source > svg { display:inline; width:11px; height:11px; margin-right:3px; vertical-align:-1px; }
 :is(.studio-skill-choices, .studio-skill-found) li + li { border-top:1px solid var(--l8-line); }
 :is(.studio-skill-choices, .studio-skill-found) li > button { justify-content:space-between; gap:var(--l8-space-3); width:100%; height:auto; min-height:40px; padding:8px; text-align:left; border-radius:var(--l8-radius-xs); font-weight:var(--l8-weight-regular); }
 .studio-skill-none { margin:var(--l8-space-3) 0; color:var(--l8-ink-3); text-wrap:pretty; }

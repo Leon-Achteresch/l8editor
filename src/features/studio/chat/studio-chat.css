@@ -43,6 +43,7 @@
 .studio-step-text > span { overflow:hidden; text-overflow:ellipsis; }
 .studio-step-text > small { flex:1 1 0; min-width:40px; overflow:hidden; color:var(--l8-ink-3); font-size:inherit; text-overflow:ellipsis; }
 .studio-step > p { grid-column:2; margin:-5px 0 7px; color:var(--l8-ink-3); font-size:var(--l8-type-xs); line-height:1.5; overflow-wrap:anywhere; }
+.studio-step[data-status=fault] > svg { align-self:start; margin-top:8px; }
 .studio-scene-fault { min-width:0; color:var(--l8-ink-3); }
 .studio-scene-fault > .motion-disclosure-trigger { height:26px; margin-left:-6px; padding:0 6px; color:inherit; font-size:inherit; font-weight:var(--l8-weight-regular); }
 .studio-scene-fault pre { margin:0 0 8px; padding:var(--l8-space-2) var(--l8-space-3); border-radius:var(--l8-radius-sm); background:var(--l8-well); font-size:var(--l8-type-xs); line-height:1.5; overflow-wrap:anywhere; white-space:pre-wrap; user-select:text; }
