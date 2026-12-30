@@ -89,7 +89,7 @@ jobs:
             bundles: nsis,msi
             previous: nsis,msi
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 90
+    timeout-minutes: 180
     env:
       APPLE_SIGNING_IDENTITY: '-'
       BUNDLE: src-tauri/target/${{ matrix.target }}/${{ inputs.profile }}/bundle
