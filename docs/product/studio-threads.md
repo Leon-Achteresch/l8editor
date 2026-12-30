@@ -38,6 +38,7 @@ Formen und Grenzen bei `place: "background"`:
 - Lehnt `ai_agent` ab, wurde die KI nie gefragt und am Projekt hat sich nichts geändert.
 - Gestoppt wird mit `ai_cancel`; was bis dahin gebaut ist, wird als Version gespeichert, wie vorn.
 - `ai:confirm` trägt bei jeder Antwort aus dem Studio zusätzlich `thread`.
+- Gespeichert wird im Hintergrund nur am Ende, auch wenn die KI es früher will.
 - Endet die App während einer Antwort im Hintergrund, bleibt das Projekt auf dem Stand davor. Beim nächsten Laden steht
   die Frage als `stopped` in der Warteschlange und nicht mehr im Verlauf; eingefügte Bilder sind dann weg.
 - Öffnen, „Speichern unter“ und „Kopie speichern“ auf ein Projekt, in dem gerade im Hintergrund gearbeitet wird, lehnt die

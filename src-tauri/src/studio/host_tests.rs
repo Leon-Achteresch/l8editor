@@ -61,6 +61,21 @@ fn working_alone_writes_new_files_only_into_the_project_folder() {
 }
 
 #[test]
+fn an_answer_in_the_background_is_saved_only_at_its_end() {
+    let mut lab = Lab::new();
+    let solid = solid(&lab);
+    lab.turn.place = Place::Background;
+    let save = json!({"id": "file.save", "params": {}});
+    let batch = json!({"steps": [solid.clone(), save]});
+    for (tool, input) in [("save_project", json!({})), ("command_run", save.clone()), ("command_batch", batch)] {
+        assert_eq!(lab.tool(tool, input).unwrap_err(), SAVES_ITSELF, "{tool}");
+    }
+    lab.tool("command_run", solid).unwrap();
+    lab.turn.place = Place::App;
+    lab.tool("command_run", save).unwrap();
+}
+
+#[test]
 fn working_alone_still_asks_for_downloads_scripts_and_lasting_settings() {
     let mut lab = Lab::new();
     solid(&lab);

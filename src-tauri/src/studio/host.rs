@@ -9,7 +9,7 @@ use super::tools::input::text;
 use super::skills;
 use super::stage;
 use super::tools::{self, ADD_GRAPHIC, ASK_USER, CAPTIONS, CODE_SCENE, DELEGATE, EXPORT_VIDEO, OWN_TOOLS, ROUGH_CUT, TASKS, TRANSCRIPT};
-use super::turn::{APPROVAL_TIME, Approval, StudioTurn, may_child, reads_only};
+use super::turn::{APPROVAL_TIME, Approval, Place, StudioTurn, may_child, reads_only};
 use crate::agent_tools::{self, Tier};
 use crate::ai::agent::{Asking, EngineTools, ToolHost, ToolOutput};
 use crate::ai::answer_undo::reply;
@@ -34,6 +34,7 @@ pub const CHILD_ONLY: &str = "Nicht ausgeführt: Als Subagent darfst du nur anse
 pub const OTHER_PROJECT: &str = "Das offene Projekt gehört nicht zu diesem Chat. Die Antwort ändert nichts mehr daran.";
 pub const ONE_PROJECT: &str = "Das geht im KI-Studio nicht: Jeder Chat gehört zu genau einem Projekt. Arbeite im offenen Projekt weiter.";
 pub const SPEECH_MODEL_MISSING: &str = "Das Sprachmodell fehlt noch. l8editor zeigt dem Nutzer bereits einen Knopf zum Laden. Beende diese Antwort jetzt mit einem kurzen Satz. Frag nicht selbst, lade nichts und umgehe es nicht: Nach dem Laden kommt die Bitte von allein wieder.";
+pub const SAVES_ITSELF: &str = "Nicht nötig: Das Studio speichert am Ende dieser Antwort selbst. Arbeite weiter.";
 const SPEECH_MODEL: &str = "speech.model.";
 pub const NOT_SAVED: &str = "Das Projekt hat noch keinen Ordner. Der Nutzer muss es zuerst speichern.";
 const SWITCHING: &[&str] = &["file.open", "file.openRecent", "file.openDemoProject", "file.newProject", "file.revert", "file.saveAs", "file.incrementAndSave", "file.quit", "file.closeProject", "templates.create"];
@@ -255,6 +256,9 @@ impl StudioHost<'_> {
         agent_tools::check_known(name, input)?;
         if leaves_project(name, input, open.as_deref()) {
             return Err(ONE_PROJECT.into());
+        }
+        if self.turn.place == Place::Background && commands_of(name, input).iter().any(|(id, _)| id == "file.save") {
+            return Err(SAVES_ITSELF.into());
         }
         if let Some(steps) = adapt::steps_in(name, input) {
             return self.run_engine(BATCH, &adapt::batch(&steps)).await;
