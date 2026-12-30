@@ -183,7 +183,15 @@ Formen:
 - Nennt der Fehler abgelegte Dateien beim Namen, bietet das Gespräch „Ohne diese Dateien senden“ an und behält die anderen.
   Fehlt die Projektdatei, wählt der Nutzer sie neu.
 - `file.open` für ein Projekt, an dem eine Engine im Hintergrund arbeitet, fragt zuerst „Antwort stoppen und öffnen“ oder
-  „Warten“. Beim Beenden nennt die App die Chats, die noch arbeiten.
+  „Warten“. Beim Beenden und vor einem Neustart nennt die App die Chats, die noch arbeiten.
+  Ein Update wartet auf laufende Antworten wie auf einen Export.
+- Gehört der gezeigte Chat zu einem anderen Projekt als dem offenen, sind die Projektaktionen in der Titelzeile aus.
+- Lehnt `studio_capacity` wegen des Arbeitsspeichers ab, steht das an der Warteschlange, und die Oberfläche fragt alle zehn
+  Sekunden wieder.
+- Wird eine Antwort gestoppt, bevor die Engine im Hintergrund offen ist, liegt die Nachricht wieder im Eingabefeld.
+- Von den Bildern eines Subagenten bleibt nach dem Ende nur das letzte im Speicher.
+- Bei zwei Chats nebeneinander gilt jede verspätete Wirkung (Notiz, Stilvorlage, Bild, Sprache, Sprachmodell) dem Chat, in
+  dem sie begann. Während einer Tonaufnahme ist der Chat ohne Fokus gesperrt.
 - Reihenfolge und Zustand der Projektgruppen merkt sich die Oberfläche, nicht Rust.
 - Löschen blendet den Chat aus und ruft `studio_thread_delete` erst auf, wenn „Rückgängig“ abgelaufen ist, zuerst für
   seine Subagenten. Endet die App vorher, bleibt der Chat.
