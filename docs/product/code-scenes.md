@@ -133,6 +133,19 @@ Jedes Bild entsteht aus mehreren Teilbildern, die leicht versetzt gerechnet und 
 Daraus kommen Kantenglättung, Bewegungsunschärfe, Tiefenschärfe, weiche Schatten und
 Umgebungsschatten zugleich. Danach folgen Leuchten, Tonwertkurve, Vignette und feines Korn.
 
+`samples` im Auftrag ist die Obergrenze der Teilbilder je Bild. Die Laufzeit nimmt weniger, wenn sich
+kaum etwas bewegt und nichts unscharf ist. Dieselbe Zeit ergibt dieselben Bytes, in jeder Reihenfolge.
+
+Der Ton entsteht ohne `OfflineAudioContext` in reiner Rechnung und ist deshalb auf jedem Rechner gleich.
+
+## Werkzeuge für die Entwicklung
+
+- `bun scripts/stage-gallery.mjs <szene.js>` rendert eine Szene über das echte Nachrichtenprotokoll in
+  unsichtbarem Edge: Einzelbilder und Bogen, mit `--video` ein MP4 mit Ton, mit `--layout` die Raumtabelle,
+  mit `--bench` nur die Zeiten.
+- `bun scripts/stage-check.mjs` prüft alle Beispiele: gleiche Bytes, Hochformat, Farbtreue, Transparenz,
+  Fehlerzeilen, Ton und Raumtabelle.
+
 ## Raumverständnis: Werkzeug `space`
 
 Die KI soll nicht raten, wo etwas steht. `space` beantwortet für einen oder mehrere Zeitpunkte: Was
