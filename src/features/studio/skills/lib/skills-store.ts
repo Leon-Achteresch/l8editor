@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { errorMessage } from "@/lib/error-message";
 import { toast } from "@/lib/toast";
 import type { StudioLookedSkill, StudioSkill, StudioSkillsState } from "../types/studio-skill";
-import { addStudioSkill, enableStudioSkill, loadStudioSkills, previewStudioSkill, removeStudioSkill, updateStudioSkill } from "./skill-client";
+import { addStudioSkill, enableStudioSkill, findStudioSkills, loadStudioSkills, previewStudioSkill, removeStudioSkill, updateStudioSkill } from "./skill-client";
 
 const UP_TO_DATE = "Dieser Skill ist auf dem neuesten Stand.";
 const NOTHING_THERE = "Unter diesem Link liegt kein Skill.";
@@ -15,9 +15,9 @@ export const useStudioSkills = create<StudioSkillsState>()((set, get) => {
   async function show(loading: Promise<StudioLookedSkill>, nothing: string) {
     set({ busy: true });
     try {
-      const { skill, choices } = await loading;
+      const { skill, choices, more } = await loading;
       if (!get().open) return;
-      if (skill || choices.length) set({ preview: skill, choices: skill ? get().choices : choices });
+      if (skill || choices.length) set(skill ? { preview: skill } : { preview: null, choices, more });
       else toast.info(nothing);
     } catch (cause) { toast.error(errorMessage(cause, "Der Skill konnte nicht geladen werden.")); }
     finally { set({ busy: false }); }
@@ -30,17 +30,31 @@ export const useStudioSkills = create<StudioSkillsState>()((set, get) => {
     open: false,
     preview: null,
     choices: [],
+    more: 0,
+    text: "",
+    found: null,
     busy: false,
     load: async () => {
       try { set({ skills: await loadStudioSkills(), status: "ready", error: null }); }
       catch (cause) { set({ status: "failed", error: errorMessage(cause, "Die Skills konnten nicht geladen werden.") }); }
     },
     setOpen: (open) => {
-      set({ open, preview: null, choices: [] });
+      set({ open, preview: null, choices: [], text: "", found: null });
       if (open) void get().load();
     },
+    setText: (text) => set({ text }),
+    find: async () => {
+      const words = get().text.trim();
+      if (!words || get().busy) return;
+      set({ busy: true });
+      try {
+        const found = await findStudioSkills(words);
+        if (get().open) set({ found });
+      } catch (cause) { toast.error(errorMessage(cause, "Die Suche im Web hat nicht geklappt.")); }
+      finally { set({ busy: false }); }
+    },
     look: (source) => show(previewStudioSkill(source), NOTHING_THERE),
-    lookForUpdate: (name) => show(updateStudioSkill(name).then((skill) => ({ skill: skill.changes.length ? skill : null, choices: [] })), UP_TO_DATE),
+    lookForUpdate: (name) => show(updateStudioSkill(name).then((skill) => ({ skill: skill.changes.length ? skill : null, choices: [], more: 0 })), UP_TO_DATE),
     back: () => set(({ preview }) => preview ? { preview: null } : { choices: [] }),
     enable: async (name, enabled) => {
       const known = get().skills.find((skill) => skill.name === name);
@@ -60,7 +74,7 @@ export const useStudioSkills = create<StudioSkillsState>()((set, get) => {
     },
     add: async (preview) => {
       const skill = await addStudioSkill(preview);
-      set((state) => ({ skills: withSkill(state.skills, skill), preview: null, choices: [] }));
+      set((state) => ({ skills: withSkill(state.skills, skill), preview: null, choices: [], text: "", found: null }));
     },
   };
 });

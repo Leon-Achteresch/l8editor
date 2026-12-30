@@ -81,3 +81,9 @@ export interface SettingLengthProps {
   onFixed: (fixed: boolean) => void;
   onSeconds: (seconds: number) => void;
 }
+
+export type ConsentTopic = "fonts" | "skills";
+
+export interface ConsentSettingProps {
+  topic: ConsentTopic;
+}

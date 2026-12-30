@@ -129,10 +129,6 @@ export interface StudioApprovalCardProps {
   onAnswer: (approve: boolean) => void;
 }
 
-export interface StudioFontConsentProps {
-  args: unknown;
-}
-
 export interface StudioVersionCardProps {
   version: StudioVersion;
   current: boolean;

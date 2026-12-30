@@ -11,6 +11,8 @@ export interface StudioSkill {
 
 export interface StudioSkillChoice {
   name: string;
+  description: string | null;
+  folder: string;
   source: string;
 }
 
@@ -42,6 +44,22 @@ export interface StudioSkillPreview {
 export interface StudioLookedSkill {
   skill: StudioSkillPreview | null;
   choices: StudioSkillChoice[];
+  more: number;
+}
+
+export interface StudioFoundRepository {
+  repository: string;
+  description: string;
+  stars: number;
+  license: string | null;
+  updated: string;
+  url: string;
+}
+
+export interface StudioFoundOnline {
+  words: string;
+  repositories: StudioFoundRepository[];
+  message: string | null;
 }
 
 export interface StudioSkillsState {
@@ -51,9 +69,14 @@ export interface StudioSkillsState {
   open: boolean;
   preview: StudioSkillPreview | null;
   choices: StudioSkillChoice[];
+  more: number;
+  text: string;
+  found: StudioFoundOnline | null;
   busy: boolean;
   load: () => Promise<void>;
   setOpen: (open: boolean) => void;
+  setText: (text: string) => void;
+  find: () => Promise<void>;
   look: (source: string) => Promise<void>;
   lookForUpdate: (name: string) => Promise<void>;
   back: () => void;

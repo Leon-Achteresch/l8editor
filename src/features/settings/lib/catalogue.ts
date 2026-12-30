@@ -77,6 +77,7 @@ export const SETTINGS = {
   "privacy.connections": { section: "privacy", title: "Verbindungen ins Internet", description: "Nur diese baut l8editor auf.", keywords: "datenschutz dsgvo netzwerk server telemetrie tracking offline cloud hochladen github chatgpt canva" },
   "privacy.files": { section: "privacy", title: "Projekte, Aufnahmen, Einstellungen und KI-Gespräche", description: "Als Dateien auf diesem Gerät. „Neues Gespräch“ im KI-Chat löscht das alte. Das Mikrofon läuft nur, wenn du auf „Aufnehmen“ klickst.", keywords: "daten gespeichert ordner chatverlauf mikrofon stimme" },
   "privacy.keys": { section: "privacy", title: "Schlüssel, Canva-Anmeldung und Lizenz", description: "Im Schlüsselbund deines Systems, nicht in Dateien.", keywords: "passwort api key token sicher" },
+  "privacy.skills": { section: "privacy", title: "Auf GitHub nach Skills suchen", description: "Die KI im KI-Studio darf selbst nach Skills suchen.", keywords: "skill github web suche ki-studio" },
   "privacy.fonts": { section: "privacy", title: "Schriften von Google laden", description: "Die KI im KI-Studio darf freie Schriften dazuholen.", keywords: "google fonts schriftart download ki-studio" },
   "privacy.recent": { section: "privacy", title: "Zuletzt geöffnete Projekte", description: "Die Liste liegt nur auf diesem Gerät.", keywords: "verlauf leeren löschen" },
 

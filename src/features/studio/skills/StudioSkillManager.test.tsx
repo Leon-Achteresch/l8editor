@@ -54,6 +54,33 @@ it("lets the user choose when a source holds several skills", async () => {
   expect(screen.getByRole("button", { name: "farbe" })).toBeTruthy();
 });
 
+it("searches the web only on a click, keeps the hits while the user looks around and says what is left out", async () => {
+  const user = userEvent.setup();
+  replies.studio_skills = [skill];
+  replies.studio_skill_find = { repositories: [{ repository: "acme/skills", description: "Text und Schnitt", stars: 1234, license: null, updated: "2026-12-12", url: "https://github.com/acme/skills" }], message: "GitHub hat nur einen Teil geliefert." };
+  replies.studio_skill_preview = { skill: null, choices: [{ name: "farbe", description: "Farben angleichen", folder: "skills/farbe", source: `${LINK}2` }], more: 12 };
+  render(<StudioSkillManager />);
+  act(() => useStudioSkills.getState().setOpen(true));
+  await user.type(await screen.findByRole("textbox"), "motion");
+  expect(screen.queryByRole("switch")).toBeNull();
+  expect(screen.getByText(/schickt nur dein Suchwort an GitHub/)).toBeTruthy();
+  expect(calls()).toEqual(["studio_skills"]);
+  await user.click(screen.getByRole("button", { name: "Im Web suchen" }));
+  expect(invoke).toHaveBeenLastCalledWith("studio_skill_find", { text: "motion" });
+  const found = await screen.findByRole("region", { name: "Auf GitHub zu „motion“" });
+  expect(found.textContent).toContain("1.234 · ohne Lizenz · geändert 12.12.2026");
+  expect(found.textContent).toContain("nur einen Teil");
+  await user.click(within(found).getByRole("button", { name: /acme\/skills/ }));
+  expect(invoke).toHaveBeenLastCalledWith("studio_skill_preview", { source: "https://github.com/acme/skills" });
+  const dialog = await screen.findByRole("dialog", { name: "Welchen Skill?" });
+  expect(dialog.textContent).toContain("liegen 13 Skills");
+  expect(dialog.textContent).toContain("Farben angleichen");
+  expect(dialog.textContent).toContain("Und 12 weitere.");
+  await user.click(screen.getByRole("button", { name: "Zurück" }));
+  expect(await screen.findByRole("region", { name: "Auf GitHub zu „motion“" })).toBeTruthy();
+  expect(screen.getByRole<HTMLInputElement>("textbox").value).toBe("motion");
+});
+
 it("shows only the differences of an update, says when nothing is new, switches off and removes", async () => {
   const user = userEvent.setup();
   replies.studio_skills = [skill];

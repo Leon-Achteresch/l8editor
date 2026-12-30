@@ -1,7 +1,11 @@
-import type { StudioSkill, StudioSkillChange, StudioSkillPreview } from "./studio-skill";
+import type { StudioFoundOnline, StudioSkill, StudioSkillChange, StudioSkillPreview } from "./studio-skill";
 
 export interface StudioSkillItemProps {
   skill: StudioSkill;
+}
+
+export interface StudioFoundSkillsProps {
+  found: StudioFoundOnline;
 }
 
 export interface StudioSkillPreviewViewProps {
