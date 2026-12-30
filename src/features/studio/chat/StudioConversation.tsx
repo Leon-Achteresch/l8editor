@@ -4,7 +4,7 @@ import { useEditorVisible } from "@/editor/hooks/use-editor-visible";
 import { useAiActivityStore } from "@/stores/ai-activity-store";
 import { useRecordingStore } from "@/stores/recording-store";
 import { useStudioProvider } from "../hooks/use-studio-provider";
-import { activeThread } from "../lib/studio-active";
+import { activeApproval, activeThread } from "../lib/studio-active";
 import { useStudioStore } from "../lib/studio-store";
 import { useStudioStyles } from "../lib/studio-styles-store";
 import { useComposerFocus } from "./hooks/use-composer-focus";
@@ -13,6 +13,7 @@ import { useKeptFocus } from "./hooks/use-kept-focus";
 import { useThreadTasks } from "./hooks/use-thread-tasks";
 import { startedText } from "./lib/starting-points";
 import { typeOver } from "./lib/type-over";
+import { StudioApprovalCard } from "./StudioApprovalCard";
 import { StudioComposer } from "./StudioComposer";
 import { StudioProviderSetup } from "./StudioProviderSetup";
 import { StudioQueue } from "./StudioQueue";
@@ -37,6 +38,8 @@ export function StudioConversation() {
   const thread = useStudioStore(activeThread);
   const fresh = useStudioStore((state) => state.activeThreadId === null);
   const run = useStudioStore((state) => state.run);
+  const approval = useStudioStore(activeApproval);
+  const answerApproval = useStudioStore((state) => state.answerApproval);
   const targeted = useStudioStore((state) => state.target !== null);
   const change = useStudioStore((state) => state.changeDraft);
   const loadStyles = useStudioStyles((state) => state.load);
@@ -64,6 +67,7 @@ export function StudioConversation() {
     <div className="studio-dock">
       <StudioProviderSetup provider={provider} />
       <div className="studio-tray">
+        {approval && <StudioApprovalCard key={approval.request.id} approval={approval} onAnswer={(approve) => answerApproval(approval.request.id, approve)} />}
         {tasks.length > 0 && <StudioTaskList tasks={tasks} running={run?.thread === thread?.id} />}
         {queue.length > 0 && <StudioQueue messages={queue} blocked={blocked} />}
       </div>

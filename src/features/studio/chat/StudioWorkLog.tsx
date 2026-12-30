@@ -9,7 +9,7 @@ import { StudioWorkStep } from "./StudioWorkStep";
 import type { StudioWorkLogProps } from "./types/studio-chat-props";
 import type { StudioWorkEntry } from "./types/studio-turn-model";
 
-const SHOWN_WHILE_RUNNING = 4;
+const SHOWN_WHILE_RUNNING = 3;
 
 function heading(entries: StudioWorkEntry[], duration: number | null) {
   const steps = entries.filter((entry) => entry.kind === "step");

@@ -1,0 +1,8 @@
+.studio-run-status { display:flex; flex-wrap:wrap; align-items:center; gap:0 10px; min-height:28px; margin:0; color:var(--l8-ink-3); font-size:var(--l8-type-md); }
+.studio-run-status > svg { width:16px; height:16px; color:var(--l8-accent); stroke-width:2; }
+.studio-run-status time { font-size:var(--l8-type-sm); font-variant-numeric:tabular-nums; }
+.studio-run-status > [data-slot=progress] { flex:0 0 calc(100% - 26px); height:3px; margin:6px 0 0 26px; }
+.studio-shimmer { background:linear-gradient(100deg, var(--l8-ink-3) 42%, var(--l8-ink) 50%, var(--l8-ink-3) 58%) 100% 0 / 260% 100%; background-clip:text; color:transparent; animation:studio-shimmer 2.2s linear infinite; }
+@keyframes studio-shimmer { to { background-position:-30% 0; } }
+@media (prefers-reduced-motion: reduce) { .studio-shimmer { background:none; color:var(--l8-ink); animation:none; } }
+@media (forced-colors: active) { .studio-shimmer { background:none; color:CanvasText; } }
