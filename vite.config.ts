@@ -8,8 +8,6 @@ import { bundleBudget } from "./scripts/lib/bundle-budget.mjs";
 import { pruneUnusedUiStyles } from "./scripts/lib/tailwind-sources.mjs";
 const host = process.env.TAURI_DEV_HOST;
 const START_MODULES = /\/src\/(main\.tsx|editor\/Editor\.tsx|lib\/motion-features\.ts|routes\/index\.tsx)/;
-const SMALLEST_SHARED_PART = 20_000;
-const RELEASE_NOTES = /\/release-notes\.json$/;
 const WORKSPACE_MODULES = /\/src\/editor\/Editor(Panels|Dialogs)\.tsx$/;
 
 // https://vite.dev/config/
@@ -31,8 +29,7 @@ export default defineConfig({
         codeSplitting: {
           groups: [
             { name: "start", test: START_MODULES, priority: 2 },
-            { name: "release-notes", test: RELEASE_NOTES, priority: 2 },
-            { name: "shared", minShareCount: 2, entriesAware: true, entriesAwareMergeThreshold: SMALLEST_SHARED_PART, priority: 1 },
+            { name: "shared", minShareCount: 2, entriesAware: true, priority: 1 },
             { name: "workspace", test: WORKSPACE_MODULES, priority: 0 },
           ],
         },
