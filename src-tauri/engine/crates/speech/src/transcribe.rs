@@ -21,6 +21,7 @@ const SHORTEST_SOUND: usize = 6;
 const SHORTEST_REST: usize = 30;
 const LONGEST_UNHEARD: usize = 100;
 const SHORTEST_STEP: usize = 1_500;
+const QUIET_REST: usize = 1_500;
 const SHORT_PAUSE: usize = 8;
 const PAUSE: usize = 20;
 const LONG_PAUSE: usize = 50;
@@ -149,6 +150,10 @@ fn separate(words: &mut [Timed], from: usize, to: usize) {
     }
 }
 
+fn heard_with_rest(total: usize, seek: usize) -> usize {
+    if total + QUIET_REST >= FRAMES { FRAMES } else { (total.saturating_sub(seek) + QUIET_REST).next_multiple_of(POSITIONS_TO_STEPS) }
+}
+
 fn seconds(step: usize, duration: f64) -> f64 {
     (step as f64 / STEPS_PER_SECOND).min(duration)
 }
@@ -172,9 +177,9 @@ impl Whisper {
         Ok(Whisper { pool, tokenizer: Tokenizer::parse(vocabulary, generation.end)?, network, generation, mel })
     }
 
-    fn encode(&self, recording: &Recording<'_>, (seek, frames): (usize, usize), keep_going: &dyn Fn() -> bool) -> Result<Cache> {
+    fn encode(&self, recording: &Recording<'_>, (seek, frames): (usize, usize), count: usize, keep_going: &dyn Fn() -> bool) -> Result<Cache> {
         let heard = recording.pcm.get(..(seek + frames) * HOP).unwrap_or(recording.pcm);
-        self.network.encode(&self.mel.normalized(heard, seek, recording.loudest)?, keep_going)
+        self.network.encode(&self.mel.normalized(heard, seek, count, recording.loudest)?, keep_going)
     }
 
     fn detect(&self, recording: &Recording<'_>, keep_going: &dyn Fn() -> bool) -> Result<(String, Encoded)> {
@@ -189,7 +194,7 @@ impl Whisper {
         let mut sum = vec![0.0f32; self.generation.languages().count()];
         let mut first = None;
         for (count, start) in starts.into_iter().enumerate() {
-            let mut cache = self.encode(recording, (start, FRAMES), keep_going)?;
+            let mut cache = self.encode(recording, (start, FRAMES), heard_with_rest(recording.activity.len(), start), keep_going)?;
             let found = language_probabilities(&self.network, &self.generation, &mut cache)?;
             sum.iter_mut().zip(found).for_each(|(a, b)| *a += b);
             first.get_or_insert((start, cache));
@@ -269,9 +274,14 @@ impl Whisper {
         }
         let mut cache = match ready {
             Some((at, cache)) if at == seek => cache,
-            _ => self.encode(recording, (seek, frames), keep_going)?,
+            _ => self.encode(recording, (seek, frames), heard_with_rest(recording.activity.len(), seek), keep_going)?,
         };
-        let decoded = window.decode(&mut cache, keep_going)?;
+        let mut decoded = window.greedy(&mut cache, keep_going)?;
+        if decoded.failed() && !cache.is_whole() {
+            cache = self.encode(recording, (seek, frames), FRAMES, keep_going)?;
+            decoded = window.greedy(&mut cache, keep_going)?;
+        }
+        let decoded = window.warmer(decoded, &mut cache, keep_going)?;
         if decoded.silent() {
             return Ok(nothing);
         }
@@ -383,6 +393,13 @@ mod tests {
         let mut crowded = vec![word(50, 50); 4];
         separate(&mut crowded, 0, 50);
         assert!(spans(&crowded).iter().all(|(a, b)| a <= b && *b <= 50));
+    }
+
+    #[test]
+    fn only_short_recordings_get_a_shorter_window() {
+        assert_eq!((heard_with_rest(501, 0), heard_with_rest(501, 200)), (2_002, 1_802));
+        assert_eq!((heard_with_rest(1_498, 0), heard_with_rest(1_499, 0)), (2_998, FRAMES));
+        assert_eq!((heard_with_rest(1_500, 1_400), heard_with_rest(90_000, 89_900)), (FRAMES, FRAMES));
     }
 
     #[test]

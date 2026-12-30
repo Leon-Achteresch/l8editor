@@ -137,11 +137,16 @@ pub struct Network {
 
 pub struct Cache {
     audio: Vec<Memory>,
+    positions: usize,
     text: Vec<Option<Memory>>,
     length: usize,
 }
 
 impl Cache {
+    pub fn is_whole(&self) -> bool {
+        self.positions == AUDIO_POSITIONS
+    }
+
     pub fn restart(&mut self) {
         self.text.iter_mut().for_each(|m| *m = None);
         self.length = 0;
@@ -207,7 +212,9 @@ impl Network {
     }
 
     pub fn encode(&self, mel: &Tensor, keep_going: &dyn Fn() -> bool) -> Result<Cache> {
-        let mut x = (self.conv2.forward(&self.conv1.forward(mel, 1)?, 2)? + &self.audio_positions)?;
+        let heard = self.conv2.forward(&self.conv1.forward(mel, 1)?, 2)?;
+        let positions = heard.dim(0)?;
+        let mut x = (heard + self.audio_positions.narrow(0, 0, positions)?)?;
         for layer in &self.encoder {
             if !keep_going() {
                 return Err(Error::Cancelled);
@@ -219,7 +226,7 @@ impl Network {
         }
         let x = self.encoder_norm.forward(&x)?;
         let audio = self.decoder.iter().map(|layer| layer.cross.memory(&x)).collect::<Result<Vec<_>>>()?;
-        Ok(Cache { audio, text: vec![None; self.decoder.len()], length: 0 })
+        Ok(Cache { audio, positions, text: vec![None; self.decoder.len()], length: 0 })
     }
 
     pub fn decode(&self, tokens: &[u32], cache: &mut Cache, heads: &[[usize; 2]]) -> Result<(Tensor, Vec<Tensor>)> {

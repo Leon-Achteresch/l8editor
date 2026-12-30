@@ -7,7 +7,7 @@ use crate::tokenizer::Tokenizer;
 use crate::{Error, Result};
 
 const MAX_TOKENS: usize = 224;
-const TEMPERATURES: [f32; 3] = [0.0, 0.4, 0.8];
+const WARMER: [f32; 2] = [0.4, 0.8];
 const REPETITIVE: f32 = 2.4;
 const IMPROBABLE: f32 = -1.0;
 const NO_SPEECH: f32 = 0.6;
@@ -146,10 +146,12 @@ impl Window<'_> {
         Ok(Decoded { logprob: sum / (tokens.len() + 1) as f32, tokens, no_speech, repetition })
     }
 
-    pub fn decode(&self, cache: &mut Cache, keep_going: &dyn Fn() -> bool) -> Result<Decoded> {
-        let [greedy, rest @ ..] = TEMPERATURES;
-        let mut best = self.attempt(cache, greedy, keep_going)?;
-        for temperature in rest {
+    pub fn greedy(&self, cache: &mut Cache, keep_going: &dyn Fn() -> bool) -> Result<Decoded> {
+        self.attempt(cache, 0.0, keep_going)
+    }
+
+    pub fn warmer(&self, mut best: Decoded, cache: &mut Cache, keep_going: &dyn Fn() -> bool) -> Result<Decoded> {
+        for temperature in WARMER {
             if !best.failed() || best.silent() {
                 break;
             }
