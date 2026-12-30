@@ -73,8 +73,13 @@ fn edited(mut code: String, edits: &[Value]) -> Result<String, String> {
     Ok(code)
 }
 
+fn is_removed(input: &Value, key: &str) -> bool {
+    input.get(key).is_some_and(Value::is_null)
+}
+
 fn side(input: &Value, key: &str, before: Option<u32>) -> Result<Option<u32>, String> {
     match number(input, key) {
+        None if is_removed(input, key) => Ok(None),
         None => Ok(before),
         Some(side) if (SMALLEST_SIDE..=MOST_SIDE).contains(&side) => Ok(Some(side.round() as u32)),
         Some(side) => Err(format!("{key}: {} geht nicht. Möglich sind {SMALLEST_SIDE} bis {MOST_SIDE} Pixel.", seconds(side))),
@@ -122,7 +127,9 @@ impl Scene {
         if input.get("fonts").is_some_and(Value::is_array) {
             scene.fonts = list(input, "fonts").iter().filter_map(Value::as_str).map(str::to_string).collect();
         }
-        if let Some(wish) = input.get("camera").filter(|camera| !camera.is_null()) {
+        if is_removed(input, "camera") {
+            scene.camera = None;
+        } else if let Some(wish) = input.get("camera") {
             scene.camera = Some(camera(wish)?);
         }
         Ok(scene)

@@ -85,6 +85,13 @@ Nachrichten über den `MessagePort` (Typen in `src/features/studio/stage/types/s
   gilt deren Code.
 - Eine undurchsichtige Szene in voller Größe liegt unter Titeln und über anderen Bildern, jede andere ganz vorn.
   Der Ton liegt als eigene Ebene darunter und ist mit dem Bild gruppiert.
+- Eine übernommene Kamera liegt in `<hash>.json`. Solange Video, `from`, Bildrate und Länge passen, nimmt ein neuer
+  Lauf genau diese Kamera; sonst löst er neu und weist darauf hin, dass sich Ursprung und Maßstab verschieben können.
+- `width`, `height` und `camera` verschwinden mit `null` wieder.
+- Vor dem Rechnen prüft Rust den freien Platz (geschätzte Größe plus 1 GB). Ist der Ordner `Szenen` größer als 5 GB,
+  steht das als Hinweis im Ergebnis. Gelöscht wird nie von selbst.
+- Scheitert das Einsetzen, nimmt `host.change` alle Teilschritte zurück. Wird mittendrin gestoppt, setzt die Engine
+  die fertige Szene noch ein und die Dateien bleiben.
 - Beim Ersetzen ändert sich nur die Quelle. Endete eine Ebene genau mit der Szene, endet sie auch mit der neuen
   Fassung; gekürzte Ebenen behalten ihr Ende.
 - `studio::stage::layout_at(project, item, time)` liest die gespeicherte Lage der Objekte einer eingesetzten Szene.
@@ -95,7 +102,11 @@ Nachrichten über den `MessagePort` (Typen in `src/features/studio/stage/types/s
   Auftrags unter einer zufälligen Kennung. Alles andere ist 404. Nach dem Auftrag gilt die Kennung nicht mehr.
 - Eigene CSP der Startseite: kein Netz außer `l8scene`, kein Formular, kein Fenster, kein eingebetteter Rahmen.
 - Der Rahmen hat keine eigene Herkunft (`sandbox="allow-scripts"`), sieht weder App noch Speicher und
-  darf keinen Tauri-Befehl aufrufen. Ein Test belegt das in der echten App.
+  darf keinen Tauri-Befehl aufrufen. `bun scripts/stage-escape-check.mjs <Debug-Port>` versucht in der laufenden
+  App jeden bekannten Weg nach draußen und endet mit Fehler, sobald einer offen ist.
+- Bevor Szenencode läuft, sperrt `boot.js` die Brücken der App (`chrome.webview`, `webkit`) und WebRTC. Die CSP
+  erlaubt das Startskript über seine Prüfsumme statt über eine Nonce: Eine Nonce könnte die Szene auslesen und
+  damit in einem eigenen `srcdoc`-Rahmen Skripte starten, denn `frame-src 'none'` gilt für `srcdoc` nicht.
 - Auf dem Mac bremst das System verdeckte Fenster stark. Solange ein Auftrag läuft, spielt die App dort
   deshalb einen kaum hörbaren Ton (`keep-awake.ts`) und schließt ihn danach immer.
 - Meldet sich eine Szene 90 s nicht, wird der Rahmen entfernt und die KI bekommt eine Fehlermeldung.

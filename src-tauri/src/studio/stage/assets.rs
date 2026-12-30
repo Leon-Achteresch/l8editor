@@ -33,6 +33,7 @@ enum Asset {
 #[derive(Default)]
 pub struct Assets {
     pub token: String,
+    one_file: Mutex<()>,
     media: Vec<Asset>,
     fonts: Vec<Asset>,
 }
@@ -141,7 +142,7 @@ impl Assets {
         });
         let told_fonts = fonts.iter().enumerate().map(|(index, (family, weight, _))| StageFont { family: family.clone(), weight: *weight, url: address(&token, "font", index) });
         let told = (told_media.collect(), told_fonts.collect());
-        let assets = Self { token, media: media.iter().map(Medium::asset).collect(), fonts: fonts.into_iter().map(|(_, _, bytes)| Asset::Font(bytes)).collect() };
+        let assets = Self { token, one_file: Mutex::default(), media: media.iter().map(Medium::asset).collect(), fonts: fonts.into_iter().map(|(_, _, bytes)| Asset::Font(bytes)).collect() };
         Ok((assets, told.0, told.1))
     }
 
@@ -152,6 +153,33 @@ impl Assets {
             _ => return None,
         };
         let place: usize = index.parse().ok().filter(|place: &usize| place.to_string() == index)?;
-        list.get(place)?.serve(time, width, cancel)
+        let asset = list.get(place)?;
+        let _turn = (!matches!(asset, Asset::Video { .. })).then(|| self.one_file.lock().unwrap_or_else(PoisonError::into_inner));
+        asset.serve(time, width, cancel)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::mpsc::channel;
+    use std::time::Duration;
+
+    #[test]
+    fn whole_files_are_answered_one_after_the_other() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("a.png");
+        std::fs::write(&path, [1, 2, 3]).unwrap();
+        let medium = Medium { name: "a".into(), path, kind: MediaKind::Image, size: (1, 1), duration: 0.0 };
+        let assets = Arc::new(Assets::new(&[medium], Vec::new()).unwrap().0);
+        let (sender, answers) = channel();
+        let busy = assets.one_file.lock().unwrap();
+        for _ in 0..3 {
+            let (assets, sender) = (assets.clone(), sender.clone());
+            std::thread::spawn(move || sender.send(assets.serve("media", "0", (0.0, None), &Arc::default()).unwrap().bytes));
+        }
+        assert!(answers.recv_timeout(Duration::from_millis(150)).is_err());
+        drop(busy);
+        assert!((0..3).all(|_| answers.recv_timeout(Duration::from_secs(5)).unwrap() == [1, 2, 3]));
     }
 }

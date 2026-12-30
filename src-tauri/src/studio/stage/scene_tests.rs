@@ -21,6 +21,15 @@ fn a_change_keeps_everything_it_does_not_name() {
 }
 
 #[test]
+fn null_removes_the_size_and_the_camera_again() {
+    let input = |more: Value| Scene::merged(Some(Scene { width: Some(400), height: Some(200), camera: Some(CameraWish { item: json!(7), from: 1.0 }), ..first() }), &more).unwrap();
+    let removed = input(json!({"scene": "Titel", "width": null, "height": null, "camera": null}));
+    assert_eq!((removed.width, removed.height, removed.camera), (None, None, None));
+    let kept = input(json!({"scene": "Titel"}));
+    assert!(kept.width == Some(400) && kept.height == Some(200) && kept.camera.is_some());
+}
+
+#[test]
 fn an_edit_must_match_exactly_once() {
     let edit = |find: &str| wrong(Some(first()), json!({"edits": [{"find": find, "replace": "x"}]}));
     assert!(edit("const z").contains("kommt im Code nicht vor"));

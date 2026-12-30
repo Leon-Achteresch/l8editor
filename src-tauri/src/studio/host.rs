@@ -18,8 +18,10 @@ use crate::l8engine::Engine;
 use crate::reference::compare;
 use l8engine_automation::Backend;
 use l8engine_engine::Session;
+use l8engine_engine::project::Project;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
 
 const FIRST_LOOK: Duration = Duration::from_millis(1_500);
@@ -110,6 +112,10 @@ impl<'a> StudioHost<'a> {
         agent_tools::may_change(self.engine(), Tier::Edit)?;
         self.keep_original().await?;
         let (undo, epoch) = (self.tools.undo.clone(), self.epoch);
+        let work = move |backend: &mut Backend| {
+            let before = backend.session().ok_or(NO_SESSION)?.project.clone();
+            work(backend).inspect_err(|_| take_back(backend, &before))
+        };
         let changed = reply(self.engine().with(move |backend| {
             same_project(backend.session().ok_or(NO_SESSION)?, epoch)?;
             match undo {
@@ -165,6 +171,17 @@ impl<'a> StudioHost<'a> {
 
 fn same_project(session: &mut Session, epoch: Option<u64>) -> Result<&mut Session, String> {
     if epoch.is_some_and(|known| known != session.script_ui.project_epoch) { Err(OTHER_PROJECT.into()) } else { Ok(session) }
+}
+
+fn take_back(backend: &mut Backend, before: &Arc<Project>) {
+    let Some(session) = backend.session() else { return };
+    while !Arc::ptr_eq(&session.project, before) && session.undo() {}
+    if !Arc::ptr_eq(&session.project, before) {
+        let _ = session.edit("Zurücknehmen", None, |project, _| {
+            *project = Project::clone(before);
+            Ok(())
+        });
+    }
 }
 
 fn activity(name: &str) -> &'static str {
