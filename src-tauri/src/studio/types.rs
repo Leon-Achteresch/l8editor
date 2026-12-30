@@ -19,6 +19,8 @@ pub struct ThreadMeta {
     pub updated_at: u64,
     pub archived: bool,
     pub unread: bool,
+    pub pinned: bool,
+    pub order: Option<f64>,
     pub parent: Option<Parent>,
 }
 
@@ -72,11 +74,14 @@ pub struct ThreadPatch {
     pub title: Option<String>,
     pub archived: Option<bool>,
     pub unread: Option<bool>,
+    pub pinned: Option<bool>,
+    #[serde(deserialize_with = "given")]
+    pub order: Option<Option<f64>>,
     #[serde(deserialize_with = "given")]
     pub project: Option<Option<String>>,
 }
 
-pub fn given<'de, D: Deserializer<'de>>(value: D) -> Result<Option<Option<String>>, D::Error> {
+pub fn given<'de, D: Deserializer<'de>, T: Deserialize<'de>>(value: D) -> Result<Option<Option<T>>, D::Error> {
     Option::deserialize(value).map(Some)
 }
 

@@ -56,6 +56,13 @@ umordnen, Statuspunkte (arbeitet, wartet auf dich, fertig ungelesen, Fehler). Zw
 `studio_thread_update` nimmt zusätzlich `pinned`, `order`. Neu: `studio_thread_search(text)` →
 `[{thread, position, excerpt}]`, höchstens 50, ohne Bilder und Werkzeugdaten.
 
+- `StudioThreadMeta` hat zusätzlich `pinned: boolean`, `order: number | null` und `parent`. `studio_thread_update` nimmt
+  `order: null` zum Zurücksetzen. Alte Dateien bleiben lesbar, dort gilt `false` und `null`.
+- Suche: Alle Wörter müssen in derselben Nachricht oder im Titel stehen, Groß- und Kleinschreibung ist egal.
+  `position` ist die Stelle in `transcript.messages`, `null` heißt Titel. Zuletzt benutzte Chats zuerst, höchstens drei
+  Treffer je Chat.
+- `studio_thread_delete` löscht die Subagenten mit. Rückgängig macht die Oberfläche, indem sie mit dem Löschen wartet.
+
 ## 3. Subagenten
 
 Werkzeug `delegate`: `{tasks: [{title, task, media?, example?}]}`, ein bis vier Aufgaben, laufen gleichzeitig.

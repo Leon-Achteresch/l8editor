@@ -1,6 +1,7 @@
 use super::types::{Project, ProjectFile, Style, Thread, ThreadMeta, ThreadPatch, Version};
 use super::background::desk::Capacity;
 use super::media_check::{self, Checked};
+use super::search::{self, Hit};
 use super::{Studio, files, projects, styles, threads, versions};
 use crate::l8engine::Engine;
 use crate::mcp::config::{config_dir, home_dir};
@@ -58,10 +59,20 @@ pub async fn studio_thread_update(app: AppHandle, studio: State<'_, Studio>, id:
 
 #[tauri::command]
 pub async fn studio_thread_delete(app: AppHandle, studio: State<'_, Studio>, id: String) -> Result<(), String> {
-    if studio.desk.works_behind(&id) {
-        return Err(STILL_WORKING.into());
-    }
-    work(&app, &studio, &id.clone(), move |root| threads::delete(root, &id)).await
+    let desk = studio.desk.clone();
+    work(&app, &studio, &id.clone(), move |root| {
+        if threads::children(root, &id).iter().chain([&id]).any(|id| desk.works_behind(id)) {
+            return Err(STILL_WORKING.into());
+        }
+        threads::delete(root, &id)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn studio_thread_search(app: AppHandle, text: String) -> Result<Vec<Hit>, String> {
+    let root = root(&app);
+    tauri::async_runtime::spawn_blocking(move || search::find(&root, &text)).await.map_err(|_| BROKEN.to_string())
 }
 
 #[tauri::command]

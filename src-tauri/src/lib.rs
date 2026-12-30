@@ -203,6 +203,7 @@ pub fn run() {
             studio::commands::studio_thread_save,
             studio::commands::studio_thread_update,
             studio::commands::studio_thread_delete,
+            studio::commands::studio_thread_search,
             studio::commands::studio_thread_fork,
             studio::commands::studio_version_create,
             studio::commands::studio_version_current,

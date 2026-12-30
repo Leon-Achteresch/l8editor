@@ -100,6 +100,8 @@ pub fn update(root: &Path, id: &str, patch: ThreadPatch) -> Result<ThreadMeta, S
         title: patch.title.unwrap_or(known.title),
         archived: patch.archived.unwrap_or(known.archived),
         unread: patch.unread.unwrap_or(known.unread),
+        pinned: patch.pinned.unwrap_or(known.pinned),
+        order: patch.order.unwrap_or(known.order),
         project: patch.project.unwrap_or(known.project),
         ..known
     };
@@ -107,8 +109,16 @@ pub fn update(root: &Path, id: &str, patch: ThreadPatch) -> Result<ThreadMeta, S
     Ok(changed)
 }
 
+pub fn children(root: &Path, id: &str) -> Vec<String> {
+    all(root).into_iter().filter(|thread| thread.parent.as_ref().is_some_and(|parent| parent.thread == id)).map(|thread| thread.id).collect()
+}
+
 pub fn delete(root: &Path, id: &str) -> Result<(), String> {
-    files::remove_folder(&folder(root, id)?)
+    let own = folder(root, id)?;
+    for child in children(root, id) {
+        files::remove_folder(&folder(root, &child)?)?;
+    }
+    files::remove_folder(&own)
 }
 
 #[cfg(test)]
