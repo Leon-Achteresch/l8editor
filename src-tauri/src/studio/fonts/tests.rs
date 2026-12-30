@@ -154,3 +154,16 @@ fn a_web_font_becomes_a_normal_one() {
     assert_eq!((added[0].family.as_str(), added[0].weights.as_slice()), ("Netz1", [400].as_slice()));
     assert!(lab.videos.path().join("Schriften/Netz1/Netz.ttf").is_file());
 }
+
+#[test]
+#[ignore = "fragt Google Fonts wirklich"]
+fn the_real_google_fonts_answers_as_expected() {
+    let lab = lab(Google::default());
+    consent::set(&lab.root(), true).unwrap();
+    for (family, weights) in [("Fraunces", json!([400, 700])), ("Roboto", json!([])), ("Pacifico", json!([])), ("Noto Sans JP", json!([700]))] {
+        println!("{}", lab.tool("font", json!({"add": family, "weights": weights})).unwrap().text);
+    }
+    println!("{}", lab.tool("font", json!({"search": "handwriting"})).unwrap().text);
+    let kept = std::fs::read_dir(lab.videos.path().join("Schriften")).unwrap().flatten();
+    assert!(kept.map(|folder| folder.path()).all(|folder| ["OFL.txt", "LICENSE.txt"].iter().any(|name| folder.join(name).is_file())));
+}

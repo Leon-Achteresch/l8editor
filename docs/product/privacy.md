@@ -189,6 +189,21 @@ ihn nicht. Das Modell dafür (290 oder 967 MB) lädt die App erst, wenn du zusti
 auch wenn die KI danach fragt. Übertragen wird dabei nichts aus deinem Projekt.
 Fertige Abschriften liegen im Medien-Cache auf deinem Rechner.
 
+**Skills für die KI** · `api.github.com`, `raw.githubusercontent.com`
+Ein Skill ist eine Anleitung aus Textdateien, die der KI im KI-Studio Handwerk beibringt.
+Öffnest du einen Link zu einem Skill oder suchst nach einer neuen Fassung, lädt die App
+die Texte von GitHub. Übertragen wird nur der Link. Du siehst den ganzen Text, bevor du
+ihn hinzufügst; Programme daraus führt die App nie aus. Sein Text geht danach mit
+deinen Nachrichten an deinen KI-Anbieter, wenn die KI ihn liest. Das Verzeichnis
+skills.sh öffnet sich nur auf Klick in deinem Browser.
+
+**Schriften von Google** · `fonts.google.com`, `fonts.gstatic.com`
+Sucht oder lädt die KI im KI-Studio eine Schrift, fragt die App dich beim ersten Mal.
+Stimmst du zu, lädt sie die Liste der Schriften und die gewählten Dateien direkt von
+Google. Übertragen wird der Name der Schrift, aus deinen Projekten nichts. Die Dateien
+liegen danach samt Lizenz im Projektordner, ein fertiges Video braucht keine Verbindung.
+Die Zustimmung kannst du jederzeit zurücknehmen.
+
 **Andere KI-Programme (MCP)** · nur auf deinem Rechner
 Der Zugang für Programme wie Claude Desktop ist ausgeschaltet, bis du ihn unter
 Einstellungen → KI & MCP einschaltest. Die Verbindung bleibt auf deinem Rechner und

@@ -68,6 +68,22 @@ export const CONNECTIONS: readonly Connection[] = [
     hosts: ["huggingface.co", "*.hf.co"],
   },
   {
+    id: "skills",
+    title: "Skills für die KI",
+    when: "Wenn du im KI-Studio einen Link zu einem Skill öffnest oder nach einer neuen Fassung suchst",
+    to: "GitHub in den USA",
+    sends: "Nur der Link, den du eingibst. Aus deinen Projekten nichts.",
+    hosts: ["api.github.com", "raw.githubusercontent.com"],
+  },
+  {
+    id: "fonts",
+    title: "Schriften von Google",
+    when: "Wenn die KI im KI-Studio eine Schrift sucht oder lädt. Beim ersten Mal fragt l8editor dich.",
+    to: "Google in den USA",
+    sends: "Der Name der Schrift. Aus deinen Projekten nichts.",
+    hosts: ["fonts.google.com", "fonts.gstatic.com"],
+  },
+  {
     id: "collab",
     title: "Gemeinsam bearbeiten",
     when: "Ab Werk aus. Nur wenn du eine Sitzung startest oder einer beitrittst.",

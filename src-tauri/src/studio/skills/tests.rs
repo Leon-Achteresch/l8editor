@@ -203,3 +203,15 @@ fn the_ai_knows_names_reads_on_demand_and_never_adds() {
     let section = tool::section(root).unwrap();
     assert!(section.lines().count() <= 40 && section.ends_with("weitere, skill mit search nennt sie"), "{section}");
 }
+
+#[test]
+#[ignore = "fragt GitHub wirklich"]
+fn the_real_github_answers_as_expected() {
+    let root = tempfile::tempdir().unwrap();
+    let shelf = Shelf::default();
+    let all = look(&shelf, root.path(), "https://github.com/anthropics/skills").unwrap();
+    println!("{:?}", all.choices.iter().map(|choice| &choice.name).collect::<Vec<_>>());
+    let preview = look(&shelf, root.path(), "https://skills.sh/anthropics/skills/frontend-design").unwrap().skill.unwrap();
+    println!("{} | {} | {:?} | {:?} | {} Dateien | {:?}", preview.name, preview.url, preview.commit, preview.license, preview.files.len(), preview.skipped);
+    assert_eq!(shelf.add(root.path(), &preview.id).unwrap().name, "frontend-design");
+}
