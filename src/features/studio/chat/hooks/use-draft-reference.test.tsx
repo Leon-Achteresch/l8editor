@@ -20,3 +20,23 @@ it("puts the finished reference into the draft of its own chat, also when the ot
   expect(draft.reference).toBeNull();
   expect(drafts.rechts?.reference).toEqual({ text: "Im Stil von Clip", image: null });
 });
+
+it("never carries a reference into the chat that is opened next", () => {
+  useStudioStore.setState({ ...initialStudioData(), activeThreadId: "a" });
+  reference.current = { ...reference.current, video: {} };
+  const { rerender } = renderHook(() => useDraftReference());
+  expect(useStudioStore.getState().draft.reference).not.toBeNull();
+  act(() => useStudioStore.setState(({ draft }) => ({ activeThreadId: "b", drafts: { a: draft }, draft: initialStudioData().draft })));
+  act(() => rerender());
+  expect(useStudioStore.getState().draft.reference).toBeNull();
+  expect(useStudioStore.getState().drafts.a?.reference).not.toBeNull();
+});
+
+it("leaves the emptied draft empty once a new video got its chat", () => {
+  useStudioStore.setState({ ...initialStudioData(), activeThreadId: null });
+  reference.current = { ...reference.current, video: {} };
+  const { rerender } = renderHook(() => useDraftReference());
+  act(() => useStudioStore.setState({ activeThreadId: "neu", draft: initialStudioData().draft }));
+  act(() => rerender());
+  expect(useStudioStore.getState().draft.reference).toBeNull();
+});

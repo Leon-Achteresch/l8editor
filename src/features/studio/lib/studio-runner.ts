@@ -22,7 +22,7 @@ import { prepareInBackground, prepareMessage } from "./studio-prepare";
 import { answerProblem, isCancelled, isRefusal, StudioFailure } from "./studio-problems";
 import { dropUnusedProject } from "./studio-project-open";
 import { confirmProvider } from "./studio-provider-check";
-import { heldQueue, nextThread, plannedMessage, projectIsBusy } from "./studio-queue";
+import { heldQueue, nextThread, plannedMessage, projectIsBusy, promotedFirst } from "./studio-queue";
 import { respondTo } from "./studio-respond";
 import { ownAnswers, runOf, runWith, withoutRun, withRun } from "./studio-runs";
 import { isShown, without } from "./studio-state";
@@ -78,7 +78,7 @@ export function createRunner(desk: StudioDesk): StudioRunner {
     if (next === undefined) {
       giveBack(desk, id, message, startsProject);
       if (!stopping) holdQueue(id);
-    } else if (next !== id) change(id, ({ queue }) => ({ queue: queue.map((queued) => queued.id === message.id ? { ...queued, state: "stopped" } : queued) }));
+    } else change(id, ({ queue }) => ({ queue: next === id ? promotedFirst(queue) : queue.map((queued) => queued.id === message.id ? { ...queued, state: "stopped" } : queued) }));
     saveSoon(id);
   }
 

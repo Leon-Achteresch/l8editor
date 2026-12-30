@@ -107,7 +107,7 @@ export async function respondTo(desk: StudioDesk, answer: string, id: string, me
   }));
   if (added.some(({ content }) => content.some((block) => block.type === "tool_use" && block.name === SAVE_STYLE_TOOL))) void useStudioStyles.getState().load();
   const answered = desk.read().threads[id];
-  if ((cause !== null && cause !== CANCELLED) || (answered && threadCard(answered))) control.hold();
+  if ((cause !== null && cause !== CANCELLED) || behind?.problem || (answered && threadCard(answered))) control.hold();
   await desk.save(id).catch(() => undefined);
   if (replaced) desk.report(id, { kind: "project", message: PROJECT_REPLACED });
   else {

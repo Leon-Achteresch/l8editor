@@ -232,6 +232,36 @@ describe("answers beside the open project", () => {
     expect(state()).toMatchObject({ activeThreadId: null, newThreadProject: null, draft: { text: "Video B" } });
   });
 
+  it("starts the message sent with Jetzt senden before the one it interrupts while the background engine still opens", async () => {
+    startVideo("Video A");
+    await turn(1);
+    const b = startVideo("Video B");
+    await turn(2);
+    state().changeDraft({ text: "Lieber in Blau" });
+    state().send();
+    studio.opening = true;
+    state().sendNow(state().threads[b]?.queue.at(-1)?.id ?? "");
+    const next = await turn(3);
+    expect(JSON.stringify(next.messages.at(-1))).toContain("Lieber in Blau");
+    expect(state().threads[b]?.queue.map(({ text }) => text)).toEqual(["Lieber in Blau", "Video B"]);
+  });
+
+  it("holds the queue and keeps the notice when a background answer could not be saved into the project", async () => {
+    startVideo("Video A");
+    await turn(1);
+    const b = startVideo("Video B");
+    const second = await turn(2);
+    state().changeDraft({ text: "Und noch ein Schluss" });
+    state().send();
+    const notice = "Das Projekt war gesperrt. Dein Stand liegt als Version 1 im Chat.";
+    second.finish({ background: { asked: { role: "user", content: [{ type: "text", text: "Video B" }] }, version: null, problem: notice } });
+    await waitFor(() => expect(state().problems[b]?.message).toBe(notice));
+    await settle();
+    expect(studio.turns).toHaveLength(2);
+    expect(state().threads[b]?.queue).toMatchObject([{ text: "Und noch ein Schluss", state: "stopped" }]);
+    expect(state().problems[b]?.message).toBe(notice);
+  });
+
   it("asks again by itself when only the memory was short, and says so meanwhile", async () => {
     startVideo("Video A");
     await turn(1);

@@ -11,6 +11,7 @@ const NOTES_REQUEST = "Setz die Notizen um.";
 const FILES_REQUEST = "Mach daraus ein Video.";
 const LOOK_REQUEST = "Bau ein Video in diesem Stil.";
 const TITLE_CHARS = 48;
+const PROMOTED_AT = 0;
 
 function requestText(draft: StudioDraft) {
   const text = draft.text.trim();
@@ -98,10 +99,15 @@ export function heldQueue(queue: StudioQueuedMessage[], running: string | null =
 }
 
 export function promotedQueue(queue: StudioQueuedMessage[], id: string, provider: StudioAiTarget): StudioQueuedMessage[] {
-  const now = queue.flatMap((message): StudioQueuedMessage[] => message.id === id ? [{ ...message, state: "planned", provider, queuedAt: 0 }] : []);
+  const now = queue.flatMap((message): StudioQueuedMessage[] => message.id === id ? [{ ...message, state: "planned", provider, queuedAt: PROMOTED_AT }] : []);
   const others = queue.filter((message) => message.id !== id);
   const first = others.at(0)?.state === "running" ? 1 : 0;
   return others.toSpliced(first, 0, ...now);
+}
+
+export function promotedFirst(queue: StudioQueuedMessage[]): StudioQueuedMessage[] {
+  const promoted = queue.find((message) => message.state === "planned" && message.queuedAt === PROMOTED_AT);
+  return promoted ? [promoted, ...queue.filter((message) => message !== promoted)] : queue;
 }
 
 export function resumedQueue(queue: StudioQueuedMessage[], provider: StudioAiTarget): StudioQueuedMessage[] {
