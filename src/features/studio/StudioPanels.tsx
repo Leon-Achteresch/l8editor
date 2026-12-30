@@ -8,6 +8,7 @@ import { StudioPreview } from "./preview/StudioPreview";
 import type { StudioWorkspaceProps } from "./preview/types/studio-preview";
 import { useAppShortcut } from "./shell/hooks/use-app-shortcut";
 import { useChatChoice } from "./shell/hooks/use-chat-choice";
+import { useNarrowSwitch } from "./shell/hooks/use-narrow-switch";
 import { usePreviewPress } from "./shell/hooks/use-preview-press";
 import { useStudioEntry } from "./shell/hooks/use-studio-entry";
 import { useStudioPanes } from "./shell/hooks/use-studio-panes";
@@ -23,6 +24,7 @@ export function StudioPanels({ workspace, timelineSession }: StudioWorkspaceProp
   const { narrow, sidebar, preview, toggleSidebar, togglePreview } = useStudioPanes();
   const choice = useChatChoice(workspace);
   usePreviewPress();
+  useNarrowSwitch();
   const { playing } = workspace;
   const showPicture = useEffectEvent(() => { if (playing && !preview) togglePreview(); });
   useEffect(() => { showPicture(); }, [playing]);

@@ -1,16 +1,10 @@
-import { useState } from "react";
-import { useRecordingStore } from "@/stores/recording-store";
 import { mayLeaveWorkspace } from "../lib/leave-workspace";
-import { useMediaQuery } from "./use-media-query";
 import { useStudioLayoutStore } from "../lib/studio-layout-store";
-
-const NARROW_STUDIO = "(max-width: 1100px)";
+import { NARROW_STUDIO, useMediaQuery } from "./use-media-query";
 
 export function useStudioPanes() {
   const measured = useMediaQuery(NARROW_STUDIO);
-  const recording = useRecordingStore((state) => state.recording);
-  const [narrow, setNarrow] = useState(measured);
-  if (!recording && narrow !== measured) setNarrow(measured);
+  const narrow = useStudioLayoutStore((state) => state.narrow) ?? measured;
   const sidebar = useStudioLayoutStore((state) => state.sidebar);
   const preview = useStudioLayoutStore((state) => narrow ? state.narrowPreview : state.preview);
   const toggleSidebar = useStudioLayoutStore((state) => state.toggleSidebar);

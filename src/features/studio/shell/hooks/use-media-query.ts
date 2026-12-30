@@ -1,5 +1,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 
+export const NARROW_STUDIO = "(max-width: 1100px)";
+
 export function useMediaQuery(query: string) {
   const subscribe = useCallback((onChange: () => void) => {
     const list = window.matchMedia(query);

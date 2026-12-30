@@ -4,6 +4,7 @@ export interface StudioLayoutState {
   sidebar: boolean;
   preview: boolean;
   narrowPreview: boolean;
+  narrow: boolean | null;
   seenProject: string | null;
   opening: { path: string } | null;
   toggleSidebar: () => void;

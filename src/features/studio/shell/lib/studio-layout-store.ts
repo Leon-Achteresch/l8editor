@@ -9,6 +9,7 @@ export const useStudioLayoutStore = create<StudioLayoutState>()(persist((set) =>
   sidebar: true,
   preview: true,
   narrowPreview: false,
+  narrow: null,
   seenProject: null,
   opening: null,
   toggleSidebar: () => set((state) => ({ sidebar: !state.sidebar })),

@@ -44,9 +44,10 @@ export function Editor() {
   useEffect(() => { stopPlayback(); }, [studio]);
   const visibleError = exportOpen || overviewOpen ? null : error;
   const hinted = useErrorHint(visibleError);
-  const [dismissed, setDismissed] = useState<string | null>(null);
-  if (dismissed !== null && dismissed !== visibleError && dismissed !== playbackError) setDismissed(null);
-  const dismiss = (message: string) => studio ? () => setDismissed(message) : undefined;
+  const [dismissed, setDismissed] = useState<string[]>([]);
+  const stillShown = dismissed.filter((message) => message === error || message === playbackError);
+  if (stillShown.length < dismissed.length) setDismissed(stillShown);
+  const dismiss = (message: string) => studio ? () => setDismissed((known) => [...known, message]) : undefined;
   const root = useRef<HTMLDivElement>(null);
   useBusyAttribute(root, running, busy);
   const [inputGuard] = useState(() => repeatedInputGuard(running.get));
@@ -81,10 +82,10 @@ export function Editor() {
         exportOpen={exportOpen}
         execute={execute}
       />
-      <AnimatePresence initial={false}>
-        {playbackError && playbackError !== dismissed && <EditorErrorNotice key="playback-error" error={playbackError} onDismiss={dismiss(playbackError)} />}
-        {visibleError && !hinted && visibleError !== dismissed && <EditorErrorNotice key="engine-error" error={visibleError} onDismiss={dismiss(visibleError)} />}
-      </AnimatePresence>
+      <div className="editor-errors"><AnimatePresence initial={false}>
+        {playbackError && !dismissed.includes(playbackError) && <EditorErrorNotice key="playback-error" error={playbackError} onDismiss={dismiss(playbackError)} />}
+        {visibleError && !hinted && !dismissed.includes(visibleError) && <EditorErrorNotice key="engine-error" error={visibleError} onDismiss={dismiss(visibleError)} />}
+      </AnimatePresence></div>
       {dialogsWanted && <Suspense fallback={null}><LazyEditorDialogs workspace={workspace} /></Suspense>}
       <OlderBackupNotice project={snapshot?.project} execute={execute} />
       <CollabHost snapshot={snapshot} clock={workspace.clock} execute={execute} />

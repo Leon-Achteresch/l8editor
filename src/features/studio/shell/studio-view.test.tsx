@@ -5,7 +5,7 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { LazyEditor } from "@/editor/shell/LazyEditor";
 import { LazyEditorDialogs } from "@/editor/shell/LazyEditorDialogs";
 import { LazyEditorPanels } from "@/editor/shell/LazyEditorPanels";
-import { EDITOR_SAVED_STATE } from "@/editor/lib/editor-draft-commit";
+import { EDITOR_DRAFT_COMMIT, EDITOR_SAVED_STATE, isEditorDraftCommit } from "@/editor/lib/editor-draft-commit";
 import { mockResizeHitAreas } from "@/editor/layout/test/mock-resize-hit-areas";
 import { createLiveValue } from "@/editor/playback/lib/live-value";
 import type { Snapshot } from "@/editor/types/editor";
@@ -18,6 +18,7 @@ import { createAppRouter } from "@/router";
 import { useAiActivityStore } from "@/stores/ai-activity-store";
 import { useChatPanelStore } from "@/stores/chat-panel-store";
 import { useRecordingStore } from "@/stores/recording-store";
+import { StudioApprovalCard } from "../chat/StudioApprovalCard";
 import { useStudioStore } from "../lib/studio-store";
 import { FILM, INTRO, NOW, sampleProject, sampleThread, showStudio } from "../test/studio-samples";
 import { useStudioLayoutStore } from "./lib/studio-layout-store";
@@ -29,18 +30,21 @@ vi.mock("../chat/StudioConversation", async () => {
 });
 const playback = vi.hoisted(() => {
   const listeners = new Set<() => void>();
-  const state = { playing: false };
+  const state = { playing: false, error: null as string | null };
+  const tell = () => listeners.forEach((listener) => listener());
   return {
     toggle: vi.fn(),
+    error: () => state.error,
+    fail: (error: string | null) => { state.error = error; tell(); },
     get: () => state.playing,
-    set: (playing: boolean) => { state.playing = playing; listeners.forEach((listener) => listener()); },
+    set: (playing: boolean) => { state.playing = playing; tell(); },
     subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
   };
 });
 vi.mock("@/editor/playback/hooks/use-playback", async (original) => {
   const { usePlayback } = await original<typeof import("@/editor/playback/hooks/use-playback")>();
   const { useSyncExternalStore } = await import("react");
-  return { usePlayback: (options: Parameters<typeof usePlayback>[0]) => ({ ...usePlayback(options), playing: useSyncExternalStore(playback.subscribe, playback.get), togglePlayback: playback.toggle }) };
+  return { usePlayback: (options: Parameters<typeof usePlayback>[0]) => ({ ...usePlayback(options), playing: useSyncExternalStore(playback.subscribe, playback.get), playbackError: useSyncExternalStore(playback.subscribe, playback.error), togglePlayback: playback.toggle }) };
 });
 
 const snapshot = (path: string | null): Snapshot => ({
@@ -52,8 +56,8 @@ const snapshot = (path: string | null): Snapshot => ({
 const binding = (command: string, key: string) => ({ key: command, command, label: command, scope: "Application", keys: [key] });
 const editorState = {
   snapshot: snapshot(FILM) as Snapshot | null, frame: null, busy: false, running: createLiveValue(false), error: null as string | null, previewRevision: 0, projectGeneration: 0,
-  commands: ["edit.clear", "edit.copy", "edit.undo", "edit.selectAll", "edit.duplicate", "file.save"].map((id) => ({ id, label: id, params: "{}", enabled: true, why: null })),
-  bindings: [binding("edit.clear", "Delete"), binding("edit.copy", "Cmd+C"), binding("edit.undo", "Cmd+Z"), binding("edit.selectAll", "Cmd+A"), binding("edit.duplicate", "Cmd+D"), binding("file.save", "Cmd+S")],
+  commands: ["edit.clear", "edit.copy", "edit.undo", "edit.selectAll", "edit.duplicate", "file.save", "playback.toggle", "layer.nudge"].map((id) => ({ id, label: id, params: "{}", enabled: true, why: null })),
+  bindings: [binding("edit.clear", "Delete"), binding("edit.copy", "Cmd+C"), binding("edit.undo", "Cmd+Z"), binding("edit.selectAll", "Cmd+A"), binding("edit.duplicate", "Cmd+D"), binding("file.save", "Cmd+S"), binding("playback.toggle", "Space"), binding("layer.nudge", "ArrowLeft")],
   execute: vi.fn().mockResolvedValue(true),
 };
 const editorListeners = new Set<() => void>();
@@ -62,6 +66,7 @@ vi.mock("@/editor/hooks/use-editor", async () => {
   const { useSyncExternalStore } = await import("react");
   return { useEditor: () => { useSyncExternalStore(watchEditor, () => editorState.snapshot); return editorState; } };
 });
+const approval = { request: { id: "c1", tool: "export_video", args: {}, expires_in_ms: 60_000 }, thread: "schnitt", expiresAt: NOW };
 let epoch = 0;
 function openInEngine(path: string | null) {
   epoch += 1;
@@ -75,6 +80,7 @@ beforeAll(() => Promise.all([LazyEditor.preload(), LazyEditorPanels.preload(), L
 beforeEach(() => {
   mockResizeHitAreas();
   playback.set(false);
+  playback.fail(null);
   playback.toggle.mockClear();
   editorState.execute.mockReset().mockResolvedValue(true);
   useRecordingStore.setState({ recording: false });
@@ -402,6 +408,69 @@ it("keeps the recording when the window becomes narrow", async () => {
   media.mockRestore();
 });
 
+const inNarrowWindow = () => {
+  const query = Object.assign(new EventTarget(), { matches: false });
+  const media = vi.spyOn(window, "matchMedia").mockImplementation((text) => (text === "(max-width: 1100px)" ? query : Object.assign(new EventTarget(), { matches: false })) as unknown as MediaQueryList);
+  cleanups.push(() => media.mockRestore());
+  return (matches: boolean) => act(() => { query.matches = matches; query.dispatchEvent(new Event("change")); });
+};
+const openDraft = (saved: () => Promise<boolean>) => {
+  const form = document.createElement("form");
+  form.dataset.editorDraft = "";
+  screen.getByRole("region", { name: "Kompositionsvorschau" }).append(form);
+  const asked = vi.fn(saved);
+  form.addEventListener(EDITOR_DRAFT_COMMIT, (event) => { if (isEditorDraftCommit(event)) event.detail.respond(asked()); });
+  return asked;
+};
+
+it("saves open input before a narrow window takes the preview away", async () => {
+  const resize = inNarrowWindow();
+  await openStudio();
+  let finish: (saved: boolean) => void = () => {};
+  const asked = openDraft(() => new Promise((resolve) => { finish = resolve; }));
+  resize(true);
+  await waitFor(() => expect(asked).toHaveBeenCalledOnce());
+  expect(screen.getByRole("region", { name: "Kompositionsvorschau" })).toBeTruthy();
+  await act(async () => finish(true));
+  await waitFor(() => expect(screen.queryByRole("region", { name: "Kompositionsvorschau" })).toBeNull());
+  expect(asked).toHaveBeenCalledOnce();
+  expect(screen.getByRole("button", { name: "Vorschau" }).getAttribute("aria-pressed")).toBe("false");
+});
+
+it("keeps the preview in a narrow window while its input cannot be saved", async () => {
+  const user = userEvent.setup();
+  const resize = inNarrowWindow();
+  await openStudio();
+  const preview = screen.getByRole("region", { name: "Kompositionsvorschau" });
+  let valid = false;
+  const asked = openDraft(async () => valid);
+  resize(true);
+  expect(await screen.findByText("Die offene Eingabe konnte nicht übernommen werden.")).toBeTruthy();
+  await settle();
+  expect(asked).toHaveBeenCalledOnce();
+  expect(screen.getByRole("region", { name: "Kompositionsvorschau" })).toBe(preview);
+  valid = true;
+  await user.click(screen.getByRole("button", { name: "Vorschau" }));
+  await waitFor(() => expect(screen.queryByRole("region", { name: "Kompositionsvorschau" })).toBeNull());
+  await user.click(screen.getByRole("button", { name: "Vorschau" }));
+  await screen.findByRole("region", { name: "Kompositionsvorschau" });
+  expect(screen.getByRole("region", { name: "Gespräch", hidden: true }).hasAttribute("inert")).toBe(true);
+});
+
+it("saves open input before a wide window moves the covering preview", async () => {
+  const user = userEvent.setup();
+  const resize = inNarrowWindow();
+  resize(true);
+  await openApp("/studio");
+  await user.click(await screen.findByRole("button", { name: "Vorschau" }));
+  await screen.findByRole("region", { name: "Kompositionsvorschau" });
+  const asked = openDraft(async () => true);
+  resize(false);
+  await waitFor(() => expect(asked).toHaveBeenCalledOnce());
+  await waitFor(() => expect(screen.getByRole("region", { name: "Gespräch" }).hasAttribute("inert")).toBe(false));
+  expect(screen.getByRole("region", { name: "Kompositionsvorschau" })).toBeTruthy();
+});
+
 it("leaves the hidden chat list alone while the settings are shown", async () => {
   const user = userEvent.setup();
   await openStudio();
@@ -414,20 +483,17 @@ it("leaves the hidden chat list alone while the settings are shown", async () =>
 it("keeps the shortcuts working while an approval card waits", async () => {
   const user = userEvent.setup();
   await openStudio();
-  const card = Object.assign(document.createElement("section"), { className: "studio-approval" });
-  card.setAttribute("role", "alertdialog");
-  document.body.append(card);
-  try {
-    fireEvent.pointerDown(screen.getByRole("region", { name: "Kompositionsvorschau" }));
-    await user.keyboard("{Control>}z{/Control}");
-    await waitFor(() => expect(commands()).toContain("edit.undo"));
-    await user.keyboard("{Control>}{Shift>}p{/Shift}{/Control}");
-    expect(await screen.findByRole("dialog", { name: "Befehlszentrale" })).toBeTruthy();
-    await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Befehlszentrale" })).toBeNull());
-    await user.keyboard("{Control>}{Shift>}b{/Shift}{/Control}");
-    expect(await screen.findByRole("tab", { name: /Effekte/ })).toBeTruthy();
-  } finally { card.remove(); }
+  render(<StudioApprovalCard approval={approval} onAnswer={vi.fn()} />);
+  fireEvent.pointerDown(screen.getByRole("region", { name: "Kompositionsvorschau" }));
+  loseFocus();
+  await user.keyboard("{Control>}z{/Control}");
+  await waitFor(() => expect(commands()).toContain("edit.undo"));
+  await user.keyboard("{Control>}{Shift>}p{/Shift}{/Control}");
+  expect(await screen.findByRole("dialog", { name: "Befehlszentrale" })).toBeTruthy();
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Befehlszentrale" })).toBeNull());
+  await user.keyboard("{Control>}{Shift>}b{/Shift}{/Control}");
+  expect(await screen.findByRole("tab", { name: /Effekte/ })).toBeTruthy();
 });
 
 it("never replaces unsaved work without being asked", async () => {
@@ -495,6 +561,35 @@ const loseFocus = () => { if (document.activeElement instanceof HTMLElement) doc
 const pressEditingKeys = (user: ReturnType<typeof userEvent.setup>) => user.keyboard("{Delete}{Backspace}{Control>}a{/Control}{Control>}c{/Control}{Control>}d{/Control}{Control>}z{/Control}");
 const edits = () => commands().filter((command) => String(command).startsWith("edit."));
 
+it("closes two errors one after the other", async () => {
+  const user = userEvent.setup();
+  playback.fail("Die Wiedergabe ist stehen geblieben.");
+  editorState.error = "Der Datenträger ist voll.";
+  await openStudio();
+  await waitFor(() => expect(screen.getAllByRole("button", { name: "Meldung schließen" })).toHaveLength(2));
+  await user.click(screen.getAllByRole("button", { name: "Meldung schließen" })[0]);
+  await waitFor(() => expect(screen.queryByText("Die Wiedergabe ist stehen geblieben.")).toBeNull());
+  await user.click(screen.getByRole("button", { name: "Meldung schließen" }));
+  await waitFor(() => expect(screen.queryByText("Der Datenträger ist voll.")).toBeNull());
+  await settle();
+  expect(screen.queryByRole("button", { name: "Meldung schließen" })).toBeNull();
+});
+
+it.each(["/", "/studio"])("lets the shortcuts through when the edge of a clip has the focus (%s)", async (path) => {
+  const user = userEvent.setup();
+  await openApp(path);
+  if (path === "/") await user.click(await screen.findByRole("tab", { name: "Spuren" }));
+  const handle = await screen.findByRole("slider", { name: "Clip Ende" });
+  act(() => handle.focus());
+  await user.keyboard("{Delete}");
+  await waitFor(() => expect(commands()).toContain("edit.clear"));
+  await user.keyboard(" ");
+  await waitFor(() => expect(playback.toggle).toHaveBeenCalled());
+  editorState.execute.mockClear();
+  await user.keyboard("{ArrowLeft}");
+  expect(commands()).toEqual(["layer.timing"]);
+});
+
 it("lets shortcuts change the video only from the preview", async () => {
   const user = userEvent.setup();
   await openStudio();
@@ -552,7 +647,6 @@ it("ignores shortcuts right after the preview was hidden", async () => {
   expect(edits()).toEqual([]);
 });
 
-const approval = { request: { id: "c1", tool: "export_video", args: {}, expires_in_ms: 60_000 }, thread: "schnitt", expiresAt: NOW };
 const waitForAnswer = () => act(() => useStudioStore.setState({ approvals: [approval], waitingThreadIds: ["schnitt"] }));
 
 it("shows in the editor that an approval waits in the studio", async () => {
