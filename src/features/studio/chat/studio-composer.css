@@ -124,6 +124,7 @@
 }
 @container studio-chat (width < 380px) {
   .studio-composer-tools { flex-wrap:wrap; row-gap:2px; }
+  .studio-composer-modes { flex:1 0 100%; }
   .studio-composer-send { flex-basis:100%; justify-content:flex-end; margin-top:-30px; pointer-events:none; }
   .studio-composer-send > * { pointer-events:auto; }
   .studio-composer-tools > .studio-model { flex:0 1 auto; }

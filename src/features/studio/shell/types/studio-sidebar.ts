@@ -84,10 +84,14 @@ export interface StudioProjectRowProps extends SidebarRowFrame {
   onNewThread: () => void;
   onMenu: (open: boolean) => void;
   onMenuClosed: () => void;
+  first: boolean;
+  last: boolean;
   onMove: (by: 1 | -1) => void;
 }
 
 export interface StudioProjectMenuProps {
+  first: boolean;
+  last: boolean;
   open: boolean;
   reachable: boolean;
   project: StudioProject;

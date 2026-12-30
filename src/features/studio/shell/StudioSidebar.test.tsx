@@ -215,6 +215,7 @@ it("sorts by creation and keeps an own order of projects", async () => {
   await user.click(await screen.findByRole("menuitemradio", { name: "Zuletzt erstellt" }));
   expect(names()).toEqual(["Film", "Chat b", "Chat a", "Intro", "Chat d", "Chat c"]);
   fireEvent.contextMenu(row(/^Intro/));
+  expect((await screen.findByRole("menuitem", { name: "Nach unten" })).getAttribute("aria-disabled")).toBe("true");
   await user.click(await screen.findByRole("menuitem", { name: "Nach oben" }));
   expect(names().filter((name) => !name?.startsWith("Chat"))).toEqual(["Intro", "Film"]);
   expect(useThreadListStore.getState().sort).toBe("own");

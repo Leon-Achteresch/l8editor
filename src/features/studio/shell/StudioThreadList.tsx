@@ -67,7 +67,7 @@ export function StudioThreadList({ rows, query, onOpenThread, onNewThread, onOpe
     const menuFrame = { menuOpen: menu === row.id, onMenu: (shown: boolean) => setMenu(shown ? row.id : null), onMenuClosed: closeMenu };
     if (row.kind === "archive") return <StudioArchiveRow {...frame} row={row} onToggle={() => toggle(row)} />;
     if (row.kind === "found") return <StudioFoundRow {...frame} row={row} query={query} now={now} onOpen={() => open(row)} />;
-    if (row.kind === "project") return <StudioProjectRow {...frame} {...menuFrame} row={row} current={activeThreadId === null && newThreadProject !== null && samePath(row.project.path, newThreadProject)}
+    if (row.kind === "project") return <StudioProjectRow {...frame} {...menuFrame} row={row} first={orderOf(row).at(0) === row.id} last={orderOf(row).at(-1) === row.id} current={activeThreadId === null && newThreadProject !== null && samePath(row.project.path, newThreadProject)}
       onToggle={() => toggle(row)} onNewThread={() => void onNewThread(row.project.path)} onMove={(by) => reorder(row, (ids) => movedBy(ids, row.id, by))} />;
     const { thread } = row;
     const active = thread.id === activeThreadId;
