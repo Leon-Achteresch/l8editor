@@ -35,7 +35,7 @@ const READ_TOOLS: &[&str] = &[
     "history",
 ];
 const CONFIRM_TOOLS: &[&str] = &["open_project", "save_project", "run_script"];
-const COMMAND_TOOLS: &[&str] = &["execute_command", "command_run", "batch", "command_batch"];
+pub(crate) const COMMAND_TOOLS: &[&str] = &["execute_command", "command_run", "batch", "command_batch"];
 const FILE_TOOLS: &[(&str, &str)] = &[("run_script", "script.run"), ("open_project", "file.open"), ("save_project", "file.save"), ("render_frame", "comp.saveFrameAs"), ("render_preview", "comp.saveFrameAs")];
 const PROPERTY_WORDS: &[&str] = &["propert", "key", "attribute", "transform"];
 const SHORTEST_WORD: usize = 3;

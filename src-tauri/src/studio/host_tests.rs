@@ -121,7 +121,13 @@ fn a_plan_changes_nothing() {
     let solid = solid(&lab);
     lab.turn.plan = true;
     lab.approve = Some(true);
+    let hidden = json!({"command": "engine.batch", "params": {"steps": [solid.clone()]}});
+    for name in ["get_project", "get_comp", "get_layer", "command_list", "list_commands", "describe_command", "doc_inspect", "look", "check_video", "tasks"] {
+        let _ = lab.tool(name, hidden.clone());
+        assert_eq!(lab.undo_steps(), 0, "{name}");
+    }
     let refused = [
+        ("command_run", hidden),
         ("command_run", solid.clone()),
         ("command_batch", json!({"steps": [solid]})),
         ("set_property", json!({"layer": 1, "path": "transform/opacity", "value": 1})),
