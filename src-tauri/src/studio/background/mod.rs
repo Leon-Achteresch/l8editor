@@ -93,7 +93,7 @@ impl Office<'_> {
         let marker = Marker::set(&threads::folder(&root, &turn.thread)?, before)?;
         self.shows(&turn.thread, State::Opening, None);
         let mut back = None;
-        let answered = self.work(id, brain, model, turn, asked, (&root, &project, &seat), &mut back).await;
+        let answered = self.work(id, brain, model, turn, asked, (&root, &project, &seat, &marker), &mut back).await;
         if let Some(back) = back {
             back.end().await;
         }
@@ -108,7 +108,7 @@ impl Office<'_> {
         answered
     }
 
-    async fn work(&self, id: &str, brain: impl Future<Output = Result<Brain, String>>, model: &str, turn: &StudioTurn, mut asked: Vec<Message>, (root, project, seat): (&Path, &str, &Seat), place: &mut Option<BackEngine>) -> Result<AgentTurn, String> {
+    async fn work(&self, id: &str, brain: impl Future<Output = Result<Brain, String>>, model: &str, turn: &StudioTurn, mut asked: Vec<Message>, (root, project, seat, marker): (&Path, &str, &Seat, &Marker), place: &mut Option<BackEngine>) -> Result<AgentTurn, String> {
         let memory = Memory::after(asked.len() as u64);
         let mut log = TurnLog::new(self.emit);
         let mut started = false;
@@ -116,7 +116,11 @@ impl Office<'_> {
             let brain = brain.await?;
             let back: &BackEngine = place.insert(BackEngine::start(self.main).await?);
             seat.staff(&back.engine);
-            let media = back.open(project, is_fresh(root, project), &turn.files).await?;
+            back.open(project, is_fresh(root, project)).await?;
+            if !turn.files.is_empty() {
+                memory.keep_original(&back.engine, self.studio, root, &turn.thread).await?;
+            }
+            let media = back.import(project, &turn.files).await?;
             if let Some(question) = asked.last_mut() {
                 let current = question.clone();
                 *question = read(&back.engine, move |session| Ok(question::completed(session, current, media))).await?;
@@ -133,12 +137,17 @@ impl Office<'_> {
         memory.settle(&back.engine).await;
         let turned = finished_turn(log, outcome, false);
         let end = asked.len() + turned.messages.len() + usize::from(turned.error.as_deref() == Some(CANCELLED));
-        let (studio, engine, root, thread) = (self.studio.clone(), back.engine.clone(), root.to_path_buf(), turn.thread.clone());
-        let saved = tokio::task::spawn_blocking(move || studio.desk.save(|| studio.alone(&thread, || versions::create(&engine, &root, &thread, end as u64)))).await;
-        let (version, problem) = match saved.map_err(|_| INTERRUPTED.to_string()).flatten() {
-            Ok(version) => (version, None),
-            Err(error) => (None, Some(error)),
+        let (studio, engine, root, thread, marker) = (self.studio.clone(), back.engine.clone(), root.to_path_buf(), turn.thread.clone(), marker.clone());
+        let save = move || {
+            let kept = versions::settle(&engine, &root, &thread, end as u64, || studio.desk.is_closing())?;
+            if kept.1.is_none() {
+                marker.done();
+            }
+            Ok(kept)
         };
+        let (desk, alone) = (self.studio.clone(), turn.thread.clone());
+        let saved = tokio::task::spawn_blocking(move || desk.desk.save(|| desk.alone(&alone, save))).await;
+        let (version, problem) = saved.map_err(|_| INTERRUPTED.to_string()).flatten().unwrap_or_else(|error| (None, Some(error)));
         Ok(AgentTurn { background: Some(Behind { asked: question, version, problem }), ..turned })
     }
 }

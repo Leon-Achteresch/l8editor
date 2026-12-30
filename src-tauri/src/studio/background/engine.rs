@@ -96,18 +96,25 @@ impl BackEngine {
         Ok(started)
     }
 
-    pub async fn open(&self, project: &str, is_fresh: bool, files: &[String]) -> Result<(Vec<Medium>, Vec<Added>), String> {
+    async fn run<T: Send + 'static>(&self, work: impl FnOnce(&mut Backend) -> Result<T, String> + Send + 'static) -> Result<T, String> {
+        reply(self.engine.with(work)?).await.map_err(|_| INTERRUPTED.to_string())?
+    }
+
+    pub async fn open(&self, project: &str, is_fresh: bool) -> Result<(), String> {
+        let project = project.to_string();
+        self.run(move |backend| open(backend, &project, is_fresh)).await
+    }
+
+    pub async fn import(&self, project: &str, files: &[String]) -> Result<(Vec<Medium>, Vec<Added>), String> {
         let project = project.to_string();
         let (typefaces, files): (Vec<String>, Vec<String>) = files.iter().cloned().partition(|file| fonts::file::is_font(file));
-        reply(self.engine.with(move |backend| {
-            open(backend, &project, is_fresh)?;
+        self.run(move |backend| {
             let media = import(backend, &files)?;
             let added = fonts::import(Path::new(&project), &typefaces)?;
             backend.session().into_iter().filter(|_| !added.is_empty()).for_each(fonts::show);
             Ok((media, added))
-        })?)
+        })
         .await
-        .map_err(|_| INTERRUPTED.to_string())?
     }
 }
 

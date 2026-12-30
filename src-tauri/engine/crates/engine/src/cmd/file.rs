@@ -100,6 +100,10 @@ impl Session {
     pub fn check_project(&self, path: &str) -> Result<()> {
         self.project_guard.as_ref().map_or(Ok(()), |guard| guard(path)).map_err(EngineError::Other)
     }
+
+    pub fn project_text(&self, path: &str) -> Result<String> {
+        file_text(self, path)
+    }
 }
 
 pub(crate) fn open(s: &mut Session, p: &Value) -> Result<Value> {

@@ -38,10 +38,15 @@ Formen und Grenzen bei `place: "background"`:
 - Lehnt `ai_agent` ab, wurde die KI nie gefragt und am Projekt hat sich nichts geändert.
 - Gestoppt wird mit `ai_cancel`; was bis dahin gebaut ist, wird als Version gespeichert, wie vorn.
 - `ai:confirm` trägt bei jeder Antwort aus dem Studio zusätzlich `thread`.
-- Gespeichert wird im Hintergrund nur am Ende, auch wenn die KI es früher will.
+- Gespeichert wird im Hintergrund nur am Ende, auch wenn die KI es früher will oder Dateien abgelegt wurden. Der Stand
+  vor den Dateien ist dann schon als Version gesichert.
+- Klemmt die Projektdatei beim Speichern, versucht Rust es knapp vier Sekunden lang mehrmals. Geht es gar nicht, liegt
+  der neue Stand als Version im Chat: `version` und `problem` sind dann beide gesetzt, `problem` nennt die Nummer.
+- Im Chat eines Subagenten werden abgelegte Dateien ohne Version ins Projekt gespeichert.
 - Endet die App während einer Antwort im Hintergrund, bleibt das Projekt auf dem Stand davor. Beim nächsten Laden steht
-  die Frage als `stopped` in der Warteschlange und nicht mehr im Verlauf; eingefügte Bilder sind dann weg.
-- Öffnen, „Speichern unter“ und „Kopie speichern“ auf ein Projekt, in dem gerade im Hintergrund gearbeitet wird, lehnt die
+  die Frage als `stopped` in der Warteschlange und nicht mehr im Verlauf; eingefügte Bilder sind dann weg. Endet sie
+  während des Speicherns, wird noch fertig gespeichert und die Frage gilt als beantwortet.
+- Öffnen, „Speichern unter“ und „Kopie speichern“ (auch als XML) auf ein Projekt, in dem gerade im Hintergrund gearbeitet wird, lehnt die
   Engine der App mit einem Satz für den Nutzer ab. `studio_thread_delete` lehnt einen Chat ab, der
   gerade im Hintergrund arbeitet oder dessen Subagent noch läuft.
 - Code-Szenen aller Chats und Subagenten rechnet das Fenster nacheinander, in der Reihenfolge der Bitten. Wer wartet,
@@ -113,6 +118,8 @@ T3 Code. Er gibt der KI Handwerk mit, nie Rechte.
   „Hinzufügen“. Keine Verbindung ohne Klick. Aktualisieren zeigt die Unterschiede.
 - Nur Text (`.md`, `.txt`, `.json`, `.js`, `.ts`, `.css`, `.svg`), zusammen höchstens 1 MB und 60 Dateien, nur https zu den
   genannten Rechnern, auch nach Weiterleitungen. Skripte werden nie ausgeführt, nur gelesen.
+- Unsichtbare Zeichen in Name, Beschreibung und Text stehen sichtbar da, etwa `[U+200B]`; so liest sie auch die KI.
+  Emojis bleiben ganz. Dateien mit solchen Zeichen im Namen werden ausgelassen.
 - Befehle: `studio_skills`, `studio_skill_search(text)`, `studio_skill_preview(source)`, `studio_skill_add(preview)`,
   `studio_skill_update(name)`, `studio_skill_remove(name)`, `studio_skill_enable(name, enabled)`.
 - Eingabefeld: `/` zeigt die Skills, eine Auswahl wird ein Kärtchen und gilt für diese Nachricht. Außerdem kennt die KI
@@ -140,7 +147,8 @@ Formen:
 - `studio_skill_consent()` und `studio_skill_consent_set(githubSkills)` → `{googleFonts, githubSkills}`: nur für die Suche durch die KI.
   Wer selbst sucht, wird nicht gefragt. `studio_font_consent` liefert dieselbe Form.
 - `studio_skill_preview(source)` → `{skill, choices, more}`. `skill` ist `null`, wenn der Link zu mehreren Skills führt; dann nennt
-  `choices` `[{name, description, folder, source}]` nach Ordnernamen sortiert, `source` ist der Link für den zweiten Aufruf.
+  `choices` `[{name, description, folder, source}]` nach Ordnernamen sortiert, `source` ist der Link für den zweiten Aufruf
+  (ganz oben im Repository `…/blob/<Zweig>/SKILL.md`).
   Höchstens 100, `more` zählt die übrigen; dorthin führt der Link zu ihrem Ordner. Gleiche Skills in mehreren Ordnern stehen
   einmal da. `description: null` heißt: gerade nicht lesbar. Ist ein Repository zu groß für eine Liste (über 100.000
   Einträge), geht nur der Link zum Ordner. Sonst `{id, name, description, url, commit, license,

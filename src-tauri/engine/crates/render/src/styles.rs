@@ -29,6 +29,7 @@ use l8engine_project::{Layer, PropGroup};
 use l8engine_raster::{Image, hash_noise};
 use rayon::prelude::*;
 
+use crate::budget::out_of_time;
 use crate::eval::EvalCtx;
 
 /// Largest padding (buffer pixels) styles may add on each side.
@@ -543,6 +544,10 @@ fn glow_intensity(alpha: &Plane, d: &Lazy, g: &Glow, s: f64, inner: bool) -> Pla
 // ------------------------------------------------------------------------------------------
 // Rendering
 
+fn in_time<T>(style: &Option<T>) -> Option<&T> {
+    style.as_ref().filter(|_| !out_of_time())
+}
+
 /// Render the layer's styles around its processed `content` (layer size `layer_size` in layer
 /// pixels, for Gradient Overlay without Align with Layer).
 pub fn render(ctx: &EvalCtx, layer: &Layer, content: &Buf, layer_size: [f64; 2]) -> Styled {
@@ -563,7 +568,7 @@ pub fn render(ctx: &EvalCtx, layer: &Layer, content: &Buf, layer_size: [f64; 2])
 
     // ---- exterior passes
     let mut passes = vec![];
-    if let Some(ds) = &styles.drop {
+    if let Some(ds) = in_time(&styles.drop) {
         let shape = soft_shape(&alpha, &d, ds.size * s, ds.spread, false);
         let off = [ds.offset[0] * s, ds.offset[1] * s];
         let img = pass_image(w, h, |x, y| {
@@ -575,7 +580,7 @@ pub fn render(ctx: &EvalCtx, layer: &Layer, content: &Buf, layer_size: [f64; 2])
         });
         passes.push((Buf { img, offset: buf.offset, scale: buf.scale }, ds.mode));
     }
-    if let Some(gl) = &styles.outer_glow {
+    if let Some(gl) = in_time(&styles.outer_glow) {
         let v = glow_intensity(&alpha, &d, gl, s, false);
         let img = pass_image(w, h, |x, y| {
             let i = y * w + x;
@@ -591,7 +596,7 @@ pub fn render(ctx: &EvalCtx, layer: &Layer, content: &Buf, layer_size: [f64; 2])
     if !bl.interior_group && bl.fill < 1.0 {
         body.scale_alpha(bl.fill);
     }
-    if let Some(go) = &styles.gradient {
+    if let Some(go) = in_time(&styles.gradient) {
         let (cx, cy, hw, hh) = gradient_frame(go, &buf, &alpha, layer_size);
         let emoji = crate::text::emoji::cover(ctx, layer, &buf);
         let (ux, uy) = (go.angle.to_radians().cos(), -go.angle.to_radians().sin());
@@ -619,10 +624,10 @@ pub fn render(ctx: &EvalCtx, layer: &Layer, content: &Buf, layer_size: [f64; 2])
             ([c[0], c[1], c[2]], c[3] * go.opacity * (1.0 - kept))
         });
     }
-    if let Some(co) = &styles.color {
+    if let Some(co) = in_time(&styles.color) {
         blend_clipped(&mut body, &alpha, co.mode, seed, |_, _| (co.color, co.opacity));
     }
-    if let Some(sa) = &styles.satin {
+    if let Some(sa) = in_time(&styles.satin) {
         let b = gauss_plane(&alpha, sa.size * s / 2.0, sa.size * s / 2.0);
         let off = [sa.offset[0] * s, sa.offset[1] * s];
         blend_clipped(&mut body, &alpha, sa.mode, seed, |x, y| {
@@ -631,7 +636,7 @@ pub fn render(ctx: &EvalCtx, layer: &Layer, content: &Buf, layer_size: [f64; 2])
             (sa.color, v * sa.opacity)
         });
     }
-    if let Some(gl) = &styles.inner_glow {
+    if let Some(gl) = in_time(&styles.inner_glow) {
         let v = glow_intensity(&alpha, &d, gl, s, true);
         blend_clipped(&mut body, &alpha, gl.mode, seed, |x, y| {
             let i = y * w + x;
@@ -640,7 +645,7 @@ pub fn render(ctx: &EvalCtx, layer: &Layer, content: &Buf, layer_size: [f64; 2])
             (c, noisy(a * gl.opacity, gl.noise, x, y, seed ^ 0x3c3c))
         });
     }
-    if let Some(is) = &styles.inner_shadow {
+    if let Some(is) = in_time(&styles.inner_shadow) {
         let shape = soft_shape(&alpha, &d, is.size * s, is.spread, true);
         let off = [is.offset[0] * s, is.offset[1] * s];
         blend_clipped(&mut body, &alpha, is.mode, seed, |x, y| {
@@ -651,7 +656,7 @@ pub fn render(ctx: &EvalCtx, layer: &Layer, content: &Buf, layer_size: [f64; 2])
     if bl.interior_group && bl.fill < 1.0 {
         body.scale_alpha(bl.fill);
     }
-    if let Some(sk) = &styles.stroke {
+    if let Some(sk) = in_time(&styles.stroke) {
         let sd = d.get(&alpha);
         let size = (sk.size * s) as f32;
         let (r_out, r_in) = match sk.position {
@@ -682,7 +687,7 @@ pub fn render(ctx: &EvalCtx, layer: &Layer, content: &Buf, layer_size: [f64; 2])
             });
         }
     }
-    if let Some(bv) = &styles.bevel {
+    if let Some(bv) = in_time(&styles.bevel) {
         bevel(&mut body, &alpha, &d, bv, s, seed);
     }
     Styled { passes, body: Buf { img: body, offset: buf.offset, scale: buf.scale } }

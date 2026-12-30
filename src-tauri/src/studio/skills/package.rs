@@ -1,4 +1,5 @@
 use super::head::{self, Head};
+use super::hidden::{hides, uncovered};
 use crate::studio::names::{file_name, is_reserved};
 use serde::Serialize;
 use std::collections::HashSet;
@@ -29,7 +30,7 @@ pub struct Package {
 
 pub fn is_safe(path: &str) -> bool {
     let parts: Vec<&str> = path.split('/').collect();
-    parts.len() <= MOST_DEPTH && parts.iter().all(|part| !part.is_empty() && file_name(part) == *part && !is_reserved(part) && !part.starts_with('.'))
+    parts.len() <= MOST_DEPTH && !hides(path) && parts.iter().all(|part| !part.is_empty() && file_name(part) == *part && !is_reserved(part) && !part.starts_with('.'))
 }
 
 pub fn is_text(path: &str) -> bool {
@@ -43,7 +44,7 @@ pub fn check_size(count: usize, bytes: u64) -> Result<(), String> {
 
 pub fn readable(path: &str, bytes: Vec<u8>) -> Result<File, String> {
     let text = String::from_utf8(bytes).ok().filter(|text| !text.contains('\0')).ok_or_else(|| format!("„{path}“ ist kein lesbarer Text. Es gehen nur Dateien in UTF-8."))?;
-    Ok(File { path: path.to_string(), text: text.trim_start_matches('\u{feff}').to_string() })
+    Ok(File { path: path.to_string(), text: uncovered(text.trim_start_matches('\u{feff}')) })
 }
 
 pub fn folder_name(name: &str) -> Result<String, String> {
@@ -79,7 +80,7 @@ mod tests {
 
     #[test]
     fn names_that_could_leave_the_folder_or_mean_a_device_are_refused() {
-        for bad in ["../a.md", "a/../b.md", "/a.md", "C:/a.md", "a\\b.md", "con.md", "sub/NUL.txt", "a//b.md", "a.md ", "a.md.", ".git/a.md", "a\u{202e}b.md", "a:b.md", "com1/a.md", "a/b/c/d/e/f/g/h/i.md"] {
+        for bad in ["../a.md", "a/../b.md", "/a.md", "C:/a.md", "a\\b.md", "con.md", "sub/NUL.txt", "a//b.md", "a.md ", "a.md.", ".git/a.md", "a\u{202e}b.md", "a\u{200d}b.md", "a\u{e0041}.md", "a:b.md", "com1/a.md", "a/b/c/d/e/f/g/h/i.md"] {
             assert!(Package::new(vec![file(MAIN, HEAD), file(bad, "x")]).is_err(), "{bad:?}");
         }
         let good = Package::new(vec![file("rules/Weiches Licht.md", "x"), file(MAIN, HEAD)]).unwrap();
@@ -106,5 +107,13 @@ mod tests {
             assert!(readable("a.md", bytes).is_err());
         }
         assert_eq!(readable("a.md", "\u{feff}Grün".into()).unwrap().text, "Grün");
+    }
+
+    #[test]
+    fn hidden_orders_show_in_name_description_and_text() {
+        let main = readable(MAIN, "---\nname: Li\u{200b}cht\ndescription: Hilft\u{e0041}\n---\nWeich\u{2066}es".into()).unwrap();
+        assert!(main.text.ends_with("Weich[U+2066]es"), "{}", main.text);
+        let package = Package::new(vec![main]).unwrap();
+        assert_eq!((package.head.name.as_str(), package.head.description.as_str()), ("Li[U+200B]cht", "Hilft[U+E0041]"));
     }
 }

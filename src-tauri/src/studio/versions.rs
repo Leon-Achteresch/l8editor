@@ -17,6 +17,7 @@ use serde_json::json;
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError, Weak};
+use std::time::Duration;
 
 const FILE: &str = "versions.json";
 const FOLDER: &str = "versions";
@@ -25,6 +26,7 @@ const IMAGE_SIDE: u32 = 320;
 const IMAGE_QUALITY: u8 = 72;
 const IMAGE_AT: f64 = 0.4;
 const IMAGE_START: &str = "data:image/jpeg;base64,";
+const SAVE_PAUSES: [Duration; 4] = [Duration::from_millis(250), Duration::from_millis(500), Duration::from_secs(1), Duration::from_secs(2)];
 const ORIGINAL: u32 = 0;
 const FIRST: u32 = 1;
 const NO_SESSION: &str = "Keine lokale Engine-Sitzung";
@@ -168,10 +170,14 @@ fn project_of(meta: &ThreadMeta) -> Result<String, String> {
 
 fn keep(folder: &Path, project: &str, saved: &Saved, end: u64, first: u32) -> Result<Kept, String> {
     let bytes = std::fs::read(project).map_err(|error| files::explain("Das Projekt ist nicht lesbar", &error))?;
+    keep_bytes(folder, &bytes, saved, end, first)
+}
+
+fn keep_bytes(folder: &Path, bytes: &[u8], saved: &Saved, end: u64, first: u32) -> Result<Kept, String> {
     let mut kept = read(folder)?;
     let id = files::new_id()?;
     let entry = Kept { id: id.clone(), number: kept.list.last().map_or(first, |kept| kept.number + 1), created_at: files::now(), end, content: saved.content.clone() };
-    write(&file_of(folder, &id), &bytes)?;
+    write(&file_of(folder, &id), bytes)?;
     if let Some(image) = &saved.image {
         let _ = write(&image_of(folder, &id), image);
     }
@@ -227,7 +233,7 @@ pub fn current(engine: &Engine, root: &Path, thread: &str, seen: &Mutex<Option<S
 }
 
 pub fn prepare(engine: &Engine, root: &Path, thread: &str, asked: u64) -> Result<(), String> {
-    let Some(project) = threads::find(root, thread)?.and_then(|meta| meta.project) else { return Ok(()) };
+    let Some(project) = threads::find(root, thread)?.filter(|meta| meta.parent.is_none()).and_then(|meta| meta.project) else { return Ok(()) };
     let folder = threads::folder(root, thread)?;
     let known = read(&folder)?;
     let path = project.clone();
@@ -267,6 +273,45 @@ pub fn create(engine: &Engine, root: &Path, thread: &str, end: u64) -> Result<Op
         return Ok(None);
     }
     keep(&folder, &project, &saved, end, FIRST).map(|kept| Some(shown(&folder, &kept)))
+}
+
+fn save_behind(engine: &Engine, root: &Path, thread: &str, end: u64) -> Result<Option<Version>, String> {
+    let meta = threads::meta(root, thread)?;
+    if meta.parent.is_none() {
+        return create(engine, root, thread, end);
+    }
+    let project = project_of(&meta)?;
+    in_engine(engine, move |backend| save_open(backend, &project)).map(|_| None)
+}
+
+fn rescue(engine: &Engine, root: &Path, thread: &str, end: u64) -> Result<Option<Version>, String> {
+    let (folder, project) = (threads::folder(root, thread)?, project_of(&threads::meta(root, thread)?)?);
+    let unsaved = in_engine(engine, move |backend| {
+        let session = opened(backend, &project)?;
+        if !session.is_dirty() {
+            return Ok(None);
+        }
+        let text = session.project_text(&project).map_err(|error| error.to_string())?;
+        Ok(Some((text, Saved { content: content_of(&session.project)?, empty: false, dirty: true, image: picture(session) })))
+    })?;
+    let Some((text, saved)) = unsaved else { return Ok(None) };
+    keep_bytes(&folder, text.as_bytes(), &saved, end, FIRST).map(|kept| Some(shown(&folder, &kept)))
+}
+
+pub fn settle(engine: &Engine, root: &Path, thread: &str, end: u64, hurries: impl Fn() -> bool) -> Result<(Option<Version>, Option<String>), String> {
+    let mut pauses = SAVE_PAUSES.into_iter();
+    let error = loop {
+        match save_behind(engine, root, thread, end) {
+            Ok(version) => return Ok((version, None)),
+            Err(error) => match pauses.next().filter(|_| !hurries()) {
+                Some(pause) => std::thread::sleep(pause),
+                None => break error,
+            },
+        }
+    };
+    let Some(version) = rescue(engine, root, thread, end).ok().flatten() else { return Err(error) };
+    let place = format!("{error}\nDer neue Stand ist sicher: Er liegt als Version {} in diesem Chat. Hol sie zurück, sobald die Datei wieder frei ist.", version.number);
+    Ok((Some(version), Some(place)))
 }
 
 pub fn restore(engine: &Engine, root: &Path, thread: &str, version: &str) -> Result<Version, String> {
