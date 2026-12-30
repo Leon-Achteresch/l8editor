@@ -14,6 +14,7 @@ fn turn(plan: bool, approval: Approval) -> StudioTurn {
 fn named_commands(text: &str) -> Vec<String> {
     text.split(|letter: char| !(letter.is_ascii_alphanumeric() || letter == '.'))
         .map(|word| word.trim_matches('.'))
+        .filter(|word| !word.ends_with(".js"))
         .filter(|word| word.split('.').count() == 2 && word.split('.').all(|part| part.starts_with(|letter: char| letter.is_ascii_lowercase()) && part.len() > 1))
         .map(str::to_string)
         .collect()

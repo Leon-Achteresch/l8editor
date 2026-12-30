@@ -11,7 +11,7 @@ fn pixel(canvas: &Canvas, x: usize, y: usize) -> Color {
 
 #[test]
 fn sheets_stay_small_for_every_shape_and_count() {
-    for size in [(1920, 1080), (1080, 1920), (1080, 1080), (320, 180), (4000, 300)] {
+    for size in [(1920, 1080), (1080, 1920), (1080, 1080), (320, 180), (4000, 300), (1920, 16), (16, 1920)] {
         for count in 1..=6 {
             let plan = Plan::new(count, size);
             let cells: Vec<Cell> = (0..count).map(|index| Cell { time: Some(index as f64), ..Cell::default() }).collect();
