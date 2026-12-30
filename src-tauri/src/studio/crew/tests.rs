@@ -188,6 +188,25 @@ fn a_subagent_only_looks_and_designs() {
 }
 
 #[test]
+fn no_tool_of_a_subagent_takes_a_batch_of_commands() {
+    let mut lab = Lab::new();
+    lab.comp("Film", 320, 180, 1.0);
+    let meta = crate::studio::types::ThreadMeta { id: "kind".into(), project: Some(lab.project().to_string_lossy().into_owned()), parent: Some(Parent { thread: "chat".into(), call: "a".into() }), ..Default::default() };
+    threads::save(&lab.root(), crate::studio::types::Thread { meta, ..Default::default() }).unwrap();
+    lab.turn.thread = "kind".into();
+    lab.approve = Some(true);
+    let project = || lab.engine.with(|backend| backend.session().unwrap().project.clone()).unwrap().recv().unwrap();
+    let before = project();
+    let steps = json!([{"command": "layer.newText", "params": {"text": "Heimlich"}}]);
+    for tool in child_rules(&[], &lab.turn).tools {
+        for input in [json!({"command": "engine.batch", "params": {"steps": steps}}), json!({"id": "engine.batch", "params": {"steps": steps}}), json!({"steps": steps})] {
+            let answer = lab.tool(&tool.name, input.clone());
+            assert!(std::sync::Arc::ptr_eq(&before, &project()), "{} {input}: {answer:?}", tool.name);
+        }
+    }
+}
+
+#[test]
 fn several_programs_work_at_the_same_time_with_their_own_tools() {
     for kind in [CliKind::Codex, CliKind::Claude] {
         let lab = Lab::new();
