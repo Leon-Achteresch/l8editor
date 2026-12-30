@@ -55,7 +55,7 @@ beforeEach(async () => {
   state().setWatching(true);
 });
 
-afterEach(() => { mocks.invoke.mockReset(); mocks.toast.mockReset(); mocks.events.clear(); });
+afterEach(() => { window.dispatchEvent(new Event("pagehide")); mocks.invoke.mockReset(); mocks.toast.mockReset(); mocks.events.clear(); });
 
 describe("answers beside the open project", () => {
   it("starts a second video in the background without touching the open project", async () => {

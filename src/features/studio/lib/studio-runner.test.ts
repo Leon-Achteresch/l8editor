@@ -67,7 +67,7 @@ beforeEach(async () => {
   state().setWatching(true);
 });
 
-afterEach(() => { mocks.invoke.mockReset(); mocks.toast.mockReset(); mocks.events.clear(); });
+afterEach(() => { window.dispatchEvent(new Event("pagehide")); mocks.invoke.mockReset(); mocks.toast.mockReset(); mocks.events.clear(); });
 
 describe("sending", () => {
   it("creates the project, asks the AI and keeps transcript and version", async () => {
@@ -775,6 +775,21 @@ describe("failures", () => {
     await waitFor(() => expect(state().problems[id]).toBeUndefined());
     expect(active()?.versions).toHaveLength(1);
     expect(studio.turns).toHaveLength(1);
+  });
+
+  it("offers the question again that a background answer lost when the app quit", async () => {
+    const question = { id: "verloren", kind: "message", state: "stopped", queuedAt: 1, call: null, text: "Bau die Eröffnung", context: { media: [], notes: [], styles: [], layers: [] }, images: [], files: [], reference: null, plan: false, provider: state().target };
+    studio.threads.set("alt", { ...storedThread({ id: "alt", project: "C:\\Videos\\Alt\\Alt.ecproj" }), queue: [question] } as unknown as StudioThread);
+    await state().loadProjects();
+    await state().openThread("alt");
+    expect(studio.turns).toHaveLength(0);
+    expect(active()?.queue.map(({ text, state: held }) => [text, held])).toEqual([["Bau die Eröffnung", "stopped"]]);
+    state().resumeQueue();
+    const answer = await turn(1);
+    expect(texts(answer.messages)).toEqual(["Bau die Eröffnung"]);
+    answer.finish();
+    await idle();
+    expect(active()?.queue).toEqual([]);
   });
 
   it("shows an answer that broke off and asks again without a second bubble", async () => {
