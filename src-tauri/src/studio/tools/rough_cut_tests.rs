@@ -103,6 +103,24 @@ fn a_cut_goes_between_the_titles_and_the_ground_and_spares_the_logo() {
 }
 
 #[test]
+fn a_new_cut_starts_where_the_old_one_did_and_spares_intro_and_outro() {
+    let lab = Lab::new();
+    let item = lab.video("Clip", 320, 180, 2.0);
+    lab.comp("Film", 320, 180, 5.0);
+    let part = |name: &str, from: f64, to: f64| {
+        let layer = lab.call("layer.newSolid", json!({"color": "#0000ff", "name": name}))["layer"].clone();
+        lab.call("layer.timing", json!({"layers": [layer], "in": from, "out": to}));
+    };
+    part("Intro", 0.0, 1.0);
+    part("Outro", 4.0, 5.0);
+    lab.tool("rough_cut", json!({"comp": "Film", "at": 1, "clips": [{"item": item}, {"item": item, "to": 1}]})).unwrap();
+    let made = lab.tool("rough_cut", json!({"comp": "Film", "replace": true, "clips": [{"item": item, "to": 1.5}]})).unwrap();
+    assert_eq!(spans(&lab), [(0.0, 1.0), (1.0, 2.5), (4.0, 5.0)]);
+    assert_eq!(lab.call("comp.info", json!({}))["duration"], 5.0);
+    assert!(made.text.contains("reichen bis 5 s"), "{}", made.text);
+}
+
+#[test]
 fn a_cut_of_compositions_can_be_replaced_and_continued() {
     let lab = Lab::new();
     let scenes: Vec<u64> = (0..2)

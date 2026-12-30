@@ -6,6 +6,7 @@ import type { ChatMessage } from "@/features/ai-chat/types/ai-chat";
 import { useAiActivityStore } from "@/stores/ai-activity-store";
 import { useProjectStore } from "@/stores/project-store";
 import { useRecordingStore } from "@/stores/recording-store";
+import { finishedTurns, turnChunks } from "../chat/lib/studio-turns";
 import { answerInvoke, createFakeStudio, showOpenProject } from "../test/fake-studio";
 import type { FakeStudio } from "../types/studio-test-backend";
 import type { StudioThread } from "../types/studio-thread";
@@ -739,6 +740,22 @@ describe("failures", () => {
     (await turn(2)).finish();
     await idle();
     expect(active()?.versions.map((version) => version.number)).toEqual([0, 1, 2]);
+  });
+
+  it("shows hand edits kept before an answer below the answer they followed", async () => {
+    write("Los");
+    (await turn(1)).finish();
+    await idle();
+    const byHand = { id: "hand", number: 2, createdAt: 2, end: 2, image: null };
+    studio.versions.push(byHand);
+    studio.originals = [byHand];
+    write("Weiter");
+    (await turn(2)).finish();
+    await idle();
+    const thread = active();
+    expect(thread?.versions.map((version) => version.number)).toEqual([1, 2, 3]);
+    const turns = thread ? finishedTurns(thread, turnChunks(thread.transcript.messages)) : [];
+    expect(turns.map(({ versions }) => versions.map((version) => version.number))).toEqual([[1, 2], [3]]);
   });
 
   it("reports a failed save, keeps the talk and saves again on demand", async () => {

@@ -172,8 +172,9 @@ impl Whisper {
         Ok(Whisper { pool, tokenizer: Tokenizer::parse(vocabulary, generation.end)?, network, generation, mel })
     }
 
-    fn encode(&self, recording: &Recording<'_>, seek: usize, keep_going: &dyn Fn() -> bool) -> Result<Cache> {
-        self.network.encode(&self.mel.normalized(recording.pcm, seek, recording.loudest)?, keep_going)
+    fn encode(&self, recording: &Recording<'_>, (seek, frames): (usize, usize), keep_going: &dyn Fn() -> bool) -> Result<Cache> {
+        let heard = recording.pcm.get(..(seek + frames) * HOP).unwrap_or(recording.pcm);
+        self.network.encode(&self.mel.normalized(heard, seek, recording.loudest)?, keep_going)
     }
 
     fn detect(&self, recording: &Recording<'_>, keep_going: &dyn Fn() -> bool) -> Result<(String, Encoded)> {
@@ -188,7 +189,7 @@ impl Whisper {
         let mut sum = vec![0.0f32; self.generation.languages().count()];
         let mut first = None;
         for (count, start) in starts.into_iter().enumerate() {
-            let mut cache = self.encode(recording, start, keep_going)?;
+            let mut cache = self.encode(recording, (start, FRAMES), keep_going)?;
             let found = language_probabilities(&self.network, &self.generation, &mut cache)?;
             sum.iter_mut().zip(found).for_each(|(a, b)| *a += b);
             first.get_or_insert((start, cache));
@@ -236,14 +237,15 @@ impl Whisper {
             if !keep_going() {
                 return Err(Error::Cancelled);
             }
-            let (found, next) = self.window(&window, &recording, seek, ready.take(), &keep_going)?;
+            let most = if crept { SHORTEST_STEP } else { FRAMES };
+            let (found, next) = self.window(&window, &recording, (seek, most), ready.take(), &keep_going)?;
             for words in found {
                 if let Some(mut segment) = segment(&words, duration) {
                     segment.text = words.iter().map(|w| w.text.as_str()).collect::<String>().trim().to_string();
                     out.segments.push(segment);
                 }
             }
-            (seek, crept) = advance(seek, next, total, crept);
+            (seek, crept) = advance((seek, most), next, total);
         }
         if !out.segments.is_empty() {
             out.language = Some(code);
@@ -255,11 +257,11 @@ impl Whisper {
         &self,
         window: &Window<'_>,
         recording: &Recording<'_>,
-        seek: usize,
+        (seek, most): (usize, usize),
         ready: Encoded,
         keep_going: &dyn Fn() -> bool,
     ) -> Result<(Vec<Vec<Timed>>, usize)> {
-        let frames = FRAMES.min(recording.activity.len() - seek);
+        let frames = most.min(recording.activity.len() - seek);
         let nothing = (vec![], seek + frames);
         let remainder = seek > 0 && frames < SHORTEST_REST;
         if remainder || recording.activity.audible_steps(seek, seek + frames) < SHORTEST_SOUND {
@@ -267,7 +269,7 @@ impl Whisper {
         }
         let mut cache = match ready {
             Some((at, cache)) if at == seek => cache,
-            _ => self.encode(recording, seek, keep_going)?,
+            _ => self.encode(recording, (seek, frames), keep_going)?,
         };
         let decoded = window.decode(&mut cache, keep_going)?;
         if decoded.silent() {
@@ -304,9 +306,13 @@ impl Whisper {
     }
 }
 
-fn advance(seek: usize, next: usize, total: usize, crept: bool) -> (usize, bool) {
-    let far = (seek + SHORTEST_STEP).min(total.max(next));
-    if next >= far { (next, false) } else if crept { (far, false) } else { (next, true) }
+fn advance((seek, heard): (usize, usize), next: usize, total: usize) -> (usize, bool) {
+    let end = (seek + heard).min(total);
+    if heard >= FRAMES {
+        (next, next < (seek + SHORTEST_STEP).min(total))
+    } else {
+        (if next >= seek + heard / 2 { next } else { end }, false)
+    }
 }
 
 #[cfg(test)]
@@ -340,18 +346,20 @@ mod tests {
     }
 
     #[test]
-    fn stray_words_in_music_cannot_slow_the_search_to_a_crawl() {
+    fn stray_words_in_music_neither_slow_the_search_nor_hide_speech() {
         let total = 18_000;
         let (mut seek, mut crept, mut windows) = (0, false, 0);
         while seek < total {
-            (seek, crept) = advance(seek, seek + 4, total, crept);
-            windows += 1;
+            let most = if crept { SHORTEST_STEP } else { FRAMES };
+            let heard = seek + 4;
+            let (next, short) = advance((seek, most), heard, total);
+            assert!(next == heard || next == (seek + most).min(total), "{seek}: the sound up to {next} was not listened to on its own");
+            (seek, crept, windows) = (next, short, windows + 1);
         }
         assert!(windows <= 26, "{windows} windows for three minutes");
-        assert_eq!(advance(3_000, 3_200, total, false), (3_200, true), "speech after a pause gets a second look");
-        assert_eq!(advance(3_200, 6_100, total, true), (6_100, false));
-        assert_eq!(advance(17_000, 18_000, total, true), (18_000, false));
-        assert_eq!(advance(17_000, 17_050, total, true), (18_000, false));
+        assert_eq!(advance((3_000, FRAMES), 3_200, total), (3_200, true));
+        assert_eq!(advance((3_200, SHORTEST_STEP), 4_600, total), (4_600, false), "a cut word is heard again");
+        assert_eq!(advance((17_000, FRAMES), 18_000, total), (18_000, false));
     }
 
     #[test]

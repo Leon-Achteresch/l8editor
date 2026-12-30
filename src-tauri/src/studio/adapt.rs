@@ -6,6 +6,7 @@ pub const COMMAND_BATCH: &str = "command_batch";
 pub const LIST_FONTS: &str = "list_fonts";
 pub const BATCH: &str = "batch";
 pub const BATCH_NOTE: &str = "Führt mehrere Befehle in einem Aufruf aus. steps: [{\"command\": \"layer.newText\", \"params\": {…}}, …]. Spätere Schritte nutzen Ergebnisse früherer: \"$1.layer\" ist die Ebene aus Schritt 1 (gezählt ab 1), auch in Listen. Preise wie \"$20\" bleiben Text. Schlägt ein Schritt fehl, wird der ganze Aufruf zurückgenommen und der Fehler nennt den Schritt.";
+const ENGINE_BATCH: &str = "engine.batch";
 const TEXT_KEYS: &[&str] = &["text", "name", "comment", "title", "label", "chapter", "url"];
 const TEXT_GROUPS: &[&str] = &["values", "cues"];
 const TEXT_PROPERTY: &str = "sourceText";
@@ -68,6 +69,10 @@ fn step(given: &Value) -> Step {
     let mut literal: BTreeSet<String> = given["literalParams"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect();
     literals(&params, "", false, &mut literal);
     Step { command: command_of(given).unwrap_or_default().to_string(), params, all_literal: given["literalParams"] == true, literal: literal.into_iter().collect() }
+}
+
+pub fn steps_in(name: &str, input: &Value) -> Option<Value> {
+    if name == COMMAND_BATCH { Some(input.clone()) } else { (command_of(input) == Some(ENGINE_BATCH)).then(|| unpacked(input.get("params"))) }
 }
 
 pub fn batch(input: &Value) -> Value {

@@ -1,6 +1,6 @@
 use super::versions::NOT_OPEN;
 use super::{Studio, files, threads, versions};
-use super::adapt::{self, BATCH, COMMAND_BATCH, LIST_FONTS};
+use super::adapt::{self, BATCH, LIST_FONTS};
 use super::main_video::Shown;
 use super::memory::{Memory, Pick};
 use super::names::{same_file, same_name};
@@ -32,7 +32,7 @@ pub const ONE_PROJECT: &str = "Das geht im KI-Studio nicht: Jeder Chat gehört z
 pub const SPEECH_MODEL_MISSING: &str = "Das Sprachmodell fehlt noch. l8editor zeigt dem Nutzer bereits einen Knopf zum Laden. Beende diese Antwort jetzt mit einem kurzen Satz. Frag nicht selbst, lade nichts und umgehe es nicht: Nach dem Laden kommt die Bitte von allein wieder.";
 const SPEECH_MODEL: &str = "speech.model.";
 pub const NOT_SAVED: &str = "Das Projekt hat noch keinen Ordner. Der Nutzer muss es zuerst speichern.";
-const SWITCHING: &[&str] = &["file.open", "file.openRecent", "file.openDemoProject", "file.newProject", "file.revert", "file.saveAs", "file.incrementAndSave", "file.quit", "file.closeProject"];
+const SWITCHING: &[&str] = &["file.open", "file.openRecent", "file.openDemoProject", "file.newProject", "file.revert", "file.saveAs", "file.incrementAndSave", "file.quit", "file.closeProject", "templates.create"];
 
 pub struct StudioHost<'a> {
     pub tools: &'a EngineTools<'a>,
@@ -74,12 +74,12 @@ pub async fn read<T: Send + 'static>(engine: &Engine, work: impl FnOnce(&mut Ses
 impl<'a> StudioHost<'a> {
     pub async fn open(tools: &'a EngineTools<'a>, config: &Path, (studio, memory): (&'a Studio, &'a Memory), turn: &'a StudioTurn, report: &'a (dyn Fn(TurnEvent) + Sync)) -> Result<Self, String> {
         let (shown, open) = read(tools.engine, |session| Ok((Shown::of(session), session.path.clone()))).await?;
-        memory.starts(shown);
         let root = files::root(config);
         let project = threads::find(&root, &turn.thread)?.and_then(|meta| meta.project);
         if project.is_some_and(|project| !open.is_some_and(|open| same_file(&project, &open))) {
             return Err(NOT_OPEN.into());
         }
+        memory.starts(shown);
         Ok(Self { tools, folder: config.to_path_buf(), root, studio, turn, epoch: Some(shown.epoch), memory, report })
     }
 
@@ -176,7 +176,7 @@ fn activity(name: &str) -> &'static str {
 
 impl ToolHost for StudioHost<'_> {
     async fn run(&self, name: &str, input: &Value) -> Result<ToolOutput, String> {
-        let (open, before) = self.read(|session| Ok((session.path.clone(), Pick::of(session)))).await?;
+        let (open, before, mark) = self.read(|session| Ok((session.path.clone(), Pick::of(session), Shown::of(session)))).await?;
         if name != TASKS && (self.memory.has_ended() || changes_speech_model(name, input)) {
             self.memory.end();
             return Err(SPEECH_MODEL_MISSING.into());
@@ -191,8 +191,9 @@ impl ToolHost for StudioHost<'_> {
         if !changes(name, input) {
             return result;
         }
-        if let Ok(after) = self.read(|session| Ok(Pick::of(session))).await {
+        if let Ok((after, moved)) = self.read(|session| Ok((Pick::of(session), Shown::of(session)))).await {
             self.memory.picked(&before, after);
+            self.memory.moved(mark, moved);
         }
         let mut output = result?;
         output.text.push_str(self.memory.reminder().unwrap_or_default());
@@ -231,8 +232,8 @@ impl StudioHost<'_> {
         if leaves_project(name, input, open.as_deref()) {
             return Err(ONE_PROJECT.into());
         }
-        if name == COMMAND_BATCH {
-            return self.run_engine(BATCH, &adapt::batch(input)).await;
+        if let Some(steps) = adapt::steps_in(name, input) {
+            return self.run_engine(BATCH, &adapt::batch(&steps)).await;
         }
         let output = self.run_engine(name, input).await?;
         let names = Some(&output.text).filter(|_| name == LIST_FONTS && text(input, "query").is_none()).and_then(|text| adapt::font_names(text));

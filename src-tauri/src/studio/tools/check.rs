@@ -1,12 +1,13 @@
 use super::check_edges;
 use super::check_text::{self, Block, Bounds};
-use super::cuts::{cut_times, is_clip};
+use super::cuts::{Scenery, cut_times, is_clip};
 use super::input::{comp, footage, seconds};
 use crate::ai::agent::ToolOutput;
 use crate::reference::command::CancelOnDrop;
 use crate::reference::composition::Composition;
 use crate::reference::film::Film;
 use crate::studio::host::StudioHost;
+use l8engine_engine::project::ItemId;
 use l8engine_engine::raster::Image;
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -43,8 +44,8 @@ struct Captured {
     blocks: Vec<Block>,
     cuts: Vec<f64>,
     missing: Vec<String>,
-    edges: Vec<String>,
-    comp: u64,
+    scenery: Scenery,
+    comp: ItemId,
     empty: bool,
     drawn: bool,
 }
@@ -207,7 +208,7 @@ pub fn sound_findings(measured: &Result<Value, String>) -> (String, Vec<String>)
 fn examine(captured: &Captured, sound: &Result<Value, String>, cancel: &Arc<AtomicBool>) -> Result<String, String> {
     let film = &captured.film;
     let (width, height) = film.size();
-    let head = format!("Geprüft: „{}“ (Komposition {}), {} s, {width}×{height}, {} B/s", film.name, captured.comp, seconds(film.duration()), seconds(film.frame_rate()));
+    let head = format!("Geprüft: „{}“ (Komposition {}), {} s, {width}×{height}, {} B/s", film.name, captured.comp.0, seconds(film.duration()), seconds(film.frame_rate()));
     if captured.empty {
         return Ok(format!("{head}.\nFEHLER: Die Komposition ist leer."));
     }
@@ -220,7 +221,7 @@ fn examine(captured: &Captured, sound: &Result<Value, String>, cancel: &Arc<Atom
     if captured.drawn && film.duration() > HOOK {
         findings.extend(motion_findings(&looks, &shots(&times, &frames, film.duration())));
     }
-    findings.extend(captured.edges.iter().cloned());
+    findings.extend(check_edges::findings(&captured.scenery, captured.comp));
     findings.extend(check_text::findings(&captured.blocks, f64::from(width), f64::from(height)));
     findings.extend(contrast_findings(film, &captured.blocks, cancel)?);
     findings.extend(sound);
@@ -248,8 +249,8 @@ pub async fn run(host: &StudioHost<'_>, input: &Value) -> Result<ToolOutput, Str
             blocks: check_text::blocks(session, id, comp),
             cuts: cut_times(&session.project, comp),
             missing,
-            edges: check_edges::findings(session, id, comp),
-            comp: id.0,
+            scenery: Scenery::of(session),
+            comp: id,
             empty: comp.layers.iter().next().is_none(),
             drawn: !comp.layers.iter().any(|layer| is_clip(&session.project, layer)),
         };

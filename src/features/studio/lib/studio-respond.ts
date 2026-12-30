@@ -52,9 +52,11 @@ async function ask(desk: StudioDesk, answer: string, id: string, asked: Transcri
   finally { clearInterval(saving); buffer.close(); }
 }
 
-async function originalVersion(id: string): Promise<StudioVersion[]> {
-  try { return (await loadStudioThread(id)).versions.filter((version) => version.number === 0); }
-  catch (cause) { console.error("Der Ausgangsstand konnte nicht gelesen werden.", cause); return []; }
+async function keptMeanwhile(id: string, known: StudioVersion[], newest: StudioVersion): Promise<StudioVersion[]> {
+  const shown = new Set([...known, newest].map((version) => version.id));
+  if (newest.number === (known.at(-1)?.number ?? -1) + 1) return [];
+  try { return (await loadStudioThread(id)).versions.filter((version) => !shown.has(version.id)); }
+  catch (cause) { console.error("Die übrigen Versionen konnten nicht gelesen werden.", cause); return []; }
 }
 
 export async function keepVersion({ read, change, report }: StudioDesk, id: string, position: number) {
@@ -62,8 +64,8 @@ export async function keepVersion({ read, change, report }: StudioDesk, id: stri
   try {
     const version = await createStudioVersion(id, position);
     if (!version) return;
-    const original = read().threads[id]?.versions.length ? [] : await originalVersion(id);
-    change(id, ({ versions }) => ({ versions: [...original, ...versions, version] }));
+    const kept = await keptMeanwhile(id, read().threads[id]?.versions ?? [], version);
+    change(id, ({ versions }) => ({ versions: [...versions, ...kept, version] }));
     await refreshSavedEditorState();
   } catch (cause) { report(id, { kind: "version", message: answerProblem(cause).message || VERSION_FAILED }); }
 }

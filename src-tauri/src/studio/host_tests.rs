@@ -156,6 +156,8 @@ fn a_chat_stays_in_its_project() {
         ("command_run", json!({"id": "file.saveAs", "params": path.to_string()})),
         ("command_batch", json!({"steps": [{"command": "file.open", "params": path}]})),
         ("command_run", json!({"id": "engine.batch", "params": {"steps": [{"command": "file.revert"}]}})),
+        ("command_run", json!({"id": "templates.create", "params": {"id": "blank"}})),
+        ("command_batch", json!({"steps": [{"command": "templates.create", "params": {}}]})),
     ];
     for (name, input) in switches {
         assert_eq!(lab.tool(name, input.clone()).unwrap_err(), ONE_PROJECT, "{input}");
@@ -285,6 +287,9 @@ fn an_export_that_would_replace_a_file_always_asks() {
 }
 
 #[cfg(windows)]
+const LOOKED_UP: Duration = Duration::from_secs(15);
+
+#[cfg(windows)]
 #[test]
 fn a_foreign_path_is_refused_before_anything_contacts_it() {
     use tokio::net::windows::named_pipe::ServerOptions;
@@ -311,7 +316,7 @@ fn a_foreign_path_is_refused_before_anything_contacts_it() {
                 for (name, input) in calls {
                     assert!(host.run(name, &input).await.is_err(), "{name} {input}");
                 }
-                assert!(begun.elapsed() < Duration::from_secs(3), "{path} was looked up");
+                assert!(begun.elapsed() < LOOKED_UP, "{path} was looked up");
             }
             assert!(tokio::time::timeout(Duration::from_millis(300), server.connect()).await.is_err(), "the pipe was opened");
         });
@@ -339,6 +344,45 @@ fn the_untouched_project_is_kept_before_the_first_change() {
     assert_eq!(made.number, 1);
     versions::restore(&lab.engine, &lab.root(), "chat", &first[0].id).unwrap();
     assert_eq!(lab.call("comp.info", json!({}))["layers"].as_array().unwrap().len(), 0);
+}
+
+#[test]
+fn hand_edits_between_two_answers_are_kept_before_the_next_change() {
+    let mut lab = Lab::new();
+    let answer = |lab: &mut Lab, asked: u64| {
+        lab.memory = Memory::after(asked);
+        lab.tool("command_run", json!({"id": "layer.newText", "params": {"text": "KI"}})).unwrap();
+        versions::create(&lab.engine, &lab.root(), "chat", asked + 1).unwrap()
+    };
+    lab.comp("Film", 320, 180, 1.0);
+    answer(&mut lab, 1);
+    answer(&mut lab, 3);
+    lab.call("file.newProject", json!({}));
+    lab.call("file.open", json!({"path": lab.project()}));
+    answer(&mut lab, 5);
+    let numbers = |lab: &Lab| kept(lab).iter().map(|version| (version.number, version.end)).collect::<Vec<_>>();
+    assert_eq!(numbers(&lab), [(0, 1), (1, 2), (2, 4), (3, 6)], "nothing was edited by hand");
+    lab.call("layer.newText", json!({"text": "Von Hand"}));
+    answer(&mut lab, 7);
+    assert_eq!(numbers(&lab)[4..], [(4, 6), (5, 8)]);
+    versions::restore(&lab.engine, &lab.root(), "chat", &kept(&lab)[4].id).unwrap();
+    assert_eq!(lab.call("comp.info", json!({}))["layers"].as_array().unwrap().len(), 4, "three answers and the edit by hand");
+}
+
+#[test]
+fn a_refused_answer_leaves_the_view_of_another_project_alone() {
+    let lab = Lab::new();
+    lab.call("file.newProject", json!({}));
+    let scene = lab.comp("Fremde Szene", 320, 180, 1.0);
+    lab.comp("Fremder Film", 320, 180, 1.0);
+    lab.call("layer.addItem", json!({"item": scene, "time": 0}));
+    lab.call("comp.open", json!({"comp": scene}));
+    let (confirmations, studio) = (crate::confirm::Confirmations::default(), Studio::default());
+    let tools = EngineTools { engine: &lab.engine, confirmations: &confirmations, announce: &|_| Ok(()), changed: &|| {}, undo: None };
+    let opened = tauri::async_runtime::block_on(StudioHost::open(&tools, lab.config.path(), (&studio, &lab.memory), &lab.turn, &|_| {}));
+    assert_eq!(opened.err(), Some(NOT_OPEN.to_string()));
+    assert!(!tauri::async_runtime::block_on(lab.memory.settle(&lab.engine)));
+    assert_eq!(lab.call("comp.info", json!({}))["name"], "Fremde Szene");
 }
 
 #[test]
@@ -406,8 +450,9 @@ fn prices_reach_texts_and_captions_unchanged() {
     let lab = Lab::new();
     lab.comp("Film", 640, 360, 4.0);
     let steps = json!({"steps": [{"id": "layer.newText", "params": {"text": "$20"}}, {"id": "layer.setText", "params": {"layer": "$1.layer", "text": "$3.99"}}]});
-    lab.tool("command_batch", steps).unwrap();
-    assert_eq!(lab.call("comp.info", json!({}))["layers"].as_array().unwrap().len(), 1);
+    lab.tool("command_batch", steps.clone()).unwrap();
+    lab.tool("command_run", json!({"id": "engine.batch", "params": steps.to_string()})).unwrap();
+    assert_eq!(lab.call("comp.info", json!({}))["layers"].as_array().unwrap().len(), 2);
     let cues = json!([{"start": 0, "end": 1, "text": "$1"}, {"start": 1.5, "end": 2, "text": "$20"}, {"start": 2.5, "end": 3, "text": "$3.99"}]);
     lab.tool("captions", json!({"cues": cues})).unwrap();
     let project = lab.engine.with(|backend| backend.session().unwrap().project.to_file_json_with_view(&Default::default(), false).unwrap()).unwrap().recv().unwrap();

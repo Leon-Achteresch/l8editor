@@ -1,8 +1,9 @@
 use l8engine_engine::Session;
 use l8engine_engine::geom::Vec3;
 use l8engine_engine::project::{Comp, ItemId, ItemKind, Layer, LayerSource, Project};
-use l8engine_engine::render::{EvalCtx, content_bounds};
+use l8engine_engine::render::{EvalCtx, ExprHost, FootageSource, content_bounds};
 use l8engine_engine::time::Tick;
+use std::sync::Arc;
 
 const SLACK: f64 = 1.0;
 const SOLID_ENOUGH: f64 = 0.5;
@@ -29,21 +30,38 @@ pub fn bounds_in_comp(context: &EvalCtx, layer: &Layer) -> Option<[f64; 4]> {
     Some(corners.iter().fold([f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY], |all, point| [all[0].min(point.x), all[1].min(point.y), all[2].max(point.x), all[3].max(point.y)]))
 }
 
-pub fn is_backdrop(session: &Session, (id, comp): (ItemId, &Comp), layer: &Layer) -> bool {
-    fills(session, (id, comp), layer, 0)
+#[derive(Clone)]
+pub struct Scenery {
+    pub project: Arc<Project>,
+    footage: Arc<dyn FootageSource>,
+    expr: Option<Arc<dyn ExprHost>>,
 }
 
-pub fn fills(session: &Session, (id, comp): (ItemId, &Comp), layer: &Layer, depth: usize) -> bool {
+impl Scenery {
+    pub fn of(session: &Session) -> Self {
+        Self { project: session.project.clone(), footage: session.footage.clone(), expr: session.expr.clone() }
+    }
+
+    pub fn at<'a>(&'a self, id: ItemId, comp: &'a Comp, time: Tick) -> EvalCtx<'a> {
+        EvalCtx { footage: Some(self.footage.as_ref()), expr: self.expr.as_deref(), ..EvalCtx::new(&self.project, id, comp, time) }
+    }
+}
+
+pub fn is_backdrop(session: &Session, (id, comp): (ItemId, &Comp), layer: &Layer) -> bool {
+    fills(&Scenery::of(session), (id, comp), layer, 0)
+}
+
+pub fn fills(scenery: &Scenery, (id, comp): (ItemId, &Comp), layer: &Layer, depth: usize) -> bool {
     let switches = &layer.switches;
     if !switches.video || switches.adjustment || switches.guide || matches!(layer.source, LayerSource::Text | LayerSource::Null) {
         return false;
     }
     let middle = Tick::from_seconds_f64((layer.in_point.seconds() + layer.out_point.seconds()) / 2.0);
-    let context = EvalCtx { footage: Some(session.footage.as_ref()), expr: session.expr.as_deref(), ..EvalCtx::new(&session.project, id, comp, middle) };
+    let context = scenery.at(id, comp, middle);
     let covers = |[left, top, right, bottom]: [f64; 4]| left <= SLACK && top <= SLACK && right >= f64::from(comp.width) - SLACK && bottom >= f64::from(comp.height) - SLACK;
     if !bounds_in_comp(&context, layer).is_some_and(covers) || context.opacity(layer) < SOLID_ENOUGH {
         return false;
     }
     let LayerSource::Comp { item } = layer.source else { return true };
-    depth < MAX_DEPTH && session.project.comp(item).is_some_and(|inner| inner.layers.iter().any(|layer| fills(session, (item, inner), layer, depth + 1)))
+    depth < MAX_DEPTH && scenery.project.comp(item).is_some_and(|inner| inner.layers.iter().any(|layer| fills(scenery, (item, inner), layer, depth + 1)))
 }

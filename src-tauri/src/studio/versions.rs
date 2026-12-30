@@ -74,8 +74,12 @@ fn read(folder: &Path) -> Result<Kepts, String> {
         Found::Ready(kept) => kept,
         Found::Missing => Kepts::default(),
         Found::Damaged => {
-            files::set_aside(&file);
-            Kepts { list: found_in(folder), current: None }
+            let rebuilt = Kepts { list: found_in(folder), current: None };
+            let _ = std::fs::copy(&file, file.with_extension("damaged"));
+            if let Err(error) = write_json(&file, &rebuilt) {
+                eprintln!("Die Liste der Versionen ließ sich nicht erneuern: {error}");
+            }
+            rebuilt
         }
     })
 }
@@ -86,7 +90,7 @@ fn found_in(folder: &Path) -> Vec<Kept> {
         .filter_map(|entry| {
             let id = entry.file_name().to_string_lossy().strip_suffix(EXTENSION)?.to_string();
             let modified = entry.metadata().ok()?.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?;
-            Some(Kept { id, created_at: modified.as_millis() as u64, ..Kept::default() })
+            Some(Kept { id, created_at: modified.as_millis() as u64, end: 1, ..Kept::default() })
         })
         .collect();
     found.sort_by_key(|kept| kept.created_at);
@@ -222,23 +226,28 @@ pub fn current(engine: &Engine, root: &Path, thread: &str, seen: &Mutex<Option<S
     Ok(same.map(|kept| kept.id.clone()))
 }
 
-pub fn prepare(engine: &Engine, root: &Path, thread: &str, end: u64) -> Result<(), String> {
+pub fn prepare(engine: &Engine, root: &Path, thread: &str, asked: u64) -> Result<(), String> {
     let Some(project) = threads::find(root, thread)?.and_then(|meta| meta.project) else { return Ok(()) };
     let folder = threads::folder(root, thread)?;
-    if !read(&folder)?.list.is_empty() {
+    let known = read(&folder)?;
+    let path = project.clone();
+    let (content, empty) = in_engine(engine, move |backend| {
+        let project = &opened(backend, &path)?.project;
+        Ok((content_of(project)?, is_empty(project)))
+    })?;
+    if empty && known.list.is_empty() {
+        return write_json(&folder.join(FILE), &Kepts { list: Vec::new(), current: Some(content) });
+    }
+    if empty || (!known.list.is_empty() && known.current.as_ref() == Some(&content)) {
         return Ok(());
     }
     let path = project.clone();
-    let before = in_engine(engine, move |backend| {
-        let project = &opened(backend, &path)?.project;
-        if is_empty(project) { content_of(project).map(Some) } else { Ok(None) }
-    })?;
-    if before.is_some() {
-        return write_json(&folder.join(FILE), &Kepts { list: Vec::new(), current: before });
-    }
-    let path = project.clone();
     let saved = in_engine(engine, move |backend| save_open(backend, &path))?;
-    keep(&folder, &project, &saved, end, ORIGINAL).map(drop)
+    if !saved.dirty && saved_as(&folder, &known, &project).is_some() {
+        return Ok(());
+    }
+    let (end, first) = if known.list.is_empty() { (asked, ORIGINAL) } else { (asked.saturating_sub(1), FIRST) };
+    keep(&folder, &project, &saved, end, first).map(drop)
 }
 
 pub fn create(engine: &Engine, root: &Path, thread: &str, end: u64) -> Result<Option<Version>, String> {
@@ -292,7 +301,7 @@ fn replace_open(backend: &mut Backend, path: &str, bytes: &[u8], previous: &[u8]
         return Err(format!("Die Version ließ sich nicht öffnen. {error}"));
     }
     let session = backend.session().ok_or(NO_SESSION)?;
-    main_video::show(session, shown.as_slice(), None);
+    main_video::show(session, shown.as_slice(), None, false);
     content_of(&session.project)
 }
 

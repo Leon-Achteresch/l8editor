@@ -3,7 +3,7 @@ use l8engine_engine::project::{Comp, ItemId, ItemKind, LayerSource, Project};
 use l8engine_engine::time::Tick;
 use std::collections::HashSet;
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Shown {
     pub epoch: u64,
     pub comp: Option<ItemId>,
@@ -38,17 +38,22 @@ pub fn main_of(project: &Project, comp: ItemId, preferred: &[ItemId]) -> ItemId 
     preferred.iter().find(|id| tops.contains(id)).or_else(longest).copied().unwrap_or(comp)
 }
 
-pub fn show(session: &mut Session, preferred: &[ItemId], before: Option<Shown>) -> bool {
+pub fn show(session: &mut Session, preferred: &[ItemId], before: Option<Shown>, moved: bool) -> bool {
     let Some(active) = session.active_comp_id() else { return false };
     let main = main_of(&session.project, active, preferred);
-    if main == active {
+    if main == active && !moved {
         return false;
     }
-    session.open_comp(main);
-    if let Some(before) = before {
-        let length = session.project.comp(main).map_or(Tick::ZERO, |comp| comp.duration);
-        session.set_time(if before.comp == Some(main) && before.time < length { before.time } else { Tick::ZERO });
+    if main != active {
+        session.open_comp(main);
     }
+    let Some(before) = before else { return true };
+    let length = session.project.comp(main).map_or(Tick::ZERO, |comp| comp.duration);
+    let mark = if before.comp == Some(main) && before.time < length { before.time } else { Tick::ZERO };
+    if main == active && session.time() == mark {
+        return false;
+    }
+    session.set_time(mark);
     true
 }
 

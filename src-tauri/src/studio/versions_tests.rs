@@ -198,6 +198,11 @@ fn a_damaged_list_is_rebuilt_from_the_files() {
     std::fs::write(folder.join(FILE), "{").unwrap();
     let found = list(&folder).unwrap();
     assert_eq!((found.len(), &found[0].id, found[0].number), (1, &first.id, 1));
+    let again = list(&folder).unwrap();
+    assert_eq!((again.len(), &again[0].id), (1, &first.id), "the history stays");
+    assert_eq!(std::fs::read_to_string(folder.join("versions.damaged")).unwrap(), "{");
+    lab.comp("Zwei");
+    assert_eq!(lab.version(4).unwrap().number, 2);
 }
 
 #[test]

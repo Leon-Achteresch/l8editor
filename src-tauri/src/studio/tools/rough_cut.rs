@@ -257,7 +257,8 @@ fn replaced(session: &Session, comp: &Comp) -> Result<HashSet<u64>, String> {
 fn stage(session: &Session, input: &Value, cuts: &[Cut], replace: bool, steps: &mut Steps) -> Result<Stage, String> {
     if given(input, "comp") {
         let (id, comp) = comp(session, input)?;
-        let after = if replace { 0.0 } else { last_clip(session, comp) };
+        let first = || own_layers(comp).iter().map(|layer| layer.in_point.seconds()).reduce(f64::min).unwrap_or(0.0);
+        let after = if replace { first() } else { last_clip(session, comp) };
         let at = number(input, "at").unwrap_or(after).max(0.0);
         return Ok(Stage { comp: json!(id.0), width: f64::from(comp.width), height: f64::from(comp.height), rate: comp.frame_rate.as_f64(), at, existing: Some(id) });
     }
@@ -288,12 +289,14 @@ fn build(backend: &mut Backend, input: &Value) -> Result<String, String> {
     let existing = stage.existing.and_then(|id| session.project.comp(id));
     let removed = existing.filter(|_| replace).map(|comp| replaced(session, comp)).transpose()?.unwrap_or_default();
     let end = stage.at + length(&cuts, stage.rate);
+    let mut stays = end;
     if let Some(comp) = existing {
         if !removed.is_empty() {
             steps.add("edit.clear", json!({"comp": stage.comp, "layers": removed}));
         }
-        if replace || end > comp.duration.seconds() {
-            steps.add("comp.settings", json!({"comp": stage.comp, "duration": end}));
+        stays = comp.layers.iter().filter(|layer| !removed.contains(&layer.id.0)).map(|layer| layer.out_point.min(comp.duration).seconds()).fold(end, f64::max);
+        if stays != comp.duration.seconds() && (replace || end > comp.duration.seconds()) {
+            steps.add("comp.settings", json!({"comp": stage.comp, "duration": stays}));
         }
     }
     let (mut at, mut clips, mut backs, mut spans) = (frames_at(stage.at, stage.rate), Vec::new(), Vec::new(), Vec::new());
@@ -321,6 +324,9 @@ fn build(backend: &mut Backend, input: &Value) -> Result<String, String> {
     let mut lines = vec![format!("Komposition {comp}, {}×{}, {} B/s, {} Clips, {} s.", stage.width, stage.height, seconds(stage.rate), cuts.len(), seconds(end))];
     for ((cut, layer), (from, to)) in cuts.iter().zip(&clips).zip(spans) {
         lines.push(format!("Ebene {}: {}–{} = Element {} {}–{}", made(layer).unwrap_or_default(), seconds(from), seconds(to), cut.source.item, seconds(cut.from), seconds(cut.to)));
+    }
+    if replace && stays > end {
+        lines.push(format!("Andere Ebenen reichen bis {} s, dort endet das Video. Passe sie an, wenn es kürzer sein soll.", seconds(stays)));
     }
     Ok(lines.join("\n"))
 }

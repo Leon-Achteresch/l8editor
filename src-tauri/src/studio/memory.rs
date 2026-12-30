@@ -32,6 +32,12 @@ struct Picks {
     of_user: Pick,
 }
 
+#[derive(Clone, Copy, Default)]
+struct Marks {
+    own: Option<Shown>,
+    of_user: Option<Shown>,
+}
+
 #[derive(Default)]
 pub struct Memory {
     pub asked: u64,
@@ -43,6 +49,7 @@ pub struct Memory {
     listed: AtomicBool,
     finished: AtomicBool,
     picks: Mutex<Picks>,
+    marks: Mutex<Marks>,
 }
 
 impl Memory {
@@ -96,10 +103,26 @@ impl Memory {
         picks.own = Some(after);
     }
 
+    pub fn moved(&self, before: Shown, after: Shown) {
+        if before == after {
+            return;
+        }
+        let mut marks = self.marks.lock().unwrap_or_else(PoisonError::into_inner);
+        if marks.own != Some(before) {
+            marks.of_user = Some(before);
+        }
+        marks.own = Some(after);
+    }
+
     pub async fn settle(&self, engine: &Engine) -> bool {
         let released = self.release(engine).await;
-        let (known, Some(before)) = (self.known_videos(), self.shown.get().copied()) else { return released };
-        let shown = read(engine, move |session| Ok(before.epoch == session.script_ui.project_epoch && main_video::show(session, &known, Some(before))));
+        let (known, Some(started)) = (self.known_videos(), self.shown.get().copied()) else { return released };
+        let marks = *self.marks.lock().unwrap_or_else(PoisonError::into_inner);
+        let shown = read(engine, move |session| {
+            let now = Shown::of(session);
+            let before = marks.of_user.unwrap_or(started);
+            Ok(started.epoch == now.epoch && main_video::show(session, &known, Some(before), marks.own == Some(now)))
+        });
         shown.await.unwrap_or_default() || released
     }
 

@@ -66,9 +66,11 @@ Daten unter `<App-Datenordner>/studio/`. Zeiten in Millisekunden seit 1970, JSON
 
 Version 0 ist der unberührte Stand: Bevor die KI in einem Chat zum ersten Mal etwas an einem Projekt mit Komposition ändert, speichert Rust ihn; gelingt das nicht, ändert die KI nichts. `end` zählt die Bitte mit, die Karte steht also bei der ersten Antwort. Sie kommt nur in `versions` von `studio_thread_load`, nicht als Ergebnis von `studio_version_create`. Eine Variante davon beginnt vor der Bitte.
 
+Auch vor jeder späteren Antwort hält Rust den offenen Stand fest, bevor die KI zum ersten Mal etwas ändert, wenn er keiner Version entspricht: Änderungen von Hand oder eine andere Projektdatei gehen so nie verloren. Diese Version zählt normal weiter, ihr `end` liegt vor der neuen Bitte. Ihre Karte steht deshalb unter der Antwort davor, nach deren eigener Version. Fehlt nach `studio_version_create` eine Nummer dazwischen, lädt die Oberfläche die übrigen Versionen über `studio_thread_load` nach.
+
 Nach jeder Antwort und nach dem Zurückholen ist das ganze Video offen, nie eine Szene daraus. Die Zeitmarke steht wieder dort, wo der Nutzer sie hatte, bei einem neuen Video am Anfang.
 
-`ai_agent` bekommt zusätzlich `studio: StudioTurn | null`. `null` verhält sich genau wie bisher.
+`ai_agent` bekommt zusätzlich `studio: StudioTurn | null`. `null` verhält sich genau wie bisher. `studio.address` ist die Adresse, die beim Schreiben der Nachricht als `baseUrl` in `ai_profiles` stand (`null` ohne Adresse). Passt sie nicht zum jetzigen Anbieter oder fehlt sie, geht nichts hinaus.
 
 ## Store
 

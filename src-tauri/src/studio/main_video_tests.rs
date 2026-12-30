@@ -38,12 +38,34 @@ fn an_answer_ends_on_the_whole_video_where_the_user_was() {
 }
 
 #[test]
+fn the_time_mark_of_the_user_comes_back_unless_he_moved_it_himself() {
+    let lab = Lab::new();
+    lab.comp("Film", 320, 180, 3.0);
+    lab.call("time.set", json!({"time": 1.0}));
+    let look_at = |time: f64| lab.tool("command_run", json!({"id": "time.set", "params": {"time": time}})).unwrap();
+    look_at(2.0);
+    look_at(2.5);
+    assert!(settle(&lab));
+    assert_eq!(active(&lab).1, 1.0);
+    look_at(2.0);
+    lab.call("time.set", json!({"time": 0.5}));
+    assert!(!settle(&lab));
+    assert_eq!(active(&lab).1, 0.5);
+}
+
+#[test]
 fn a_new_video_starts_at_its_beginning() {
     let lab = Lab::new();
-    lab.tool("get_project", json!({})).unwrap();
-    nested(&lab);
-    lab.call("time.set", json!({"time": 2.5}));
-    lab.tool("command_run", json!({"id": "comp.open", "params": {"comp": "Teil"}})).unwrap();
+    let run = |id: &str, params: serde_json::Value| lab.tool("command_run", json!({"id": id, "params": params})).unwrap();
+    let scene = lab.comp("Szene", 320, 180, 1.0);
+    lab.call("time.set", json!({"time": 0.5}));
+    run("comp.new", json!({"name": "Film", "duration": 3}));
+    run("layer.addItem", json!({"item": scene, "time": 0}));
+    run("time.set", json!({"time": 2.5}));
+    assert!(settle(&lab));
+    assert_eq!(active(&lab), ("Film".to_string(), 0.0));
+    run("time.set", json!({"time": 2.5}));
+    run("comp.open", json!({"comp": "Szene"}));
     assert!(settle(&lab));
     assert_eq!(active(&lab), ("Film".to_string(), 0.0));
 }
