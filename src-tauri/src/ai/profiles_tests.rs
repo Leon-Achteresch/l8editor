@@ -3,7 +3,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 
 #[derive(Default)]
-struct MemoryStore(RefCell<HashMap<String, String>>);
+pub struct MemoryStore(RefCell<HashMap<String, String>>);
 
 impl SecretStore for MemoryStore {
     fn get(&self, account: &str) -> Result<Option<String>, String> {
@@ -140,4 +140,16 @@ fn no_shipped_build_turns_claude_code_on() {
         assert!(!text.contains("claude-code") && !text.contains("all-features"), "{}", file.display());
     }
     assert_eq!(CLAUDE_CODE_PROFILE, cfg!(feature = "claude-code"));
+}
+
+#[test]
+fn a_receiver_has_the_address_the_profile_list_shows() {
+    let store = MemoryStore::default();
+    keys::set(&store, "anthropic", "sk-ant-secret-WXYZ").unwrap();
+    set_custom(&store, "https://llm.example.com/v1/", None).unwrap();
+    let profiles = list(&store);
+    assert!(profiles.len() >= 5);
+    for profile in profiles {
+        assert_eq!(Receiver::read(&store, profile.id).unwrap().address(), profile.base_url.as_deref(), "{:?}", profile.id);
+    }
 }

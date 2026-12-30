@@ -34,6 +34,8 @@ pub struct StudioTurn {
     pub effort: Option<Effort>,
     #[serde(default)]
     pub plan: bool,
+    #[serde(default)]
+    pub address: Option<String>,
 }
 
 pub fn reads_only(name: &str) -> bool {

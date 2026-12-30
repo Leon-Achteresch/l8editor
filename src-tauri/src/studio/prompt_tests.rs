@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 const MAX_CHARS: usize = 18_500;
 
 fn turn(plan: bool, approval: Approval) -> StudioTurn {
-    StudioTurn { thread: "a".into(), approval, effort: None, plan }
+    StudioTurn { thread: "a".into(), approval, effort: None, plan, address: None }
 }
 
 fn named_commands(text: &str) -> Vec<String> {

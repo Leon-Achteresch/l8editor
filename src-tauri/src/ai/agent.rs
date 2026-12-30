@@ -1,12 +1,12 @@
 use super::agent_prompt::SYSTEM_PROMPT;
 use super::answer_undo::{AnswerSteps, project_epoch};
-use super::chat::{chat, endpoint};
+use super::chat::chat;
 use super::chat_tools::ENGINE_TOOLS;
 use super::cli;
 use super::context;
 use super::glossary::{EXPLAIN_TERM_TOOL, explain_term};
 use super::guide::{self, GUIDE_PROMPT, Guidance, SHOW_STEPS_TOOL};
-use super::profiles::{Endpoint, ProfileId};
+use super::profiles::{Endpoint, ProfileId, Receiver};
 use super::provider::{Block, ChatRequest, ChatResponse, Message, StreamEvent, new_call_id};
 use super::recipes::{BASICS, EDITING, RECIPES, SCENE_3D};
 use super::requests::{AiRequests, CANCELLED};
@@ -37,6 +37,7 @@ pub const DECLINED: &str = "Vom Nutzer abgelehnt.";
 pub const UNANSWERED: &str = "Nicht ausgeführt: Die Rückfrage blieb eine Minute unbeantwortet.";
 const ONE_CARD: &str = "Nicht angezeigt: Je Antwort geht nur eine Karte. Ruf das Werkzeug danach erneut auf.";
 const MAX_ID_CHARS: usize = 64;
+pub const OTHER_PROVIDER: &str = "Nicht gesendet: Der Anbieter wurde inzwischen geändert.";
 const STOPPED: &str = "Vom Nutzer abgebrochen.";
 const INTERRUPTED: &str = "Unterbrochen, bevor ein Ergebnis kam.";
 pub const MAX_PREVIEW_SIDE: u64 = 768;
@@ -341,14 +342,21 @@ fn reply_output(reply: Reply) -> ToolOutput {
     }
 }
 
-async fn answer(profile: ProfileId, host: &impl ToolHost, model: &str, history: &[Message], log: &mut TurnLog<'_>) -> Result<(), String> {
-    answer_by(&Rules::chat(history), profile, host, model, history, log).await
+async fn answer(receiver: Receiver, host: &impl ToolHost, model: &str, history: &[Message], log: &mut TurnLog<'_>) -> Result<(), String> {
+    answer_by(&Rules::chat(history), receiver, host, model, history, log).await
 }
 
-async fn answer_by(rules: &Rules, profile: ProfileId, host: &impl ToolHost, model: &str, history: &[Message], log: &mut TurnLog<'_>) -> Result<(), String> {
-    match profile.cli()? {
-        Some(kind) => cli::run_turn_by(rules, &cli::Cli::installed(kind).await?, host, model, history, log).await,
-        None => run_turn_by(rules, &mut ProviderModel(endpoint(profile).await?), host, model, history, log).await,
+async fn answer_studio(turn: &StudioTurn, receiver: Receiver, host: &impl ToolHost, model: &str, history: &[Message], log: &mut TurnLog<'_>) -> Result<(), String> {
+    if receiver.address() != turn.address.as_deref() {
+        return Err(OTHER_PROVIDER.into());
+    }
+    answer_by(&crate::studio::turn::rules(history, turn), receiver, host, model, history, log).await
+}
+
+async fn answer_by(rules: &Rules, receiver: Receiver, host: &impl ToolHost, model: &str, history: &[Message], log: &mut TurnLog<'_>) -> Result<(), String> {
+    match receiver {
+        Receiver::Cli(kind) => cli::run_turn_by(rules, &cli::Cli::installed(kind).await?, host, model, history, log).await,
+        Receiver::Api(endpoint) => run_turn_by(rules, &mut ProviderModel(endpoint), host, model, history, log).await,
     }
 }
 
@@ -388,10 +396,10 @@ pub async fn ai_agent(
     let answered = async {
         licenses.require_pro(crate::license::AGENT_LOCKED).await?;
         match &studio {
-            None => answer(profile, &host, &model, &messages, &mut log).await,
+            None => answer(Receiver::of(profile).await?, &host, &model, &messages, &mut log).await,
             Some(turn) => {
                 let host = StudioHost::open(&tools, &folder, (&studio_files, &memory), turn, &emit).await?;
-                answer_by(&crate::studio::turn::rules(&messages, turn), profile, &host, &model, &messages, &mut log).await
+                answer_studio(turn, Receiver::of(profile).await?, &host, &model, &messages, &mut log).await
             }
         }
     };

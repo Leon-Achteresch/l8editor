@@ -98,6 +98,31 @@ pub fn valid_base_url(url: &str) -> Result<String, String> {
     Ok(url.to_string())
 }
 
+pub enum Receiver {
+    Cli(CliKind),
+    Api(Endpoint),
+}
+
+impl Receiver {
+    pub fn read(store: &impl SecretStore, profile: ProfileId) -> Result<Self, String> {
+        match profile.cli()? {
+            Some(kind) => Ok(Self::Cli(kind)),
+            None => resolve(store, profile).map(Self::Api),
+        }
+    }
+
+    pub async fn of(profile: ProfileId) -> Result<Self, String> {
+        run_keychain(move || Self::read(&Keychain, profile)).await
+    }
+
+    pub fn address(&self) -> Option<&str> {
+        match self {
+            Self::Api(endpoint) if endpoint.protocol != Protocol::Anthropic => Some(&endpoint.base_url),
+            Self::Api(_) | Self::Cli(_) => None,
+        }
+    }
+}
+
 pub fn resolve(store: &impl SecretStore, id: ProfileId) -> Result<Endpoint, String> {
     let endpoint = |base_url: &str, key: Option<String>, protocol| Endpoint {
         label: label(id).to_string(),
@@ -223,4 +248,4 @@ pub async fn ai_custom_endpoint_delete() -> Result<Vec<ProfileInfo>, String> {
 
 #[cfg(test)]
 #[path = "profiles_tests.rs"]
-mod tests;
+pub(super) mod tests;
