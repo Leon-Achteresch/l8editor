@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { mockResizeHitAreas } from "@/editor/layout/test/mock-resize-hit-areas";
 import { useAiProfileList } from "@/features/ai-chat/lib/ai-profile-list";
 import type { AiProfile } from "@/features/ai-chat/types/ai-profile";
 import type { ToolUseBlock } from "@/features/ai-chat/types/ai-chat";
@@ -16,6 +17,7 @@ import { useStudioStyles } from "../lib/studio-styles-store";
 import { answerInvoke, createFakeStudio, showOpenProject } from "../test/fake-studio";
 import type { StudioStyle } from "../types/studio-style";
 import type { FakeStudio } from "../types/studio-test-backend";
+import type { StudioThread } from "../types/studio-thread";
 import { StudioChats } from "./StudioChats";
 
 const mocks = vi.hoisted(() => ({ invoke: vi.fn(), events: new Map<string, (event: { payload: unknown }) => void>(), drop: null as ((event: { payload: unknown }) => void) | null, toast: vi.fn() }));
@@ -725,4 +727,59 @@ describe("answers", () => {
     expect(input.value).toBe("Hier geht es weiter");
     expect(document.activeElement).toBe(input);
   });
+});
+
+describe("two chats side by side", () => {
+  const meta = (id: string, title: string): StudioThread => ({
+    id, title, project: `C:\\Videos\\${id}.ecproj`, createdAt: 1, updatedAt: 1, archived: false, unread: false, pinned: false, order: null, parent: null,
+    transcript: { messages: [{ role: "user", content: [{ type: "text", text: `Bitte ${title}` }] }, { role: "assistant", content: [{ type: "text", text: `Antwort ${title}` }] }], pendingResults: [], local: false }, queue: [], versions: [], answers: [],
+  });
+
+  async function showBoth() {
+    mockResizeHitAreas();
+    for (const thread of [meta("eins", "Eins"), meta("zwei", "Zwei")]) studio.threads.set(thread.id, thread);
+    const user = await show();
+    await act(async () => { await state().loadProjects(); await state().openThread("eins"); await state().openBeside("zwei"); });
+    return { user, left: screen.getByRole("region", { name: "Chat Eins" }), right: screen.getByRole("region", { name: "Chat Zwei" }) };
+  }
+
+  it("shows both talks, writes into the one that is touched and keeps the drafts apart", async () => {
+    const { user, left, right } = await showBoth();
+    expect(within(left).getByText("Antwort Eins")).toBeTruthy();
+    expect(within(right).getByText("Antwort Zwei")).toBeTruthy();
+    await user.type(within(left).getByRole("combobox", { name: "Nachricht" }), "Entwurf links");
+    const other = within(right).getByRole<HTMLTextAreaElement>("combobox", { name: "Nachricht" });
+    await user.click(other);
+    expect(state().activeThreadId).toBe("zwei");
+    expect(document.activeElement).toBe(other);
+    await user.type(other, "Nach rechts{Enter}");
+    expect((await turn(1)).studio.thread).toBe("zwei");
+    expect(within(left).getByRole<HTMLTextAreaElement>("combobox", { name: "Nachricht" }).value).toBe("Entwurf links");
+    expect(within(left).queryByRole("button", { name: "Stoppen" })).toBeNull();
+    expect(within(right).getByRole("button", { name: "Stoppen" })).toBeTruthy();
+  });
+
+  it("closes the pane whose cross is pressed and keeps the other one", async () => {
+    const { user } = await showBoth();
+    await user.click(screen.getByRole("button", { name: "Eins schließen" }));
+    expect(state()).toMatchObject({ activeThreadId: "zwei", beside: null });
+    expect(screen.getByText("Antwort Zwei")).toBeTruthy();
+    expect(screen.queryByText("Antwort Eins")).toBeNull();
+  });
+});
+
+it("offers skills after a slash, also inside a sentence, and sends the chosen one with the message", async () => {
+  const user = await show();
+  const { useStudioSkills } = await import("../skills/lib/skills-store");
+  useStudioSkills.setState({ load: async () => undefined, status: "ready", skills: [
+    { name: "takt", description: "Text im Takt", files: 1, url: "https://github.com/a/b", commit: null, license: "MIT", installed: 1, enabled: true },
+    { name: "aus", description: "Abgeschaltet", files: 1, url: "https://github.com/a/c", commit: null, license: null, installed: 1, enabled: false },
+  ] });
+  await user.type(await field(), "Bau das Intro /");
+  expect(screen.getAllByRole("option").map((option) => option.querySelector("span")?.textContent)).toEqual(["takt", "Skills verwalten"]);
+  await user.keyboard("{Enter}{Enter}");
+  const answer = await turn(1);
+  const context = answer.messages.at(-1)?.content.find((block) => block.type === "text" && block.text.startsWith("Studio-Kontext:"));
+  expect(context?.type === "text" && JSON.parse(context.text.slice("Studio-Kontext:".length)).skills).toEqual([{ name: "takt", description: "Text im Takt" }]);
+  expect(await screen.findByText("takt")).toBeTruthy();
 });

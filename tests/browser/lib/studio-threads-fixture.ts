@@ -10,7 +10,7 @@ const path = (name: string) => `C:/Videos/L8 Studio/${name}/${name}.ecproj`;
 export function studioProjects(kind: string): StudioProject[] {
   const now = Date.now();
   const thread = (project: string | null, id: string, title: string, age: number, more: Partial<StudioThreadMeta> = {}): StudioThreadMeta =>
-    ({ id, project, title, createdAt: now - age - HOUR, updatedAt: now - age, archived: false, unread: false, ...more });
+    ({ id, project, title, createdAt: now - age - HOUR, updatedAt: now - age, archived: false, unread: false, pinned: false, order: null, parent: null, ...more });
   const group = (name: string, threads: StudioThreadMeta[], exists = true): StudioProject => ({ path: threads[0].project, name, updatedAt: threads[0].updatedAt, exists, threads });
   if (kind === "empty") return [];
   if (kind === "many") return Array.from({ length: 25 }, (_, project) => group(`Projekt ${project + 1}`, Array.from({ length: MANY_CHATS / 25 }, (_, chat) =>

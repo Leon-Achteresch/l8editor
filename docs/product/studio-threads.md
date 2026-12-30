@@ -72,6 +72,7 @@ Die KI bekommt die Ergebnisse, sobald alle fertig sind.
   Ereignis. Rust speichert den Chat des Subagenten selbst und hat ihn vor `end` vollständig abgelegt.
 - `ai_cancel` mit der Kennung des Subagenten (`child`) hält nur ihn an. Nach dem Ende laufen neue Nachrichten in seinem
   Chat wie jede andere Antwort über `ai_agent`, ohne `studio_version_create`.
+- Ergebnis von `delegate`: `{tasks: [{child, title, text, scenes: string[], seconds, error}]}` in der Reihenfolge der Aufgaben.
 
 ## 4. Skills aus dem Web
 

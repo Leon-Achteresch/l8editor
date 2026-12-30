@@ -188,6 +188,10 @@ export interface RowDragHandlers {
   onClickCapture: (event: MouseEvent) => void;
 }
 
+export interface StudioThreadTitleProps {
+  withProject?: boolean;
+}
+
 export interface StudioThreadTitleFieldProps {
   title: string;
   onDone: (title: string | null) => void;

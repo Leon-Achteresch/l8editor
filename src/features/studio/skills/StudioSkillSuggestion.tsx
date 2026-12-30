@@ -7,7 +7,7 @@ import type { StudioSkillSuggestionProps } from "./types/studio-skill-props";
 import "./studio-skills.css";
 
 export function StudioSkillSuggestion({ source, why }: StudioSkillSuggestionProps) {
-  const added = useStudioSkills((state) => state.skills.some((skill) => skill.source.url === source || skill.name === skillName(source)));
+  const added = useStudioSkills((state) => state.skills.some((skill) => skill.url === source || skill.name === skillName(source)));
   const { load, setOpen, look } = useStudioSkills.getState();
   useEffect(() => { if (useStudioSkills.getState().status === "loading") void load(); }, [load]);
   return <section className="studio-suggestion" aria-label={`Vorschlag: Skill ${skillName(source)}`}>

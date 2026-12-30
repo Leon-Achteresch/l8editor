@@ -1,4 +1,5 @@
 const LINK = /^(?:https:\/\/|(?:www\.)?(?:github\.com|skills\.sh)\/)/i;
+const SCHEME = "https:";
 const BARE = /^[a-z][a-z.]*\//i;
 
 export function isSkillLink(text: string) {
@@ -7,7 +8,7 @@ export function isSkillLink(text: string) {
 
 export function skillLink(text: string) {
   const link = text.trim();
-  return BARE.test(link) ? `https://${link}` : link;
+  return BARE.test(link) ? `${SCHEME}//${link}` : link;
 }
 
 export function sourceName(source: string) {

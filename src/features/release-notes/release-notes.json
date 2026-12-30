@@ -1,5 +1,50 @@
 [
   {
+    "version": "1.8.0",
+    "date": "2026-12-30",
+    "new": [
+      {
+        "de": "Mehrere Videos gleichzeitig: Während ein Chat arbeitet, startest du im nächsten schon die nächste Antwort. Bis zu drei laufen zugleich.",
+        "en": "Several videos at once: while one chat works, start the next answer in another. Up to three run at the same time."
+      },
+      {
+        "de": "Subagenten: Die KI lässt mehrere Szenen gleichzeitig entwerfen. Du siehst jede live, kannst sie öffnen, einzeln stoppen und dort weiterschreiben.",
+        "en": "Subagents: the AI has several scenes designed at the same time. Watch each one live, open it, stop it on its own and keep writing there."
+      },
+      {
+        "de": "Zwei Chats nebeneinander: im Menü eines Chats „Daneben öffnen“ wählen.",
+        "en": "Two chats side by side: choose “Daneben öffnen” in the menu of a chat."
+      },
+      {
+        "de": "Chats verwalten: anheften, mehrere auswählen, sortieren, Projekte umordnen, als ungelesen markieren, Verlauf kopieren.",
+        "en": "Manage chats: pin, select several, sort, reorder projects, mark as unread, copy the conversation."
+      },
+      {
+        "de": "Suche in allen Nachrichten: Ein Klick auf den Treffer springt zur Stelle im Gespräch.",
+        "en": "Search all messages: one click on a hit jumps to the place in the conversation."
+      },
+      {
+        "de": "Skills: Anleitungen aus dem Web, die die KI mitliest. Du siehst den ganzen Text, bevor du einen hinzufügst. Mit / benutzt du ihn.",
+        "en": "Skills: instructions from the web that the AI reads along. You see the full text before you add one. Use it with /."
+      },
+      {
+        "de": "Eigene Schriften: Schriftdatei in den Chat ziehen, schon kann die KI damit gestalten. Auf Wunsch holt sie freie Schriften von Google.",
+        "en": "Your own fonts: drop a font file into the chat and the AI can design with it. If you allow it, it also gets free fonts from Google."
+      }
+    ],
+    "improved": [
+      {
+        "de": "Das KI-Studio ist besser lesbar. Schrift und Größe stellst du unter Einstellungen → Darstellung ein.",
+        "en": "The AI Studio is easier to read. Set font and size under Settings → Appearance."
+      },
+      {
+        "de": "Gelöschte Chats holst du mit „Rückgängig“ zurück.",
+        "en": "Bring deleted chats back with “Undo”."
+      }
+    ],
+    "fixed": []
+  },
+  {
     "version": "1.7.0",
     "date": "2026-12-30",
     "new": [

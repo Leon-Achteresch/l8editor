@@ -5,6 +5,7 @@ import { useStudioStore } from "../lib/studio-store";
 import { mayLeaveWorkspace, recordingBlocks } from "../shell/lib/leave-workspace";
 import { threadHeading } from "../shell/lib/thread-heading";
 import { threadState } from "../shell/lib/thread-state";
+import { StudioThreadTitle } from "../shell/StudioThreadTitle";
 import { StudioThreadState } from "../shell/StudioThreadState";
 import { StudioPaneContext } from "./lib/studio-pane";
 import type { StudioChatPaneProps } from "./types/studio-pane";
@@ -30,7 +31,7 @@ export function StudioChatPane({ pane, split, children }: StudioChatPaneProps) {
     <section className="studio-chat-pane" data-pane={split ? pane : undefined} aria-label={split ? `Chat ${title}` : undefined} onPointerDownCapture={takeFocus} onFocusCapture={takeFocus}>
       {split && <header>
         <StudioThreadState state={mark} />
-        <span>{title}</span>
+        <StudioThreadTitle withProject={false} />
         <IconButton size="icon-xs" icon={<X size={13} />} title={`${title} schließen`} tooltip="Nur diese Ansicht schließen" onClick={close} />
       </header>}
       {children}

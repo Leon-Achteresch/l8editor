@@ -1,11 +1,7 @@
-import type { StudioFoundSkill, StudioSkill, StudioSkillFileText, StudioSkillPreview } from "./studio-skill";
+import type { StudioSkill, StudioSkillChange, StudioSkillPreview } from "./studio-skill";
 
 export interface StudioSkillItemProps {
   skill: StudioSkill;
-}
-
-export interface StudioFoundSkillsProps {
-  found: StudioFoundSkill[];
 }
 
 export interface StudioSkillPreviewViewProps {
@@ -13,7 +9,8 @@ export interface StudioSkillPreviewViewProps {
 }
 
 export interface StudioSkillFileProps {
-  file: StudioSkillFileText;
+  change: StudioSkillChange;
+  marked: boolean;
 }
 
 export interface StudioSkillSuggestionProps {

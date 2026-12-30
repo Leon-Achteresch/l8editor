@@ -9,9 +9,11 @@
 .studio-agent-text > span { display:flex; align-items:center; gap:6px; min-width:0; }
 .studio-agent-text .studio-thread-state { width:12px; }
 .studio-agent-text .studio-thread-state:not([data-state]) { display:none; }
-.studio-agent-text strong { overflow:hidden; font-weight:var(--l8-weight-medium); text-overflow:ellipsis; white-space:nowrap; }
+.studio-agent-text strong { overflow:hidden; font-size:var(--l8-type-md); font-weight:var(--l8-weight-medium); text-overflow:ellipsis; white-space:nowrap; }
 .studio-agent-text time { flex-shrink:0; color:var(--l8-ink-3); font-size:var(--l8-type-xs); font-weight:var(--l8-weight-regular); font-variant-numeric:tabular-nums; }
 .studio-agent-text small { overflow:hidden; color:var(--l8-ink-3); font-size:var(--l8-type-sm); font-weight:var(--l8-weight-regular); text-overflow:ellipsis; white-space:nowrap; }
 .studio-agent[data-state=failed] small { color:var(--l8-danger); }
 .studio-agent[data-state=waiting] small { color:var(--l8-warning); }
 .studio-agent-actions { position:absolute; right:8px; display:flex; }
+.studio-agent-actions > button { border-radius:var(--l8-radius-xs); color:var(--l8-ink-3); }
+.studio-agent-actions > button:hover { color:var(--l8-ink); }

@@ -156,6 +156,21 @@ Designs. Danach gehen dein Suchwort und die Auswahl an Canva; die App lädt
 Vorschaubilder und die gewählten Designs herunter. Aus deinem Projekt wird nichts
 übertragen.
 
+**Skills für das KI-Studio** · `api.github.com`, `raw.githubusercontent.com`
+Ein Skill ist eine Anleitung aus Text, die die KI mitliest. Erst wenn du einen Link
+ansiehst oder bei einem hinzugefügten Skill nach Neuem siehst, lädt die App die Texte
+von GitHub, ohne Konto und ohne Angaben aus deinen Projekten. Du siehst den ganzen
+Text und die Lizenz, bevor du ihn hinzufügst. Ausgeführt wird nichts. Mit deinen
+Nachrichten gehen Name und Beschreibung der eingeschalteten Skills an den Anbieter
+und der Text eines Skills, sobald die KI ihn liest.
+
+**Schriften von Google** · Google (USA)
+Sucht oder holt die KI im Studio eine Schrift, fragt die App beim ersten Mal, ob sie
+Google Fonts benutzen darf. Danach geht der Name der Schrift an Google, aus deinem
+Projekt nichts. Geladen werden nur Familien mit freier Lizenz; Schrift und Lizenz
+liegen danach im Ordner deines Projekts. Unter Einstellungen → Datenschutz nimmst du
+die Erlaubnis zurück.
+
 **Problem melden** · `api.github.com`, `github.com`
 Die App baut aus deiner Beschreibung einen Text. Du siehst, änderst und kürzt ihn,
 bevor etwas dein Gerät verlässt. App-Version, Betriebssystem, Projektgröße, letzte

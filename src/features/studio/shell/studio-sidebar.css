@@ -34,7 +34,7 @@
 .studio-tree-rows > [data-lifted] { opacity: .45; }
 .studio-tree-rows > [data-drop] { position: relative; }
 .studio-tree-slot[data-drop] { position: absolute; }
-.studio-tree-rows > [data-drop]::after { content: ""; position: absolute; inset: auto 4px -1px; height: 2px; border-radius: 1px; background: var(--l8-accent); }
+.studio-tree-rows > [data-drop]::after { content: ""; position: absolute; inset: auto 4px -1px; height: 2px; background: var(--l8-accent); }
 .studio-tree-rows > [data-drop=before]::after { inset: -1px 4px auto; }
 .studio-tree-label { display: flex; align-items: flex-end; height: 28px; padding: 0 10px 5px; color: var(--l8-ink-3); font-size: var(--l8-type-xs); font-weight: var(--l8-weight-medium); line-height: 1.4; }
 .studio-tree-label + .studio-project-row { margin-top: 0; }

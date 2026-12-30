@@ -26,8 +26,12 @@ export function allMetas(projects: StudioProject[]) {
   return projects.flatMap((project) => project.threads);
 }
 
+export function oldestFirst(threads: StudioThreadMeta[]) {
+  return threads.toReversed().toSorted((left, right) => left.createdAt - right.createdAt);
+}
+
 export function childrenOf(projects: StudioProject[], id: string) {
-  return allMetas(projects).filter((thread) => thread.parent?.thread === id).toSorted((left, right) => left.createdAt - right.createdAt);
+  return oldestFirst(allMetas(projects).filter((thread) => thread.parent?.thread === id));
 }
 
 export function withoutThread(projects: StudioProject[], id: string): StudioProject[] {

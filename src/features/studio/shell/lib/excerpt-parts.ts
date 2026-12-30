@@ -1,5 +1,7 @@
 import { foldCommandText } from "@/lib/fold-command-text";
 
+const LEAD = 14;
+
 export function excerptParts(text: string, words: string): { text: string; hit: boolean }[] {
   const letters = [...text];
   const folded = letters.map(foldCommandText);
@@ -11,5 +13,6 @@ export function excerptParts(text: string, words: string): { text: string; hit: 
   let to = from;
   while (seen < at + words.length) { seen += folded[to].length; to += 1; }
   const part = (start: number, end: number | undefined, hit: boolean) => ({ text: letters.slice(start, end).join(""), hit });
-  return [part(0, from, false), part(from, to, true), part(to, undefined, false)].filter((piece) => piece.text);
+  const lead = from > LEAD ? { text: `… ${letters.slice(from - LEAD + 2, from).join("").trimStart()}`, hit: false } : part(0, from, false);
+  return [lead, part(from, to, true), part(to, undefined, false)].filter((piece) => piece.text);
 }

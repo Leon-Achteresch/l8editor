@@ -2,7 +2,6 @@
 .studio-skill-search { display:flex; flex-shrink:0; align-items:center; gap:var(--l8-space-2); }
 .studio-skill-search > [data-studio-control=field] { flex:1; min-width:0; }
 .studio-skill-list { flex:1; min-height:0; margin:0 -8px; padding:0 8px; overflow-y:auto; scrollbar-width:thin; }
-.studio-skill-list h3 { margin:var(--l8-space-2) 0 6px; color:var(--l8-ink-3); font-size:var(--l8-type-xs); font-weight:var(--l8-weight-medium); }
 .studio-skill-list ul { display:flex; flex-direction:column; margin:0; padding:0; list-style:none; }
 .studio-skill { display:flex; align-items:center; gap:var(--l8-space-2); min-height:64px; padding:var(--l8-space-2) 0; }
 .studio-skill + .studio-skill { border-top:1px solid var(--l8-line); }
@@ -10,12 +9,13 @@
 .studio-skill-text { display:flex; flex:1; flex-direction:column; min-width:0; line-height:1.45; }
 .studio-skill-text > * { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .studio-skill-text strong { font-weight:var(--l8-weight-medium); }
-.studio-skill-text em { margin-left:6px; color:var(--l8-accent); font-size:var(--l8-type-xs); font-style:normal; font-weight:var(--l8-weight-regular); }
 .studio-skill-text small { color:var(--l8-ink-3); font-size:var(--l8-type-sm); font-weight:var(--l8-weight-regular); }
 .studio-skill-text .studio-skill-source { font-size:var(--l8-type-xs); }
 .studio-skill-actions { display:flex; opacity:0; transition:opacity var(--l8-duration-fast); }
 .studio-skill:is(:hover, :focus-within) > .studio-skill-actions { opacity:1; }
-.studio-skill-open[data-slot=button] { justify-content:flex-start; width:100%; height:auto; gap:var(--l8-space-2); margin:calc(var(--l8-space-2) * -1 + 2px) -8px; padding:6px 8px; border-radius:var(--l8-radius-sm); text-align:left; }
+.studio-skill-choices { margin:0; padding:0; list-style:none; }
+.studio-skill-choices > li + li { border-top:1px solid var(--l8-line); }
+.studio-skill-choices button { justify-content:space-between; width:100%; height:36px; padding:0 8px; border-radius:var(--l8-radius-xs); font-weight:var(--l8-weight-regular); }
 .studio-skill-none { margin:var(--l8-space-3) 0; color:var(--l8-ink-3); text-wrap:pretty; }
 .studio-skill-facts { display:flex; flex-direction:column; flex-shrink:0; gap:2px; margin:0; font-size:var(--l8-type-sm); }
 .studio-skill-facts > div { display:grid; grid-template-columns:80px minmax(0, 1fr); }

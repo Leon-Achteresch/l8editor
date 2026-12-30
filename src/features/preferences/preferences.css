@@ -84,3 +84,5 @@
   .settings-row-control { justify-content:flex-start; }
   .settings-actions { justify-content:flex-start; }
 }
+.setting-font-own { display:flex; flex-direction:column; gap:6px; max-width:360px; }
+.setting-font-own > p { margin:0; color:var(--l8-warning); font-size:var(--l8-type-sm); }

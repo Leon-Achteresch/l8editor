@@ -1,5 +1,5 @@
 import { foldCommandText } from "@/lib/fold-command-text";
-import { allMetas, findMeta } from "../../lib/studio-lists";
+import { allMetas, findMeta, oldestFirst } from "../../lib/studio-lists";
 import type { StudioProject, StudioThreadMeta } from "../../types/studio-thread";
 import type { FoundRow, SidebarFilter, SidebarRow, ThreadRow } from "../types/studio-sidebar";
 
@@ -27,7 +27,7 @@ export function sidebarRows(projects: StudioProject[], { query, closed, archiveO
   const time = (thread: StudioThreadMeta) => sort === "created" ? thread.createdAt : thread.updatedAt;
   const newest = (threads: StudioThreadMeta[]) => threads.toSorted((left, right) => time(right) - time(left));
   const matches = (title: string) => foldCommandText(title).includes(words);
-  const agentsOf = (id: string) => (agents.get(id) ?? []).toSorted((left, right) => left.createdAt - right.createdAt);
+  const agentsOf = (id: string) => oldestFirst(agents.get(id) ?? []);
   const isAgent = (thread: StudioThreadMeta) => thread.parent !== null && known.has(thread.parent.thread);
   const chats = (project: StudioProject) => project.threads.filter((thread) => !isAgent(thread));
 

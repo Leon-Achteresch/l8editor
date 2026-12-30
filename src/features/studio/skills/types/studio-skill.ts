@@ -1,29 +1,29 @@
-export interface StudioSkillSource {
+export interface StudioSkill {
+  name: string;
+  description: string;
+  files: number;
   url: string;
   commit: string | null;
   license: string | null;
   installed: number;
-}
-
-export interface StudioSkill {
-  name: string;
-  description: string;
   enabled: boolean;
-  files: string[];
-  source: StudioSkillSource;
 }
 
-export interface StudioFoundSkill {
+export interface StudioSkillChoice {
   name: string;
-  description: string;
   source: string;
 }
 
 export interface StudioSkillFileText {
   path: string;
-  bytes: number;
   text: string;
+}
+
+export interface StudioSkillChange {
+  path: string;
+  kind: "new" | "changed" | "removed";
   before: string | null;
+  after: string | null;
 }
 
 export interface StudioSkillPreview {
@@ -34,6 +34,14 @@ export interface StudioSkillPreview {
   commit: string | null;
   license: string | null;
   files: StudioSkillFileText[];
+  skipped: string[];
+  installed: boolean;
+  changes: StudioSkillChange[];
+}
+
+export interface StudioLookedSkill {
+  skill: StudioSkillPreview | null;
+  choices: StudioSkillChoice[];
 }
 
 export interface StudioSkillsState {
@@ -42,6 +50,7 @@ export interface StudioSkillsState {
   error: string | null;
   open: boolean;
   preview: StudioSkillPreview | null;
+  choices: StudioSkillChoice[];
   busy: boolean;
   load: () => Promise<void>;
   setOpen: (open: boolean) => void;
@@ -50,5 +59,5 @@ export interface StudioSkillsState {
   back: () => void;
   enable: (name: string, enabled: boolean) => Promise<void>;
   remove: (name: string) => Promise<void>;
-  add: (preview: string) => Promise<StudioSkill>;
+  add: (preview: string) => Promise<void>;
 }

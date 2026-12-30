@@ -12,29 +12,27 @@ import type { StudioSkillPreviewViewProps } from "./types/studio-skill-props";
 const SHORT_COMMIT = 7;
 
 export function StudioSkillPreviewView({ preview }: StudioSkillPreviewViewProps) {
-  const { id, name, url, commit, license, files } = preview;
+  const { id, name, url, commit, license, files, skipped, installed, changes } = preview;
   const { add, back } = useStudioSkills.getState();
   const [adding, setAdding] = useState(false);
-  const updates = files.some((file) => file.before !== null);
-  const changed = updates ? files.filter((file) => file.before !== file.text) : files;
+  const shown = installed ? changes : files.map(({ path, text }) => ({ path, kind: "new" as const, before: null, after: text }));
   const save = async () => {
     setAdding(true);
     try {
       await add(id);
-      toast.success(updates ? `„${name}“ ist aktualisiert.` : `„${name}“ ist dabei. Mit / benutzt du ihn.`);
-      back();
+      toast.success(installed ? `„${name}“ ist aktualisiert.` : `„${name}“ ist dabei. Mit / benutzt du ihn.`);
     } catch (cause) { toast.error(errorMessage(cause, "Der Skill konnte nicht hinzugefügt werden.")); setAdding(false); }
   };
   return <>
     <dl className="studio-skill-facts">
       <div><dt>Quelle</dt><dd title={url}>{sourceName(url)}{commit && <code>{commit.slice(0, SHORT_COMMIT)}</code>}</dd></div>
-      <div><dt>Lizenz</dt><dd data-missing={license === null || undefined}>{license ?? "Keine angegeben. Nutzung nur, wenn du sie erlaubt bekommst."}</dd></div>
-      <div><dt>{updates ? "Geändert" : "Dateien"}</dt><dd>{changed.length === files.length ? files.length : `${changed.length} von ${files.length}`}</dd></div>
+      <div><dt>Lizenz</dt><dd data-missing={license === null || undefined}>{license ?? "Keine angegeben. Frag im Zweifel den Autor."}</dd></div>
+      <div><dt>{installed ? "Geändert" : "Dateien"}</dt><dd>{installed ? `${changes.length} von ${files.length}` : files.length}{skipped.length > 0 && <span title={skipped.join("\n")}> · {skipped.length} ausgelassen, kein Text</span>}</dd></div>
     </dl>
-    <div className="studio-skill-files" tabIndex={0} role="region" aria-label="Vollständiger Text">{changed.map((file) => <StudioSkillFile key={file.path} file={file} />)}</div>
+    <div className="studio-skill-files" tabIndex={0} role="region" aria-label={installed ? "Unterschiede" : "Vollständiger Text"}>{shown.map((change) => <StudioSkillFile key={change.path} change={change} marked={installed} />)}</div>
     <footer>
       <Button size="sm" variant="ghost" onClick={back}><ArrowLeft aria-hidden="true" />Zurück</Button>
-      <Button size="sm" disabled={adding} onClick={() => void save()}>{adding && <Spinner aria-hidden="true" />}{updates ? "Aktualisieren" : "Hinzufügen"}</Button>
+      <Button size="sm" disabled={adding} onClick={() => void save()}>{adding && <Spinner aria-hidden="true" />}{installed ? "Aktualisieren" : "Hinzufügen"}</Button>
     </footer>
   </>;
 }

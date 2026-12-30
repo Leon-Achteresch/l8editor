@@ -1,5 +1,5 @@
 import { open } from "@tauri-apps/plugin-dialog";
-import { FolderOpen, Search } from "lucide-react";
+import { FolderOpen } from "lucide-react";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { IconButton } from "@/components/interaction/IconButton";
@@ -8,29 +8,21 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { AiChatNotice } from "@/features/ai-chat/AiChatNotice";
 import { errorMessage } from "@/lib/error-message";
+import { foldCommandText } from "@/lib/fold-command-text";
 import { toast } from "@/lib/toast";
-import { searchStudioSkills } from "./lib/skill-client";
 import { isSkillLink, skillLink } from "./lib/skill-source";
 import { useStudioSkills } from "./lib/skills-store";
-import { StudioFoundSkills } from "./StudioFoundSkills";
 import { StudioSkillItem } from "./StudioSkillItem";
-import type { StudioFoundSkill } from "./types/studio-skill";
 
 export function StudioSkillList() {
   const { skills, status, error, busy, load, look } = useStudioSkills();
   const [text, setText] = useState("");
-  const [found, setFound] = useState<StudioFoundSkill[] | null>(null);
-  const [searching, setSearching] = useState(false);
-  const wanted = text.trim();
-  const link = isSkillLink(wanted);
-  const submit = async (event: FormEvent) => {
+  const link = isSkillLink(text);
+  const words = foldCommandText(link ? "" : text.trim());
+  const shown = skills.filter(({ name, description }) => foldCommandText(`${name} ${description}`).includes(words));
+  const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!wanted) return;
-    if (link) { await look(skillLink(wanted)); return; }
-    setSearching(true);
-    try { setFound(await searchStudioSkills(wanted)); }
-    catch (cause) { setFound(null); toast.error(errorMessage(cause, "Die Suche ging nicht. Füg stattdessen einen Link ein.")); }
-    finally { setSearching(false); }
+    if (link) void look(skillLink(text));
   };
   const chooseFolder = async () => {
     try {
@@ -39,17 +31,16 @@ export function StudioSkillList() {
     } catch (cause) { toast.error(errorMessage(cause, "Die Ordnerauswahl ließ sich nicht öffnen.")); }
   };
   return <>
-    <form className="studio-skill-search" onSubmit={(event) => void submit(event)}>
-      <Input aria-label="Skill suchen oder Link einfügen" placeholder="Suchwort oder Link von GitHub oder skills.sh" value={text} onChange={(event) => { setText(event.target.value); setFound(null); }} />
-      <Button type="submit" size="sm" disabled={!wanted || busy || searching}>{busy || searching ? <Spinner aria-hidden="true" /> : <Search aria-hidden="true" />}{link ? "Ansehen" : "Suchen"}</Button>
+    <form className="studio-skill-search" onSubmit={submit}>
+      <Input aria-label="Skills durchsuchen oder Link einfügen" placeholder="Suchen oder Link von GitHub oder skills.sh einfügen" value={text} onChange={(event) => setText(event.target.value)} />
+      {(link || busy) && <Button type="submit" size="sm" disabled={busy}>{busy && <Spinner aria-hidden="true" />}Ansehen</Button>}
       <IconButton size="icon-sm" variant="outline" icon={<FolderOpen size={14} />} title="Eigener Ordner" tooltip="Ordner mit einer SKILL.md hinzufügen" disabled={busy} onClick={() => void chooseFolder()} />
     </form>
     <div className="studio-skill-list">
-      {found && <StudioFoundSkills found={found} />}
       {status === "loading" && <p className="studio-remark"><Spinner aria-hidden="true" />Skills werden geladen …</p>}
       {status === "failed" && error && <AiChatNotice message={error} onAction={() => void load()} />}
-      {skills.length > 0 && <section aria-label="Hinzugefügt">{found && <h3>Hinzugefügt</h3>}<ul>{skills.map((skill) => <StudioSkillItem key={skill.name} skill={skill} />)}</ul></section>}
-      {status === "ready" && !skills.length && !found && <p className="studio-skill-none">Noch keine Skills. Such nach einem Thema wie „motion design“ oder füg einen Link ein. Erst dann baut l8editor eine Verbindung auf.</p>}
+      <ul aria-label="Hinzugefügt">{shown.map((skill) => <StudioSkillItem key={skill.name} skill={skill} />)}</ul>
+      {status === "ready" && !shown.length && <p className="studio-skill-none">{skills.length ? "Kein Skill passt dazu." : "Noch keine Skills. Such dir im Browser auf skills.sh oder GitHub einen aus und füg seinen Link oben ein. Vor dem Hinzufügen siehst du den ganzen Text."}</p>}
     </div>
   </>;
 }
