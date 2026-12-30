@@ -23,7 +23,7 @@ bearbeitet werden soll. Code-Szenen sind für Bilder da, die nach Agentur ausseh
 
 | Feld | Bedeutung |
 | --- | --- |
-| `action` | `preview` (ansehen, nichts am Projekt ändern), `render` (fertig rechnen und einsetzen), `read` (Code und Einstellungen lesen) |
+| `action` | `guide` (Anleitung zum Baukasten, mit `example` ein vollständiges Beispiel: `titel`, `app`, `produkt`, `daten`, `logo`), `preview` (ansehen, nichts am Projekt ändern), `render` (fertig rechnen und einsetzen), `read` (Code und Einstellungen lesen) |
 | `scene` | Name der Szene, eindeutig im Projekt |
 | `code` | vollständiger Code, beim ersten Mal Pflicht |
 | `edits` | `[{find, replace}]` auf den letzten Stand; jedes `find` muss genau einmal vorkommen |
@@ -37,7 +37,7 @@ bearbeitet werden soll. Code-Szenen sind für Bilder da, die nach Agentur ausseh
 | `start` | nur `render`: Sekunde in der Komposition; fehlt sie bei einer schon eingesetzten Szene, bleiben alle Ebenen, wo sie sind |
 | `quality` | nur `render`: `schnell` oder `fein` (Vorgabe) |
 
-`preview` und `read` sind lesend und im Plan-Modus erlaubt. `render` ändert das Projekt in einem
+`guide`, `preview` und `read` sind lesend und im Plan-Modus erlaubt. `render` ändert das Projekt in einem
 Rückgängig-Schritt. Fehler im Szenencode kommen mit Meldung und Zeile im Code der KI zurück,
 Ausgaben von `console.log` und `console.warn` bis 20 Zeilen.
 
@@ -98,7 +98,8 @@ export default async function scene({ THREE, stage, kit, motion, media, width, h
 Regeln: `t` in Sekunden. Gleiche Zeit ergibt gleiches Bild: `Math.random` und die Uhr sind durch
 feste Werte ersetzt. Die Funktion darf für beliebige Zeiten in beliebiger Reihenfolge aufgerufen
 werden, auch mehrmals je Bild (Bewegungsunschärfe). Namen und Vorgaben des Baukastens stehen in
-`src-tauri/src/studio/stage/guide.md`; diese Datei bekommt die KI zu lesen.
+`src-tauri/src/studio/stage/guide.md`; diese Datei liefert `guide`. Die Beispiele liegen als
+`src-tauri/src/studio/stage/examples/<name>.js` daneben und laufen im Test der Laufzeit mit.
 
 ## Bildqualität
 
