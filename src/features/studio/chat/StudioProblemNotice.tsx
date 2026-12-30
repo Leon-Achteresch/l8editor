@@ -2,7 +2,7 @@ import { CircleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { activeThread } from "../lib/studio-active";
 import { asksBeforeSharing } from "../lib/studio-local-talk";
-import { useStudioChat } from "./lib/studio-pane";
+import { useStudioChat } from "./hooks/use-studio-chat";
 import type { StudioProblemKind } from "../types/studio-problem";
 import { useMissingProject } from "./hooks/use-missing-project";
 import type { StudioProblemNoticeProps } from "./types/studio-chat-props";

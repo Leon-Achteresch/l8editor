@@ -2,7 +2,7 @@ import { useId } from "react";
 import type { KeyboardEvent } from "react";
 import { MotionTextarea } from "@/components/interaction/MotionTextarea";
 import { useStudioStore } from "../lib/studio-store";
-import { useStudioChat } from "./lib/studio-pane";
+import { useStudioChat } from "./hooks/use-studio-chat";
 import { runOf } from "../lib/studio-runs";
 import { useAutoGrow } from "./hooks/use-auto-grow";
 import { useComposerMenu } from "./hooks/use-composer-menu";

@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { useStudioChat } from "../lib/studio-pane";
+import { useStudioChat } from "./use-studio-chat";
 import type { StudioProblemKind } from "../../types/studio-problem";
 import type { StudioRun } from "../../types/studio-run";
 import type { StudioThread } from "../../types/studio-thread";

@@ -2,7 +2,7 @@ import { Play } from "lucide-react";
 import { m } from "motion/react";
 import { Button } from "@/components/ui/button";
 import { useMotionFeedback } from "@/hooks/use-motion-feedback";
-import { useStudioChat } from "./lib/studio-pane";
+import { useStudioChat } from "./hooks/use-studio-chat";
 import { useQueueDrag } from "./hooks/use-queue-drag";
 import { runOf } from "../lib/studio-runs";
 import { StudioQueueRow } from "./StudioQueueRow";

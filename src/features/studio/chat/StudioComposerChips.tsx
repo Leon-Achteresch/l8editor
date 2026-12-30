@@ -1,7 +1,7 @@
 import { BookOpenText, Clapperboard, ImageIcon, Layers, MessageSquareText, Palette, Type } from "lucide-react";
 import { referenceLabel } from "@/features/ai-chat/reference/lib/reference-message";
 import { fileName } from "@/lib/file-name";
-import { useStudioChat } from "./lib/studio-pane";
+import { useStudioChat } from "./hooks/use-studio-chat";
 import { isFontFile } from "../lib/studio-fonts";
 import { fileKind, mediaIcon } from "./lib/media-icon";
 import { noteChip } from "./lib/note-label";

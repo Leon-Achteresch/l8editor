@@ -3,7 +3,7 @@ import { useReferenceVideo } from "@/features/ai-chat/reference/hooks/use-refere
 import { referenceText, sentSheet } from "@/features/ai-chat/reference/lib/reference-message";
 import type { ReferenceController } from "@/features/ai-chat/reference/types/reference-panel";
 import { draftKey } from "../../lib/studio-state";
-import { useStudioChat } from "../lib/studio-pane";
+import { useStudioChat } from "./use-studio-chat";
 
 export function useDraftReference(): ReferenceController {
   const reference = useReferenceVideo();

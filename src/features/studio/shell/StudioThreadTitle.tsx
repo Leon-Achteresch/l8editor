@@ -1,6 +1,6 @@
 import { useShallow } from "zustand/react/shallow";
 import { Button } from "@/components/ui/button";
-import { useStudioChat } from "../chat/lib/studio-pane";
+import { useStudioChat } from "../chat/hooks/use-studio-chat";
 import { threadHeading } from "./lib/thread-heading";
 import type { StudioThreadTitleProps } from "./types/studio-sidebar";
 

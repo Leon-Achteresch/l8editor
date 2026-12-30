@@ -4,7 +4,7 @@ import { threadCard } from "../lib/studio-card";
 import { endsConversation } from "../lib/studio-messages";
 import { projectIsBusy } from "../lib/studio-queue";
 import { runOf } from "../lib/studio-runs";
-import { useStudioChat } from "./lib/studio-pane";
+import { useStudioChat } from "./hooks/use-studio-chat";
 import type { StudioTalkProps } from "./types/studio-talk";
 import type { StudioTurnModel } from "./types/studio-turn-model";
 import { useCurrentVersion } from "./hooks/use-current-version";

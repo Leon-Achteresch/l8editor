@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent } from "react";
 import { useEditorVisible } from "@/editor/hooks/use-editor-visible";
 import { draftKey } from "../../lib/studio-state";
-import { useStudioChat, useStudioPane } from "../../chat/lib/studio-pane";
+import { useStudioChat, useStudioPane } from "../../chat/hooks/use-studio-chat";
 import { leaveVoice } from "../lib/voice-session";
 import { useVoiceStore } from "../lib/voice-store";
 import type { VoiceComposerOptions } from "../types/voice-props";

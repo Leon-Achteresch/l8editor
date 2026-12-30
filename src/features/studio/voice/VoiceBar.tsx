@@ -4,7 +4,7 @@ import { X } from "lucide-react";
 import { IconButton } from "@/components/interaction/IconButton";
 import { Spinner } from "@/components/ui/spinner";
 import { StudioSpeechModel } from "../chat/StudioSpeechModel";
-import { useStudioChat } from "../chat/lib/studio-pane";
+import { useStudioChat } from "../chat/hooks/use-studio-chat";
 import { cancelVoice, finishVoice, recogniseAgain } from "./lib/voice-session";
 import { useVoiceStore } from "./lib/voice-store";
 import { VoiceListening } from "./VoiceListening";

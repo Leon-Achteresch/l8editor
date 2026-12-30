@@ -3,7 +3,7 @@ import { useEditorVisible } from "@/editor/hooks/use-editor-visible";
 import { useProjectStore } from "@/stores/project-store";
 import { currentStudioVersion } from "../../lib/studio-client";
 import { samePath } from "../../lib/studio-lists";
-import { useStudioChat } from "../lib/studio-pane";
+import { useStudioChat } from "./use-studio-chat";
 import type { StudioThread } from "../../types/studio-thread";
 import type { CheckedVersion, VersionStanding } from "../types/version-standing";
 

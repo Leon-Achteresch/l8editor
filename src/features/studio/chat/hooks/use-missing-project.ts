@@ -4,7 +4,7 @@ import { errorMessage } from "@/lib/error-message";
 import { toast } from "@/lib/toast";
 import { activeThread } from "../../lib/studio-active";
 import { useStudioStore } from "../../lib/studio-store";
-import { useStudioChat } from "../lib/studio-pane";
+import { useStudioChat } from "./use-studio-chat";
 
 export function useMissingProject() {
   const moveProject = useStudioChat((state) => state.moveProject);

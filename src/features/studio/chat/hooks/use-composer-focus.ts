@@ -1,6 +1,6 @@
 import { useLayoutEffect } from "react";
 import type { RefObject } from "react";
-import { useStudioChat, useStudioPane } from "../lib/studio-pane";
+import { useStudioChat, useStudioPane } from "./use-studio-chat";
 import { focusIsLost } from "../lib/focus-is-lost";
 
 export function useComposerFocus(input: RefObject<HTMLTextAreaElement | null>) {

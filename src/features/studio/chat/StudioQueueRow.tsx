@@ -2,7 +2,7 @@ import { CornerDownLeft, GripVertical, Pencil, Trash2 } from "lucide-react";
 import type { KeyboardEvent } from "react";
 import { IconButton } from "@/components/interaction/IconButton";
 import { fileName } from "@/lib/file-name";
-import { useStudioChat } from "./lib/studio-pane";
+import { useStudioChat } from "./hooks/use-studio-chat";
 import type { StudioQueueRowProps } from "./types/studio-chat-props";
 
 const KINDS = { message: null, answer: "Deine Antwort", continue: "Weitermachen" };

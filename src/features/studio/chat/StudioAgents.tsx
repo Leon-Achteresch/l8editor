@@ -3,7 +3,7 @@ import { useShallow } from "zustand/react/shallow";
 import { useMotionFeedback } from "@/hooks/use-motion-feedback";
 import { childrenOf } from "../lib/studio-lists";
 import { agentTasks } from "./lib/agent-tasks";
-import { useStudioChat } from "./lib/studio-pane";
+import { useStudioChat } from "./hooks/use-studio-chat";
 import { StudioAgentRow } from "./StudioAgentRow";
 import type { StudioAgentsProps } from "./types/studio-chat-props";
 import "./studio-agents.css";

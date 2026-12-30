@@ -1,5 +1,5 @@
 import { CHAT_CARDS } from "@/features/ai-chat/lib/chat-cards";
-import { useStudioChat } from "./lib/studio-pane";
+import { useStudioChat } from "./hooks/use-studio-chat";
 import { focusComposer } from "./lib/focus-composer";
 import { ASK_USER_TOOL } from "../lib/studio-tools";
 import { StudioQuestionCard } from "./StudioQuestionCard";

@@ -1,6 +1,6 @@
 import { StudioNotice } from "../chat/StudioNotice";
 import { draftKey } from "../lib/studio-state";
-import { useStudioChat } from "../chat/lib/studio-pane";
+import { useStudioChat } from "../chat/hooks/use-studio-chat";
 import { cancelVoice, recogniseAgain, startVoice } from "./lib/voice-session";
 import { useVoiceStore } from "./lib/voice-store";
 

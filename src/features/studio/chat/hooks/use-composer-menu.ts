@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { KeyboardEvent, RefObject } from "react";
 import { useStudioStore } from "../../lib/studio-store";
-import { useStudioChat } from "../lib/studio-pane";
+import { useStudioChat } from "./use-studio-chat";
 import { useStudioStyles } from "../../lib/studio-styles-store";
 import { useStudioSkills } from "../../skills/lib/skills-store";
 import { composerToken, withoutToken } from "../lib/composer-token";

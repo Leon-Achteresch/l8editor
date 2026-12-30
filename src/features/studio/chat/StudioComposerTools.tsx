@@ -1,7 +1,7 @@
 import { ArrowUp, BookOpenText, Clapperboard, ListChecks, ListPlus, Palette, Paperclip, Square } from "lucide-react";
 import { IconButton } from "@/components/interaction/IconButton";
 import { Button } from "@/components/ui/button";
-import { useStudioChat } from "./lib/studio-pane";
+import { useStudioChat } from "./hooks/use-studio-chat";
 import { activeThread } from "../lib/studio-active";
 import { projectIsBusy } from "../lib/studio-queue";
 import { runOf } from "../lib/studio-runs";

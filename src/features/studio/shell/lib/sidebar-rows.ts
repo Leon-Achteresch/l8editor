@@ -8,12 +8,6 @@ const PINNED = "Angeheftet";
 const PROJECTS = "Projekte";
 const FOUND = "In Nachrichten";
 
-interface RowPlace {
-  parent: string | null;
-  project: StudioProject | null;
-  level: number;
-}
-
 export function projectKey(project: Pick<StudioProject, "path">) {
   return `project:${project.path ?? ""}`;
 }
@@ -36,7 +30,7 @@ export function sidebarRows(projects: StudioProject[], { query, closed, archiveO
     return chats(project).filter((thread) => thread.archived === archived && (whole || matches(thread.title) || agentsOf(thread.id).some((agent) => matches(agent.title))));
   }
 
-  function rowsOf(threads: StudioThreadMeta[], place: (thread: StudioThreadMeta) => RowPlace): ThreadRow[] {
+  function rowsOf(threads: StudioThreadMeta[], place: (thread: StudioThreadMeta) => Pick<ThreadRow, "parent" | "project" | "level">): ThreadRow[] {
     return threads.flatMap((thread, index) => {
       const helpers = agentsOf(thread.id);
       const open = helpers.length > 0 && (Boolean(words) || unfolded(thread.id));

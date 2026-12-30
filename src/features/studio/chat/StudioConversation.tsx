@@ -9,7 +9,7 @@ import { useComposerFocus } from "./hooks/use-composer-focus";
 import { useKeptFocus } from "./hooks/use-kept-focus";
 import { useThreadTasks } from "./hooks/use-thread-tasks";
 import { startedText } from "./lib/starting-points";
-import { useStudioChat, useStudioPane } from "./lib/studio-pane";
+import { useStudioChat, useStudioPane } from "./hooks/use-studio-chat";
 import { typeOver } from "./lib/type-over";
 import { StudioApprovalCard } from "./StudioApprovalCard";
 import { StudioComposer } from "./StudioComposer";

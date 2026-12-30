@@ -1,7 +1,7 @@
 import { Bookmark, BookOpenText, Layers, ListChecks, Palette, Settings2, SquarePen, Upload } from "lucide-react";
 import { foldCommandText } from "@/lib/fold-command-text";
 import { useStudioStore } from "../../lib/studio-store";
-import { useStudioChat } from "../lib/studio-pane";
+import { useStudioChat } from "./use-studio-chat";
 import { useStudioStyles } from "../../lib/studio-styles-store";
 import { mediaIcon } from "../lib/media-icon";
 import { withStyle } from "../lib/toggled-style";
