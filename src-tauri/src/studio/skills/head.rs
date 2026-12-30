@@ -14,7 +14,7 @@ fn unquoted(value: &str) -> String {
     inner('\'').map_or_else(|| value.split(" #").next().unwrap_or_default().trim().to_string(), |text| text.replace("''", "'"))
 }
 
-fn visible(text: &str) -> String {
+pub fn visible(text: &str) -> String {
     let plain: String = text.chars().map(|letter| if letter.is_control() || crate::studio::names::is_invisible(letter) { ' ' } else { letter }).collect();
     plain.split_whitespace().collect::<Vec<_>>().join(" ")
 }

@@ -1,4 +1,5 @@
 pub mod commands;
+mod find;
 mod folder;
 mod github;
 mod head;
@@ -8,12 +9,14 @@ pub mod store;
 pub mod tool;
 
 use super::files::new_id;
-use github::{Choice, Found, Hosts};
+use find::Online;
+use github::{Choice, Found, GitHub};
 use package::{File, Package};
 use serde::Serialize;
 use source::Source;
 use std::path::Path;
 use std::sync::{Mutex, PoisonError};
+use std::time::Instant;
 use store::{Notes, Skill};
 
 const MOST_PREVIEWS: usize = 8;
@@ -53,6 +56,7 @@ pub struct Preview {
 pub struct Looked {
     pub skill: Option<Preview>,
     pub choices: Vec<Choice>,
+    pub more: usize,
 }
 
 struct Offer {
@@ -63,7 +67,8 @@ struct Offer {
 
 #[derive(Default)]
 pub struct Shelf {
-    hosts: Hosts,
+    github: GitHub,
+    found: Mutex<Vec<(String, Instant, Online)>>,
     offers: Mutex<Vec<Offer>>,
 }
 
@@ -86,7 +91,7 @@ fn changes(before: &[File], after: &[File]) -> Vec<Change> {
 }
 
 impl Shelf {
-    async fn load(&self, link: &str) -> Result<Result<(Package, Notes, Vec<String>), Vec<Choice>>, String> {
+    async fn load(&self, link: &str, is_update: bool) -> Result<Result<(Package, Notes, Vec<String>), (Vec<Choice>, usize)>, String> {
         match source::read(link)? {
             Source::Local(place) => {
                 let url = place.to_string_lossy().into_owned();
@@ -95,8 +100,8 @@ impl Shelf {
                 let license = package.head.license.clone();
                 Ok(Ok((package, Notes { url, license, ..Notes::default() }, walked.skipped)))
             }
-            Source::Remote { owner, repo, reference, wanted } => match github::load(&self.hosts, (&owner, &repo), reference.as_deref(), &wanted).await? {
-                Found::Choices(choices) => Ok(Err(choices)),
+            Source::Remote { owner, repo, reference, wanted } => match self.github.load((&owner, &repo), reference.as_deref(), &wanted, is_update).await? {
+                Found::Choices(choices, more) => Ok(Err((choices, more))),
                 Found::Skill(loaded) => {
                     let package = Package::new(loaded.files)?;
                     let license = package.head.license.clone().or(loaded.license);
@@ -128,15 +133,15 @@ impl Shelf {
     }
 
     pub async fn preview(&self, studio: &Path, link: &str) -> Result<Looked, String> {
-        match self.load(link).await? {
-            Ok((package, notes, skipped)) => Ok(Looked { skill: Some(self.offer(studio, package, notes, skipped)?), choices: Vec::new() }),
-            Err(choices) => Ok(Looked { skill: None, choices }),
+        match self.load(link, false).await? {
+            Ok((package, notes, skipped)) => Ok(Looked { skill: Some(self.offer(studio, package, notes, skipped)?), ..Looked::default() }),
+            Err((choices, more)) => Ok(Looked { skill: None, choices, more }),
         }
     }
 
     pub async fn update(&self, studio: &Path, name: &str) -> Result<Preview, String> {
         let known = store::of(studio, name)?;
-        let Ok((mut package, notes, skipped)) = self.load(&known.notes.url).await? else { return Err(store::GONE.into()) };
+        let Ok((mut package, notes, skipped)) = self.load(&known.notes.url, true).await? else { return Err(store::GONE.into()) };
         package.name = known.name;
         self.offer(studio, package, notes, skipped)
     }

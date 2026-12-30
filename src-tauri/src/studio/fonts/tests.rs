@@ -1,4 +1,5 @@
 use super::*;
+use crate::studio::consent::{self, Topic};
 use crate::ai::agent::ToolHost;
 use crate::ai::test_server::{Page, serve_pages};
 use crate::studio::lab::Lab;
@@ -100,7 +101,7 @@ fn google_fonts_ask_once_and_leave_the_license_beside_the_font() {
     assert!(lab.tool("font", json!({"add": "Teuer"})).unwrap_err().contains("freie Lizenz"));
     assert!(lab.tool("font", json!({"add": "Prüfe"})).unwrap_err().contains("fremden Adresse"));
     assert!(lab.tool("font", json!({"add": "Fehlt"})).unwrap_err().contains("gibt es bei Google Fonts nicht"));
-    consent::set(&lab.root(), false).unwrap();
+    consent::set(&lab.root(), Topic::GoogleFonts, false).unwrap();
     lab.approve = Some(false);
     assert!(lab.tool("font", json!({"search": "serif"})).is_err(), "taking the consent back works at once");
 }
@@ -108,7 +109,7 @@ fn google_fonts_ask_once_and_leave_the_license_beside_the_font() {
 #[test]
 fn a_font_without_a_free_license_or_without_net_is_not_loaded() {
     let lab = lab(site("All rights reserved", Arc::default()));
-    consent::set(&lab.root(), true).unwrap();
+    consent::set(&lab.root(), Topic::GoogleFonts, true).unwrap();
     assert!(lab.tool("font", json!({"add": "Zuerst"})).unwrap_err().contains("freie Lizenz"));
     assert!(!lab.videos.path().join("Schriften").exists());
     let mut offline = lab;
@@ -159,7 +160,7 @@ fn a_web_font_becomes_a_normal_one() {
 #[ignore = "fragt Google Fonts wirklich"]
 fn the_real_google_fonts_answers_as_expected() {
     let lab = lab(Google::default());
-    consent::set(&lab.root(), true).unwrap();
+    consent::set(&lab.root(), Topic::GoogleFonts, true).unwrap();
     for (family, weights) in [("Fraunces", json!([400, 700])), ("Roboto", json!([])), ("Pacifico", json!([])), ("Noto Sans JP", json!([700]))] {
         println!("{}", lab.tool("font", json!({"add": family, "weights": weights})).unwrap().text);
     }

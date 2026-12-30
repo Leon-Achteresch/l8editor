@@ -1,7 +1,9 @@
+use super::find::Online;
 use super::store::{self, Skill};
 use super::{Looked, Preview};
 use crate::studio::Studio;
 use crate::studio::commands::{root, work};
+use crate::studio::consent::{self, Consents, Topic};
 use serde::Serialize;
 use tauri::{AppHandle, State};
 
@@ -25,6 +27,21 @@ pub async fn studio_skill_search(app: AppHandle, studio: State<'_, Studio>, text
     let fits = move |skill: &Skill| format!("{} {}", skill.name, skill.description).to_lowercase().contains(wanted.trim());
     let skills = work(&app, &studio, KEY, move |root| Ok(store::all(root).into_iter().filter(fits).collect())).await?;
     Ok(Search { skills, page: PAGE })
+}
+
+#[tauri::command]
+pub async fn studio_skill_find(studio: State<'_, Studio>, text: String) -> Result<Online, String> {
+    studio.skills.find(&text).await
+}
+
+#[tauri::command]
+pub async fn studio_skill_consent(app: AppHandle, studio: State<'_, Studio>) -> Result<Consents, String> {
+    work(&app, &studio, consent::KEY, |root| Ok(consent::read(root))).await
+}
+
+#[tauri::command]
+pub async fn studio_skill_consent_set(app: AppHandle, studio: State<'_, Studio>, github_skills: bool) -> Result<Consents, String> {
+    work(&app, &studio, consent::KEY, move |root| consent::set(root, Topic::GithubSkills, github_skills)).await
 }
 
 #[tauri::command]

@@ -1,5 +1,6 @@
 use super::file::{self, Added};
-use super::{Studio, consent, show};
+use super::{Studio, show};
+use crate::studio::consent::{self, Topic};
 use crate::studio::host::StudioHost;
 use crate::studio::tools::FONT;
 use crate::studio::tools::input::{flag, list, text};
@@ -11,17 +12,7 @@ const REFUSED: &str = "Nicht geladen: Der Nutzer möchte keine Schriften von Goo
 const INTERRUPTED: &str = "Der Auftrag wurde unterbrochen.";
 
 async fn may_load(host: &StudioHost<'_>, input: &Value) -> Result<(), String> {
-    if consent::read(&host.root).google_fonts {
-        return Ok(());
-    }
-    if host.memory.fonts_refused() {
-        return Err(REFUSED.into());
-    }
-    if let Err(error) = host.ask_first(FONT, input).await {
-        host.memory.refuse_fonts();
-        return Err(if error == crate::ai::agent::DECLINED { REFUSED.into() } else { error });
-    }
-    consent::set(&host.root, true).map(drop)
+    if consent::given(host, Topic::GoogleFonts, FONT, input).await? { Ok(()) } else { Err(REFUSED.into()) }
 }
 
 fn told(added: &[Added]) -> String {
