@@ -166,6 +166,22 @@ Antwort: ein Bild mit Koordinatenraster und nummerierten Rahmen, dazu eine Tabel
 - Echte Videos und Bilder: Gesichter und Hauptmotiv als Rahmen, freie ruhige Flächen für Schrift,
   mit `track` die gelöste Kamera samt Boden.
 
+Die Tabelle nennt je Objekt eine Zeile, vorn nach hinten, höchstens etwa 40. Darunter stehen drei Zeilen: was
+störend überlappt, was angeschnitten ist, wo Platz für Schrift ist (F1 bis F3, mit Helligkeit und passender
+Schriftfarbe). Füllt eine verschachtelte Komposition das Bild, stehen ihre Ebenen einzeln da. Bei mehreren
+Zeitpunkten behält jedes Objekt seine Nummer und bekommt Richtung und Tempo. Gemessen wird an gerenderten Pixeln,
+das Werkzeug ändert weder Projekt noch Auswahl noch Zeitmarke.
+
+Gesichter findet nur das Gesichtsmodell, das der Nutzer in den Einstellungen laden kann. Fehlt es, sagt die Antwort
+das und nennt weiter das nach Farbe geschätzte Hauptmotiv. `space` lädt nie etwas herunter.
+
+`track` löst höchstens 20 s am Stück. `times` grenzt den Bereich ein. Die Antwort nennt Güte, Weg, Blickwinkel und
+feste Punkte, das Bild zeigt den gefundenen Boden als Netz. `space::solved_track(session, item, from, fps, frames)`
+liefert einen Auftrag, der außerhalb der Engine läuft und `StageCameraTrack` zurückgibt: rechtshändig, y oben, Blick
+entlang −z, `fov` senkrecht in Grad für das ganze Bild des Videos, Quaternion x, y, z, w. Der Boden ist y = 0, der
+Ursprung liegt dort, wo die Kamera zuerst hinsieht, 10 Einheiten entfernt. Steht die Kamera still oder schwenkt sie
+nur, gibt es keinen Boden. Gelöste Kameras bleiben bis zum Beenden der App gemerkt.
+
 `preview` von `code_scene` liefert dieselbe Tabelle für seine Bilder gleich mit. Ein gelöstes Video kann eine
 Code-Szene als Kamera übernehmen: `camera: {item, from}` an `code_scene`, dazu `transparent`. Dann steht ein
 3D-Objekt fest im gefilmten Raum. In der Szene liefert `stage.camera.follow()` diese Kamera, `kit.shadowCatcher()`

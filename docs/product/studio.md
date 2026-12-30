@@ -101,11 +101,12 @@ Zusätzlich zu den Werkzeugen des KI-Chats, aber ohne dessen Karten `draft_issue
 | Werkzeug | Zweck |
 | --- | --- |
 | `look` | mehrere Bilder einer Komposition oder eines Mediums mit Zeiten auf einem Bogen |
+| `space` | misst, was wo steht: Kästen, Reihenfolge, Verdeckung, freie Flächen, Lage im Raum, gelöste Kamera (siehe `code-scenes.md`) |
 | `transcript` | Sprache eines Mediums oder der Komposition mit Wortzeiten, lokal erkannt |
 | `rough_cut` | Schnittliste aus Quellbereichen in einem Schritt auf die Timeline legen |
 | `captions` | Untertitel Wort für Wort aus der Sprache der Komposition |
 | `add_graphic` | SVG als bearbeitbare Formebenen einfügen |
-| `check_video` | prüft Text außerhalb des sicheren Bereichs, zu kurze Lesezeit, leere oder schwarze Stellen, Pegel, Lücken |
+| `check_video` | prüft Text außerhalb des sicheren Bereichs oder hinter anderen Ebenen, zu kurze Lesezeit, leere oder schwarze Stellen, Pegel, Lücken |
 | `export_video` | MP4 in den Ordner `Export` neben dem Projekt schreiben |
 | `save_style` | aktuellen Look als Stil speichern |
 | `code_scene` | Einstellung als Code ansehen, rechnen und als Video einsetzen, siehe [code-scenes.md](code-scenes.md) |
@@ -118,7 +119,7 @@ Form, die das Gespräch liest (`src/features/studio/lib/studio-tool-schemas.ts`)
 | --- | --- |
 | `tasks` | Eingabe `{tasks: [{title, state: "open" \| "active" \| "done"}]}`, immer die ganze Liste; ein neuer Aufruf ersetzt sie. Beim ersten Mal zusätzlich `name`, der Kurzname des Videos (2 bis 60 Zeichen, sonst übergehen) |
 | `ask_user` | Eingabe `{questions: [{question, options: string[], multiple?: boolean}]}`, höchstens drei; das Ergebnis ist je Frage eine Zeile „Frage: Antwort“ |
-| `look` | Ergebnis als Text plus `image` (PNG in Base64) |
+| `look`, `space` | Ergebnis als Text plus `image` (PNG in Base64) |
 | `export_video` | Ergebnis `{path, width?, height?, seconds?, bytes?}` |
 | `save_style` | Ergebnis `{id, name}` |
 | `transcript`, `captions` | fehlt das Sprachmodell, enthält die Fehlermeldung das Wort „Sprachmodell“. Danach führt die KI in dieser Antwort nichts mehr aus; laden lässt es nur der Knopf der Oberfläche, nie die KI |
