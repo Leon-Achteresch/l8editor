@@ -3,6 +3,13 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Parent {
+    pub thread: String,
+    pub call: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ThreadMeta {
     pub id: String,
@@ -12,6 +19,7 @@ pub struct ThreadMeta {
     pub updated_at: u64,
     pub archived: bool,
     pub unread: bool,
+    pub parent: Option<Parent>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -68,7 +76,7 @@ pub struct ThreadPatch {
     pub project: Option<Option<String>>,
 }
 
-fn given<'de, D: Deserializer<'de>>(value: D) -> Result<Option<Option<String>>, D::Error> {
+pub fn given<'de, D: Deserializer<'de>>(value: D) -> Result<Option<Option<String>>, D::Error> {
     Option::deserialize(value).map(Some)
 }
 

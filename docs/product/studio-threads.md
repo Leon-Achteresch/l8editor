@@ -50,6 +50,22 @@ Die KI bekommt die Ergebnisse, sobald alle fertig sind.
   denselben Rechten; neue Entwürfe stehen dem Haupt-Chat zur Verfügung.
 - Wann: mehrere unabhängige Szenen, Varianten zur Auswahl, Recherche in viel Material. Nicht für kleine Änderungen.
 
+Formen, die Rust liefert:
+
+- `StudioThreadMeta.parent`: `{thread, call} | null`. Rust setzt es und behält es beim Speichern; daran hängen die Rechte.
+- `delegate`, Eingabe: `media` sind Nummern aus dem Studio-Kontext, `example` ist der Name einer Code-Szene oder eines
+  Beispiels aus `guide`. Ergebnis: `{results: [{child, title, state: "done"|"failed"|"stopped", text, scenes, renamed?,
+  seconds, error?}]}`. Gibt es einen Szenennamen schon, bekommt die neue Szene eine Nummer, `renamed` sagt es.
+- `studio:child.event` ist ein Turn-Ereignis (`text`, `message`, `result`, `progress`) oder `{type: "started"}` oder
+  `{type: "ended", state, error, scenes, seconds}`.
+- Einzeln stoppen: `ai_cancel(<child>)`. Schreibt der Nutzer später im Chat eines Subagenten, läuft das wie jede
+  Nachricht über `ai_agent`; Rust erkennt am `parent`, dass nur Ansehen und Entwerfen geht.
+- Rust speichert den Chat eines Subagenten selbst: beim Start, nach jedem Werkzeugergebnis und am Ende.
+- `StudioTurn.recipient?: string | null` ist der Schlüssel des Empfängers wie in `answers[].recipient`. Rust schreibt ihn in
+  die Antworten der Subagenten. Fehlt er, gelten sie als privat.
+- Grenzen: 4 Aufgaben je Aufruf, 12 Subagenten je Antwort, 80 Aufrufe und 50 Minuten je Subagent. Modelle auf diesem
+  Gerät beantworten Anfragen nacheinander, damit keine wartende abbricht.
+
 ## 4. Skills aus dem Web
 
 Ein Skill ist ein Ordner mit `SKILL.md` (Kopf mit `name` und `description`) und Textdateien, wie bei Claude Code und

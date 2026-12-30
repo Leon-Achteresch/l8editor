@@ -34,7 +34,7 @@ fn every_field_the_interface_knows_survives() {
     let root = tempfile::tempdir().unwrap();
     let context = json!({"media": [{"item": 3, "name": "Clip.mp4", "kind": "video", "seconds": 4.5, "width": 1920, "height": 1080, "audio": true}], "notes": [{"id": "n", "comp": 1, "from": 1.25, "to": null, "x": 10.5, "y": null, "text": "Größer"}], "styles": [], "layers": []});
     let given = json!({
-        "id": "voll", "project": "C:/Videos/Film.ecproj", "title": "Titel", "createdAt": 1_767_000_000_000_u64, "updatedAt": 1_767_000_000_001_u64, "archived": true, "unread": true,
+        "id": "voll", "project": "C:/Videos/Film.ecproj", "title": "Titel", "createdAt": 1_767_000_000_000_u64, "updatedAt": 1_767_000_000_001_u64, "archived": true, "unread": true, "parent": {"thread": "haupt", "call": "ruf"},
         "transcript": {"messages": [{"role": "user", "content": [{"type": "text", "text": "Hallo"}]}], "pendingResults": [{"type": "tool_result", "tool_use_id": "t", "content": "ok"}], "local": true},
         "queue": [{"id": "q", "state": "planned", "text": "Weiter", "context": context, "images": [{"type": "image", "media_type": "image/png", "data": "AAAA"}], "files": ["D:/a.mp4"], "plan": false}],
         "versions": [],

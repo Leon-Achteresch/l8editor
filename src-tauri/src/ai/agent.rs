@@ -18,6 +18,7 @@ use crate::agent_wait::{self, Call};
 use crate::confirm::{Answer, CONFIRM_EVENT, CONFIRM_TIMEOUT, Confirmations};
 use crate::l8engine::Engine;
 use crate::studio::Studio;
+use crate::studio::crew::{CHILD_EVENT, ChildEvent, Crew};
 use crate::studio::host::StudioHost;
 use crate::studio::memory::Memory;
 use crate::studio::turn::StudioTurn;
@@ -43,6 +44,7 @@ const INTERRUPTED: &str = "Unterbrochen, bevor ein Ergebnis kam.";
 pub const MAX_PREVIEW_SIDE: u64 = 768;
 pub const IMAGES_PER_REQUEST: usize = 2;
 const PREVIEW_TOOL: &str = "render_preview";
+static DEVICE_MODEL: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ToolOutput {
@@ -74,6 +76,8 @@ pub trait ToolHost {
     fn check_card(&self, _name: &str, _input: &Value) -> impl Future<Output = Result<(), String>> + Send {
         async { Ok(()) }
     }
+
+    fn calling(&self, _id: &str) {}
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -139,6 +143,7 @@ pub async fn run_turn_by(
                 } else if last {
                     Err(STEP_LIMIT.to_string())
                 } else {
+                    host.calling(id);
                     call_by(rules, host, name, input).await
                 };
                 log.pending_results.push(result_block(id, result));
@@ -153,6 +158,7 @@ pub async fn run_turn_by(
         }
         let left = (rules.steps - step).min(rules.calls.saturating_sub(used));
         for (id, name, input) in &calls {
+            host.calling(id);
             let mut result = call_by(rules, host, name, input).await;
             if let (Some(warning), Ok(output)) = (rules.warning(left), &mut result) {
                 output.text.push_str(&warning);
@@ -245,7 +251,37 @@ pub struct ProviderModel(pub Endpoint);
 
 impl Model for ProviderModel {
     async fn respond(&mut self, request: &ChatRequest, on_event: impl FnMut(StreamEvent) + Send) -> Result<ChatResponse, String> {
+        let _turn = if self.0.on_this_device() { DEVICE_MODEL.acquire().await.ok() } else { None };
         chat(&self.0, request, on_event).await
+    }
+}
+
+#[derive(Clone)]
+pub enum Brain {
+    Cli(cli::Cli),
+    Api(Endpoint),
+}
+
+impl Brain {
+    pub async fn of(receiver: Receiver) -> Result<Self, String> {
+        match receiver {
+            Receiver::Cli(kind) => cli::Cli::installed(kind).await.map(Self::Cli),
+            Receiver::Api(endpoint) => Ok(Self::Api(endpoint)),
+        }
+    }
+
+    async fn for_studio(turn: &StudioTurn, receiver: Receiver) -> Result<Self, String> {
+        if receiver.address() != turn.address.as_deref() {
+            return Err(OTHER_PROVIDER.into());
+        }
+        Self::of(receiver).await
+    }
+
+    pub async fn answer(&self, rules: &Rules, host: &impl ToolHost, model: &str, history: &[Message], log: &mut TurnLog<'_>) -> Result<(), String> {
+        match self {
+            Self::Cli(program) => cli::run_turn_by(rules, program, host, model, history, log).await,
+            Self::Api(endpoint) => run_turn_by(rules, &mut ProviderModel(endpoint.clone()), host, model, history, log).await,
+        }
     }
 }
 
@@ -343,21 +379,7 @@ fn reply_output(reply: Reply) -> ToolOutput {
 }
 
 async fn answer(receiver: Receiver, host: &impl ToolHost, model: &str, history: &[Message], log: &mut TurnLog<'_>) -> Result<(), String> {
-    answer_by(&Rules::chat(history), receiver, host, model, history, log).await
-}
-
-async fn answer_studio(turn: &StudioTurn, receiver: Receiver, host: &impl ToolHost, model: &str, history: &[Message], log: &mut TurnLog<'_>) -> Result<(), String> {
-    if receiver.address() != turn.address.as_deref() {
-        return Err(OTHER_PROVIDER.into());
-    }
-    answer_by(&crate::studio::turn::rules(history, turn), receiver, host, model, history, log).await
-}
-
-async fn answer_by(rules: &Rules, receiver: Receiver, host: &impl ToolHost, model: &str, history: &[Message], log: &mut TurnLog<'_>) -> Result<(), String> {
-    match receiver {
-        Receiver::Cli(kind) => cli::run_turn_by(rules, &cli::Cli::installed(kind).await?, host, model, history, log).await,
-        Receiver::Api(endpoint) => run_turn_by(rules, &mut ProviderModel(endpoint), host, model, history, log).await,
-    }
+    Brain::of(receiver).await?.answer(&Rules::chat(history), host, model, history, log).await
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -391,6 +413,9 @@ pub async fn ai_agent(
     let emit = |event| {
         let _ = on_event.send(event);
     };
+    let tell = |event: ChildEvent| {
+        let _ = app.emit(CHILD_EVENT, event);
+    };
     let mut log = TurnLog::new(&emit);
     let memory = Memory::after(messages.len() as u64);
     let answered = async {
@@ -399,7 +424,9 @@ pub async fn ai_agent(
             None => answer(Receiver::of(profile).await?, &host, &model, &messages, &mut log).await,
             Some(turn) => {
                 let host = StudioHost::open(&tools, &folder, (&studio_files, &memory), turn, &emit).await?;
-                answer_studio(turn, Receiver::of(profile).await?, &host, &model, &messages, &mut log).await
+                let brain = Brain::for_studio(turn, Receiver::of(profile).await?).await?;
+                let crew = Crew::new(brain, &model, &requests, &tell);
+                crew.lead(host, &messages, &mut log).await
             }
         }
     };

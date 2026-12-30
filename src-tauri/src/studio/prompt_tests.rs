@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 const MAX_CHARS: usize = 18_500;
 
 fn turn(plan: bool, approval: Approval) -> StudioTurn {
-    StudioTurn { thread: "a".into(), approval, effort: None, plan, address: None }
+    StudioTurn { thread: "a".into(), approval, plan, ..StudioTurn::default() }
 }
 
 fn named_commands(text: &str) -> Vec<String> {
@@ -43,7 +43,7 @@ fn every_named_command_exists() {
     let styles: String = builtin().iter().map(|style| style.instructions.clone()).collect::<Vec<_>>().join("\n");
     let named = named_commands(&format!("{STUDIO}\n{styles}"));
     assert!(named.len() > 10, "{named:?}");
-    let missing: Vec<&String> = named.iter().filter(|name| commands::find(name).is_none()).collect();
+    let missing: Vec<&String> = named.iter().filter(|name| *name != "three.js" && commands::find(name).is_none()).collect();
     assert!(missing.is_empty(), "{missing:?}");
 }
 
@@ -81,6 +81,20 @@ fn the_modes_say_what_is_allowed() {
     assert!(text(&turn(false, Approval::Ask)).ends_with(ASK));
     let longest = text(&turn(true, Approval::Ask)).chars().count();
     assert!(longest < MAX_CHARS, "{longest}");
+}
+
+#[test]
+fn a_subagent_gets_the_craft_but_not_the_direction() {
+    let child = for_child();
+    for head in CHILD_CRAFT {
+        assert!(child.contains(&format!("\n\n{head}")), "{head}");
+    }
+    for part in ["Subagent", "Am Projekt änderst du nichts", "preview", "höchstens 4000 Zeichen"] {
+        assert!(child.contains(part), "{part}");
+    }
+    for part in ["export_video", "Untertitel mit captions", "Subagenten (delegate)", "ask_user"] {
+        assert!(!child.contains(part), "{part}");
+    }
 }
 
 #[test]

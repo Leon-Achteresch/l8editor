@@ -11,6 +11,7 @@ const OLLAMA_URL: &str = "http://localhost:11434/v1";
 const LM_STUDIO_URL: &str = "http://localhost:1234/v1";
 const ANTHROPIC_MODEL: &str = "claude-sonnet-5-5";
 const MAX_URL_CHARS: usize = 2048;
+const THIS_DEVICE: [&str; 3] = ["localhost", "127.0.0.1", "[::1]"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -120,6 +121,13 @@ impl Receiver {
             Self::Api(endpoint) if endpoint.protocol != Protocol::Anthropic => Some(&endpoint.base_url),
             Self::Api(_) | Self::Cli(_) => None,
         }
+    }
+}
+
+impl Endpoint {
+    pub fn on_this_device(&self) -> bool {
+        let host = reqwest::Url::parse(&self.base_url).ok().and_then(|url| url.host_str().map(str::to_string));
+        host.is_some_and(|host| THIS_DEVICE.contains(&host.as_str()))
     }
 }
 

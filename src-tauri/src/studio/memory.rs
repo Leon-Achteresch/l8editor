@@ -57,6 +57,14 @@ impl Memory {
         Self { asked, ..Self::default() }
     }
 
+    pub fn beside(other: &Self) -> Self {
+        let memory = Self { exported: Mutex::new(*other.exported.lock().unwrap_or_else(PoisonError::into_inner)), ..Self::default() };
+        if let Some(shown) = other.shown.get() {
+            memory.starts(*shown);
+        }
+        memory
+    }
+
     pub fn starts(&self, shown: Shown) {
         let _ = self.shown.set(shown);
     }

@@ -1,4 +1,4 @@
-use super::{ADD_GRAPHIC, ASK_USER, CAPTIONS, CHECK_VIDEO, CODE_SCENE, EXPORT_VIDEO, LOOK, ROUGH_CUT, SAVE_STYLE, SPACE, TASKS, TRANSCRIPT};
+use super::{ADD_GRAPHIC, ASK_USER, CAPTIONS, CHECK_VIDEO, CODE_SCENE, DELEGATE, EXPORT_VIDEO, LOOK, ROUGH_CUT, SAVE_STYLE, SPACE, TASKS, TRANSCRIPT};
 use crate::ai::chat_tools::is_card;
 use crate::ai::provider::{Message, Tool};
 use crate::ai::style_tool::tools_for;
@@ -175,6 +175,21 @@ fn own() -> Vec<Tool> {
                 "only": {"type": "string", "enum": ["sound"], "description": "nur render: nur den Ton rechnen, für Musik über das ganze Video"}
             }),
             &["action"],
+        ),
+        tool(
+            DELEGATE,
+            "Startet ein bis vier Subagenten gleichzeitig und wartet, bis alle fertig sind. Jeder sieht nur seine Aufgabe, nicht dein Gespräch, und darf ansehen und mit code_scene entwerfen, aber nichts einsetzen. Seine Szenen stehen dir danach unter dem gemeldeten Namen für code_scene render bereit.",
+            json!({"tasks": {"type": "array", "minItems": 1, "maxItems": 4, "items": {
+                "type": "object",
+                "properties": {
+                    "title": {"type": "string", "description": "kurzer Name, den der Nutzer sieht"},
+                    "task": {"type": "string", "description": "vollständiger Auftrag: Inhalt, Länge, Format, Palette, Schrift, Licht, Bewegung, Anfang und Ende, Name der Szene"},
+                    "media": {"type": "array", "items": item, "description": "Medien, die er braucht"},
+                    "example": {"type": "string", "description": "Name einer Code-Szene oder eines Beispiels als Vorbild für den Look"}
+                },
+                "required": ["title", "task"], "additionalProperties": false
+            }}}),
+            &["tasks"],
         ),
         tool(
             TASKS,

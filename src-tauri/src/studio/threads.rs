@@ -78,12 +78,13 @@ fn without_images(messages: Vec<Message>) -> Vec<Message> {
 
 pub fn save(root: &Path, thread: Thread) -> Result<(), String> {
     let folder = folder(root, &thread.meta.id)?;
+    let parent = meta_in(&folder, &thread.meta.id)?.and_then(|known| known.parent).or(thread.meta.parent);
     let transcript = Talk {
         messages: compact(&without_images(thread.transcript.messages)),
         pending_results: thread.transcript.pending_results.into_iter().map(without_image).collect(),
         local: thread.transcript.local,
     };
-    let chat = Chat { meta: thread.meta, transcript, queue: thread.queue, answers: thread.answers };
+    let chat = Chat { meta: ThreadMeta { parent, ..thread.meta }, transcript, queue: thread.queue, answers: thread.answers };
     write_json(&folder.join(CHAT_FILE), &chat)?;
     write_json(&folder.join(META_FILE), &chat.meta)
 }

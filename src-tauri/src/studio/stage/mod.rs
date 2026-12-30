@@ -19,7 +19,8 @@ mod text;
 mod tool;
 pub mod types;
 
-pub use store::layout_at;
+pub use drafts::{Example, example, hand_over};
+pub use store::{layout_at, names as used_names};
 pub use tool::{changes_project, run};
 
 use super::Studio;

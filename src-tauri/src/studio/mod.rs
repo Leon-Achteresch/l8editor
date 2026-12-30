@@ -2,6 +2,8 @@ mod adapt;
 #[cfg(test)]
 mod answer_tests;
 pub mod commands;
+mod context;
+pub mod crew;
 pub mod dictation;
 mod files;
 pub mod host;
