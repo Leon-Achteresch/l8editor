@@ -32,7 +32,7 @@
 .studio-work-more[data-slot=button] { margin-left:18px; padding-left:8px; }
 .studio-work .motion-disclosure-body { padding:var(--l8-space-1) 0 0; }
 .studio-steps { display:flex; flex-direction:column; margin:0; padding:0; list-style:none; }
-.studio-step { position:relative; display:grid; grid-template-columns:16px minmax(0, 1fr); align-items:center; column-gap:10px; min-height:30px; color:var(--l8-ink-2); font-size:var(--l8-type-md); }
+.studio-step { position:relative; display:grid; grid-template-columns:16px minmax(0, 1fr); grid-template-rows:minmax(30px, auto); align-items:center; column-gap:10px; color:var(--l8-ink-2); font-size:var(--l8-type-md); }
 .studio-step > svg { justify-self:center; width:14px; height:14px; color:var(--l8-ink-3); }
 .studio-step[data-status=error] > svg { color:var(--l8-danger); }
 .studio-step:not(:last-child)::after, .studio-step-say::after { content:""; position:absolute; top:25px; bottom:-4px; left:7.5px; width:1px; background:var(--l8-line-strong); }
@@ -41,10 +41,10 @@
 .studio-step-text { display:flex; gap:6px; min-width:0; overflow:hidden; white-space:nowrap; }
 .studio-step-text > span { overflow:hidden; text-overflow:ellipsis; }
 .studio-step-text > small { flex:1 1 0; min-width:40px; overflow:hidden; color:var(--l8-ink-3); font-size:inherit; text-overflow:ellipsis; }
-.studio-step > p { grid-column:2; margin:-3px 0 6px; color:var(--l8-ink-3); font-size:var(--l8-type-xs); line-height:1.5; overflow-wrap:anywhere; }
+.studio-step > p { grid-column:2; margin:-5px 0 7px; color:var(--l8-ink-3); font-size:var(--l8-type-xs); line-height:1.5; overflow-wrap:anywhere; }
 .studio-step-say { position:relative; padding:6px 0 8px 26px; color:var(--l8-ink-2); }
 .studio-step-say .ai-markdown { font-size:var(--l8-type-md); }
-.studio-sheet[data-slot=button] { grid-column:2; justify-self:start; width:auto; max-width:100%; height:auto; margin:2px 0 8px; padding:0; border:1px solid var(--l8-line); border-radius:var(--l8-radius-xs); overflow:hidden; cursor:zoom-in; }
+.studio-sheet[data-slot=button] { grid-column:2; justify-self:start; width:auto; max-width:100%; height:auto; margin:0 0 8px; padding:0; border:1px solid var(--l8-line); border-radius:var(--l8-radius-xs); overflow:hidden; cursor:zoom-in; }
 .studio-sheet[data-slot=button]:hover { border-color:var(--l8-field-line-hover); }
 .studio-sheet img { display:block; max-width:100%; max-height:96px; }
 .studio-sheet-dialog[data-slot=dialog-content] { width:max-content; max-width:min(94vw, 1400px); }

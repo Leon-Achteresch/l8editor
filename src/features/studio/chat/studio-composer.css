@@ -29,6 +29,7 @@
 .studio-composer-send { display:flex; flex-shrink:0; align-items:center; gap:6px; margin-left:auto; padding-left:4px; }
 .studio-composer-send button[type=submit]:disabled { background:var(--l8-key-active); box-shadow:none; color:var(--l8-ink-3); opacity:1; }
 .studio-composer-send button[data-variant=default]:not([type=submit]) { background:var(--l8-ink); box-shadow:none; color:var(--l8-plate); }
+.studio-model-panel[data-slot=popover-content]:focus { outline:none; }
 .studio-model-panel[data-slot=popover-content] { display:flex; flex-direction:column; gap:var(--l8-space-2); width:300px; padding:var(--l8-space-3); font-size:var(--l8-type-sm); }
 .studio-model-field { display:grid; grid-template-columns:88px minmax(0, 1fr); align-items:center; gap:var(--l8-space-2); color:var(--l8-ink-2); }
 .studio-model-address { justify-self:start; align-self:flex-start; margin-left:calc(88px + var(--l8-space-2)); }

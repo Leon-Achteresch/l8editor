@@ -15,6 +15,11 @@ import type { StudioModelPickerProps } from "./types/studio-composer";
 const EFFORTS: readonly { value: StudioEffort | ""; label: string }[] = [{ value: "", label: "Standard" }, { value: "low", label: "Niedrig" }, { value: "medium", label: "Mittel" }, { value: "high", label: "Hoch" }];
 const DEFAULT_MODEL = "default";
 
+function focusPanel(event: Event) {
+  event.preventDefault();
+  if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus();
+}
+
 export function StudioModelPicker({ provider }: StudioModelPickerProps) {
   const { ai, models, ready, anthropic, keyReady, key, custom, endpointSaved, editing } = provider;
   const effort = useStudioStore((state) => state.settings.effort);
@@ -24,7 +29,7 @@ export function StudioModelPicker({ provider }: StudioModelPickerProps) {
   const [open, setOpen] = useState(false);
   return <Popover open={open} onOpenChange={setOpen}>
     <PopoverTrigger asChild><Button variant="ghost" size="sm" className="studio-model" aria-label={`KI-Modell: ${[name, model].filter(Boolean).join(", ")}`}><span>{model ?? name}</span><ChevronDown aria-hidden="true" /></Button></PopoverTrigger>
-    <PopoverContent className="studio-model-panel" align="start" side="top">
+    <PopoverContent className="studio-model-panel" align="start" side="top" onOpenAutoFocus={focusPanel}>
       <div className="studio-model-field"><span>Anbieter</span><div><AiProfileSelect profiles={ai.profiles} value={ai.profile} disabled={false} onChange={ai.choose} />
         {anthropic && keyReady && <IconButton icon={<KeyRound size={14} />} title="API-Key entfernen" tooltip="Aus dem Schlüsselbund entfernen" size="icon-sm" onClick={() => void key.clear().then((failure) => { if (failure) toast.error(failure); })} />}
       </div></div>
