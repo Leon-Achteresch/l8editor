@@ -2,14 +2,17 @@ use super::consent::Topic;
 use super::host::read;
 use super::main_video::{self, Shown};
 use super::tools::input::list;
+use super::{Studio, versions};
 use crate::l8engine::Engine;
 use l8engine_engine::Session;
 use l8engine_engine::project::{ItemId, LayerId};
 use serde_json::Value;
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock, PoisonError};
 use tokio::sync::OnceCell;
 
+const INTERRUPTED: &str = "Der Auftrag wurde unterbrochen.";
 const REMIND_AFTER: usize = 8;
 const REMINDER: &str = "\n[Die Aufgabenliste ist veraltet: Fertiges jetzt mit tasks abhaken.]";
 const NO_LIST: &str = "\n[Der Nutzer sieht noch keine Aufgabenliste: jetzt mit tasks anlegen.]";
@@ -42,7 +45,7 @@ struct Marks {
 #[derive(Default)]
 pub struct Memory {
     pub asked: u64,
-    pub original: OnceCell<()>,
+    original: OnceCell<()>,
     shown: OnceLock<Shown>,
     exported: Mutex<Option<ItemId>>,
     ended: AtomicBool,
@@ -65,6 +68,16 @@ impl Memory {
             memory.starts(*shown);
         }
         memory
+    }
+
+    pub async fn keep_original(&self, engine: &Engine, studio: &Studio, root: &Path, thread: &str) -> Result<(), String> {
+        let keep = || async {
+            let (engine, root, studio) = (engine.clone(), root.to_path_buf(), studio.clone());
+            let (thread, asked) = (thread.to_string(), self.asked);
+            let kept = tokio::task::spawn_blocking(move || studio.alone(&thread, || versions::prepare(&engine, &root, &thread, asked)));
+            kept.await.map_err(|_| INTERRUPTED.to_string())?
+        };
+        self.original.get_or_try_init(keep).await.map(|()| ())
     }
 
     pub fn starts(&self, shown: Shown) {

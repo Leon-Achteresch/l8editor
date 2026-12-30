@@ -80,7 +80,7 @@ fn another_chat_works_while_the_open_project_stays_untouched() {
     let (shown, tried) = (Shown::default(), Mutex::new(Vec::new()));
     let watch = |event: BackgroundEvent| {
         if event.state == State::Running {
-            for command in ["file.open", "file.saveAs", "file.saveCopy"] {
+            for command in ["file.open", "file.saveAs", "file.saveCopy", "file.saveCopyAsXml"] {
                 tried.lock().unwrap().push(lab.engine.call(command.into(), json!({"path": project})).unwrap_err());
             }
             assert_eq!(lab.studio.desk.capacity().running, 1);
@@ -154,6 +154,103 @@ fn ending_the_app_saves_nothing_half_and_brings_the_question_back() {
     let back = threads::load(&lab.root(), "zweit").unwrap();
     assert_eq!((back.transcript.messages.len(), &back.queue[0]["state"]), (0, &json!("stopped")));
     assert_eq!(threads::load(&lab.root(), "zweit").unwrap(), back);
+}
+
+#[test]
+fn a_locked_project_file_never_costs_the_answer() {
+    let lab = Lab::new();
+    let project = other(&lab, "Zweit");
+    let turn = chat(&lab, "zweit", &project);
+    let before = text_of(&project);
+    let answer = |stays_locked: bool| {
+        let show = |event: BackgroundEvent| {
+            if event.state == State::Saving {
+                std::fs::remove_file(&project).unwrap();
+                std::fs::create_dir(&project).unwrap();
+                let locked = project.clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_millis(600));
+                    if !stays_locked {
+                        std::fs::remove_dir(locked).unwrap();
+                    }
+                });
+            }
+        };
+        tauri::async_runtime::block_on(behind(&lab, &AiRequests::default(), "a", &turn, builder(), &show)).unwrap().background.unwrap()
+    };
+    let late = answer(false);
+    assert!(late.problem.is_none() && late.version.is_some() && text_of(&project).contains("Dahinter"), "{:?}", late.problem);
+    std::fs::write(&project, &before).unwrap();
+    let kept = answer(true);
+    let version = kept.version.unwrap();
+    assert!(kept.problem.unwrap().contains(&format!("als Version {} in diesem Chat", version.number)));
+    std::fs::remove_dir(&project).unwrap();
+    std::fs::write(&project, &before).unwrap();
+    lab.call("file.open", json!({"path": project}));
+    versions::restore(&lab.engine, &lab.root(), "zweit", &version.id).unwrap();
+    assert!(text_of(&project).contains("Dahinter"));
+}
+
+#[test]
+fn quitting_while_the_work_is_saved_never_builds_it_twice() {
+    let lab = Lab::new();
+    let project = other(&lab, "Zweit");
+    let turn = chat(&lab, "zweit", &project);
+    let show = |event: BackgroundEvent| {
+        if event.state == State::Saving {
+            let (studio, (holds, held)) = (lab.studio.clone(), std::sync::mpsc::channel());
+            std::thread::spawn(move || {
+                studio.alone("zweit", || {
+                    holds.send(()).unwrap();
+                    std::thread::sleep(Duration::from_secs(1));
+                    let desk = studio.desk.clone();
+                    std::thread::spawn(move || desk.close());
+                    while !studio.desk.is_closing() {
+                        std::thread::sleep(Duration::from_millis(5));
+                    }
+                });
+            });
+            held.recv().unwrap();
+        }
+    };
+    let ended = tauri::async_runtime::block_on(behind(&lab, &AiRequests::default(), "a", &turn, builder(), &show)).unwrap().background.unwrap();
+    assert!(ended.problem.is_none() && ended.version.is_some() && text_of(&project).contains("Dahinter"), "{:?}", ended.problem);
+    assert!(!threads::folder(&lab.root(), "zweit").unwrap().join("background.json").exists(), "the question is answered");
+}
+
+#[test]
+fn dropped_files_reach_the_project_at_the_end_even_from_a_subagent() {
+    let lab = Lab::new();
+    let clip = crate::reference::clip_tests::sliding_square(64, 36, 0.5, "h264");
+    let file = lab.videos.path().join("Clip.mp4");
+    std::fs::copy(&clip.path, &file).unwrap();
+    let files = vec![file.to_string_lossy().into_owned()];
+    let project = other(&lab, "Zweit");
+    let before = text_of(&project);
+    let turn = StudioTurn { files: files.clone(), ..chat(&lab, "zweit", &project) };
+    let (meanwhile, watched) = (std::sync::Arc::new(Mutex::new(String::new())), project.clone());
+    let seen = meanwhile.clone();
+    let endpoint = serve_by(move |body| {
+        if answers(body) == 0 {
+            return Say::Call("command_run", json!({"id": "layer.newText", "params": {"text": "Dahinter"}}));
+        }
+        *seen.lock().unwrap() = text_of(&watched);
+        Say::Text("Fertig.")
+    });
+    assert_eq!(run(&lab, &turn, endpoint, &Shown::default()).unwrap().background.unwrap().problem, None);
+    assert!(*meanwhile.lock().unwrap() == before, "a crash now leaves the project as it was");
+    assert!(text_of(&project).contains("Clip.mp4") && text_of(&project).contains("Dahinter"));
+    let versions = threads::load(&lab.root(), "zweit").unwrap().versions;
+    let original = threads::folder(&lab.root(), "zweit").unwrap().join("versions").join(format!("{}.ecproj", versions[0].id));
+    assert!(versions.len() == 2 && text_of(&original) == before);
+    let project = other(&lab, "Dritt");
+    let parent = Some(crate::studio::types::Parent { thread: "zweit".into(), call: "a".into() });
+    let meta = ThreadMeta { id: "kind".into(), project: Some(project.to_string_lossy().into_owned()), parent, ..ThreadMeta::default() };
+    threads::save(&lab.root(), Thread { meta, ..Thread::default() }).unwrap();
+    let turn = StudioTurn { files, thread: "kind".into(), ..turn };
+    let made = run(&lab, &turn, serve_by(|_| Say::Text("Gesehen.")), &Shown::default()).unwrap().background.unwrap();
+    assert_eq!((made.version, made.problem), (None, None));
+    assert!(text_of(&project).contains("Clip.mp4"), "the number in a handed over scene stays right");
 }
 
 #[test]

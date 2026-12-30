@@ -1,6 +1,6 @@
 use super::versions::NOT_OPEN;
 use super::crew::Crew;
-use super::{Studio, files, threads, versions};
+use super::{Studio, files, threads};
 use super::adapt::{self, BATCH, LIST_FONTS};
 use super::main_video::Shown;
 use super::memory::{Memory, Pick};
@@ -29,7 +29,6 @@ use std::time::Duration;
 const FIRST_LOOK: Duration = Duration::from_millis(1_500);
 const NEXT_LOOK: Duration = Duration::from_millis(700);
 const NO_SESSION: &str = "Keine lokale Engine-Sitzung";
-const INTERRUPTED: &str = "Der Auftrag wurde unterbrochen.";
 pub const UNANSWERED: &str = "Nicht ausgeführt: Die Rückfrage blieb neun Minuten unbeantwortet. Mach ohne diesen Schritt weiter und sag das am Ende.";
 pub const PLAN_ONLY: &str = "Nicht ausgeführt: Der Nutzer will zuerst einen Plan. Das Bauen ist absichtlich aus und kein Fehler. Erlaubt sind jetzt nur lesende Werkzeuge, tasks und ask_user.";
 pub const CHILD_ONLY: &str = "Nicht ausgeführt: Als Subagent darfst du nur ansehen und entwerfen. Das ist Absicht und kein Fehler. Beschreibe dem Haupt-Chat am Ende, was er damit tun soll.";
@@ -102,15 +101,7 @@ impl<'a> StudioHost<'a> {
     }
 
     async fn keep_original(&self) -> Result<(), String> {
-        let keep = || async {
-            let (engine, root, studio) = (self.engine().clone(), self.root.clone(), self.studio.clone());
-            let (thread, asked) = (self.turn.thread.clone(), self.memory.asked);
-            let kept = tokio::task::spawn_blocking(move || {
-                studio.alone(&thread, || versions::prepare(&engine, &root, &thread, asked))
-            });
-            kept.await.map_err(|_| INTERRUPTED.to_string())?
-        };
-        self.memory.original.get_or_try_init(keep).await.map(|()| ())
+        self.memory.keep_original(self.engine(), self.studio, &self.root, &self.turn.thread).await
     }
 
     pub async fn change<T: Send + 'static>(&self, work: impl FnOnce(&mut Backend) -> Result<T, String> + Send + 'static) -> Result<T, String> {

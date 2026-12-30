@@ -15,6 +15,7 @@ struct Mark {
     before: usize,
 }
 
+#[derive(Clone)]
 pub struct Marker(PathBuf);
 
 fn this_run() -> &'static str {
@@ -29,8 +30,8 @@ impl Marker {
         Ok(Self(file))
     }
 
-    pub fn done(self) {
-        let _ = std::fs::remove_file(self.0);
+    pub fn done(&self) {
+        let _ = std::fs::remove_file(&self.0);
     }
 }
 
