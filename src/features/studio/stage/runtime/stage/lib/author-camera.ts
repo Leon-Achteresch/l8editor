@@ -16,7 +16,8 @@ interface CameraContext {
   state: StageState;
   camera: THREE.PerspectiveCamera;
   time: () => number;
-  aspect: number;
+  width: number;
+  height: number;
   fps: number;
   track: StageCameraTrack | null;
   restBox: (object: THREE.Object3D) => THREE.Box3;
@@ -35,7 +36,8 @@ function finite(label: string, values: Record<string, number>) {
   if (wrong) throw new Error(`${label}: ${wrong[0]} ist keine Zahl (${String(wrong[1])}).`);
 }
 
-export function createAuthorCamera({ state, camera, time, aspect, fps, track, restBox }: CameraContext): AuthorCamera {
+export function createAuthorCamera({ state, camera, time, width, height, fps, track, restBox }: CameraContext): AuthorCamera {
+  const aspect = width / height;
   const matrix = new THREE.Matrix4();
 
   function look(label: string, position: THREE.Vector3, target: THREE.Vector3, { fov, roll, shift }: Pick<Required<CameraOptions>, "fov" | "roll" | "shift">) {
@@ -120,5 +122,14 @@ export function createAuthorCamera({ state, camera, time, aspect, fps, track, re
     state.target.copy(origin);
   }
 
-  return strictNames({ orbit, fit, path, set, shake, follow, object: camera }, "stage.camera");
+  function toScreen(target: Target): [number, number] {
+    const view = new THREE.PerspectiveCamera(state.fov, aspect);
+    view.position.copy(state.position);
+    view.quaternion.copy(state.quaternion);
+    view.updateMatrixWorld();
+    const point = toPoint("stage.camera.toScreen", target).project(view);
+    return [((point.x + 1) / 2 + state.shift[0]) * width, ((1 - point.y) / 2 - state.shift[1]) * height];
+  }
+
+  return strictNames({ orbit, fit, path, set, shake, follow, toScreen, object: camera }, "stage.camera");
 }

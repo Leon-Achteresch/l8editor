@@ -5,6 +5,8 @@ import { svgDocument, toXhtml } from "./markup";
 
 const ANISOTROPY = 8;
 const SVG_PREFIX = "data:image/svg+xml;charset=utf-8,";
+const PARSER_COLUMN = /error on line \d+ at column (\d+):\s*/;
+const EXCERPT = 60;
 const PARSER_NOISE = /This page contains the following errors:|Below is a rendering of the page up to the first error\./g;
 
 export interface HtmlSurfaceOptions {
@@ -17,9 +19,13 @@ export interface HtmlSurfaceOptions {
   embed: (markup: string) => Promise<string>;
 }
 
-function explain(label: string, document: string): Error {
-  const problem = new DOMParser().parseFromString(document, "image/svg+xml").querySelector("parsererror")?.textContent?.replace(PARSER_NOISE, "").trim();
-  return new Error(`${label}: Das HTML lässt sich nicht zeichnen. ${problem ?? "Jedes Element muss geschlossen sein, Attribute stehen in Anführungszeichen."}`);
+function explain(label: string, document: string, body: string): Error {
+  const problem = new DOMParser().parseFromString(document, "image/svg+xml").querySelector("parsererror")?.textContent?.replace(PARSER_NOISE, "") ?? "";
+  const column = Number(PARSER_COLUMN.exec(problem)?.[1] ?? 0);
+  const place = column - document.lastIndexOf("\n", column) - document.indexOf(body);
+  const near = column > 0 && !body.includes("\n") && place > 0 ? body.slice(Math.max(0, place - EXCERPT), place + 10) : "";
+  const reason = problem.replace(PARSER_COLUMN, "").replace(/\{http[^}]*\}/g, "").trim() || "Jedes Element muss geschlossen sein, Attribute stehen in Anführungszeichen.";
+  return new Error(`${label}: Das HTML lässt sich nicht zeichnen. ${reason}${near ? ` Bei: ${near}` : ""}`);
 }
 
 export function createHtmlSurface({ label, width, height, markup, overlay, fonts, embed }: HtmlSurfaceOptions): HtmlSurface {
@@ -55,7 +61,7 @@ export function createHtmlSurface({ label, width, height, markup, overlay, fonts
         const body = await embed(toXhtml(text));
         const source = svgDocument(body, await fonts.css(text), width, height, scale);
         image.src = SVG_PREFIX + encodeURIComponent(source);
-        await image.decode().catch(() => { throw explain(label, source); });
+        await image.decode().catch(() => { throw explain(label, source, body); });
       }
       if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
         canvas.width = pixelWidth;

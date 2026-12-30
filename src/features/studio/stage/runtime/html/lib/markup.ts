@@ -6,6 +6,8 @@ const ENTITIES: Record<string, string> = {
   nbsp: "\u00a0", euro: "€", copy: "©", reg: "®", trade: "™", hellip: "…", ndash: "–", mdash: "—", bdquo: "„", ldquo: "“", rdquo: "”", lsquo: "‘", rsquo: "’",
   laquo: "«", raquo: "»", times: "×", middot: "·", bull: "•", deg: "°", rarr: "→", larr: "←", uarr: "↑", darr: "↓", check: "✓", shy: "\u00ad", auml: "ä", ouml: "ö", uuml: "ü", Auml: "Ä", Ouml: "Ö", Uuml: "Ü", szlig: "ß",
 };
+const BARE_SVG = /<svg(?![^>]*\sxmlns=)/gi;
+const LAZY_IMAGE = /<img(?![^>]*\sdecoding=)/gi;
 const FORBIDDEN = /<(script|iframe|object|video|audio|canvas)\b/i;
 
 export function toXhtml(markup: string): string {
@@ -14,7 +16,9 @@ export function toXhtml(markup: string): string {
   return markup
     .replace(NAMED_ENTITY, (whole, name: string) => (XML_ENTITIES.has(name) ? whole : (ENTITIES[name] ?? `&amp;${name};`)))
     .replace(BARE_AMPERSAND, "&amp;")
-    .replace(VOID_TAG, "<$1$2/>");
+    .replace(VOID_TAG, "<$1$2/>")
+    .replace(LAZY_IMAGE, '<img decoding="sync"')
+    .replace(BARE_SVG, '<svg xmlns="http://www.w3.org/2000/svg"');
 }
 
 export function svgDocument(markup: string, css: string, width: number, height: number, scale: number): string {

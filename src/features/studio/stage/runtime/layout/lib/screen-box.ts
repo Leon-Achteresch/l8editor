@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-const MOST_POINTS = 400;
+const MOST_POINTS = 4000;
 const NEAR = 0.05;
 
 export interface ScreenBox {

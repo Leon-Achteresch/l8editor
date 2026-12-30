@@ -24,7 +24,7 @@ export function createPanels(context: KitContext) {
     const group = describe(new THREE.Group(), "Karte", name, surface ? readableText(surface.markup(1e3)).slice(0, 160) : undefined);
     group.add(createMesh(slab(width, height, depth, radius, Math.min(0.02, depth / 3)), materials.satin({ color, roughness: 0.45, clearcoat: 0.2 })));
     if (surface) {
-      const paper = materials.satin({ color: "#ffffff", map: surface.texture, emissive: "#ffffff", emissiveMap: surface.texture, emissiveIntensity: SELF_LIGHT, roughness: 0.5, clearcoat: 0.15 });
+      const paper = materials.satin({ color: new THREE.Color().setScalar(1 - SELF_LIGHT), map: surface.texture, emissive: "#ffffff", emissiveMap: surface.texture, emissiveIntensity: SELF_LIGHT, roughness: 0.5, clearcoat: 0.15 });
       const face = createMesh(flatPanel(width - 0.012, height - 0.012, radius - 0.006), paper, { cast: false });
       face.position.z = depth / 2 + 0.002;
       group.add(face);

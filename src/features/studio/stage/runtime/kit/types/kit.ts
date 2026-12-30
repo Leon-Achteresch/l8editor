@@ -18,6 +18,7 @@ export interface TextOptions {
   lineHeight?: number;
   align?: "left" | "center" | "right";
   width?: number;
+  bend?: number;
   name?: string;
 }
 

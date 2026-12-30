@@ -45,6 +45,7 @@ export interface AuthorCamera {
   set: (options?: PlaceOptions) => void;
   shake: (options?: ShakeOptions) => void;
   follow: () => void;
+  toScreen: (target: Target) => [number, number];
   object: THREE.PerspectiveCamera;
 }
 

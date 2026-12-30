@@ -31,7 +31,7 @@ export async function compileScene(code: string): Promise<SceneFunction> {
     factory = evaluate(source) as typeof factory;
   } catch (error) {
     if (!(error instanceof SyntaxError)) throw error;
-    throw new SceneProblem(`Der Code ist kein gültiges JavaScript: ${error.message}`, await syntaxErrorLine(source));
+    throw new SceneProblem(`Der Code ist kein gültiges JavaScript: ${error.message}`, (error as { line?: number }).line ?? await syntaxErrorLine(source));
   }
   const entry: { scene?: unknown } = {};
   factory(entry);

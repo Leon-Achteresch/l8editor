@@ -1,3 +1,5 @@
+import { withSubstitutes } from "./glyph-substitutes";
+
 const HEADER_BYTES = 12;
 const RECORD_BYTES = 16;
 const COMPOSITE = { wordArguments: 1, scale: 8, more: 32, twoScales: 64, matrix: 128 };
@@ -78,7 +80,7 @@ export function subsetFont(font: Uint8Array<ArrayBuffer>, glyphs: Iterable<numbe
   const offset = (glyph: number) => (long ? old.getUint32(glyph * 4) : old.getUint16(glyph * 2) * 2);
   const read = (glyph: number) => glyf.subarray(offset(glyph), offset(glyph + 1));
   const keep = new Set<number>([0]);
-  const waiting = [...glyphs];
+  const waiting = [...withSubstitutes(table("GSUB"), glyphs)];
   while (waiting.length > 0) {
     const glyph = waiting.pop() ?? 0;
     if (glyph >= count || (keep.has(glyph) && glyph !== 0)) continue;

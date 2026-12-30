@@ -134,6 +134,8 @@ export function createPicture(canvas: HTMLCanvasElement | OffscreenCanvas): Pict
       for (const piece of subFrames(samples)) {
         if (samples > 1) moveTo(frame, frame.time + (look.shutter * piece.time) / frame.fps);
         project(frame, piece.pixel, piece.lens);
+        const turn = frame.look().turn;
+        scene.environmentRotation.y = THREE.MathUtils.degToRad(turn);
         lighting.aim(look, piece);
         renderer.shadowMap.needsUpdate = true;
         beforeSubFrame.forEach((prepare) => prepare({ renderer, scene, camera, seed: piece.seed, width, height }));

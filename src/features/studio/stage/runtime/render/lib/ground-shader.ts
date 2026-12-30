@@ -78,7 +78,7 @@ void main() {
   float pool = 1. + .035 * wall * (1. - smoothstep(1.5, 5., length(vec2(vWorld.x - center.x, (vWorld.y - level - 1.6) * 1.2))));
   pool *= 1. - .3 * smoothstep(4.5, 16., length(vec2(vWorld.x - center.x, max(0., vWorld.y - level - 1.) * 1.5)));
   pool *= 1. - .22 * smoothstep(2.5, 10., vWorld.z - center.z);
-  vec3 c = base * pool * mix(mix(vec3(.1), base, .3), vec3(1.), 1. - dark);
+  vec3 c = pow(max(base, vec3(1e-4)), vec3(1. + (1. - min(pool, 1.)) * .9)) * mix(.55 + .45 * min(pool, 1.), 1., .4) * max(pool, 1.) * mix(mix(vec3(.1), base, .3), vec3(1.), 1. - dark);
   vec3 lamps = vec3(0.);
   vec3 geometryPosition = vView;
   vec3 facing = normalize(vViewNormal);

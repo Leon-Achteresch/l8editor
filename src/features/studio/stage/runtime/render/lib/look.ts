@@ -2,10 +2,10 @@ import { pick, withDefaults } from "../../scene/lib/names";
 import type { EnvironmentName, Look } from "../types/look";
 import { ENVIRONMENTS } from "./environment-presets";
 
-const GENERAL = { exposure: 1, aperture: 0, shutter: 0.5, grain: 0.012, contrast: 1, saturation: 1 };
+const GENERAL = { exposure: 1, turn: 0, aperture: 0, shutter: 0.5, grain: 0.012, contrast: 1, saturation: 1 };
 const COLOR = /^(#[0-9a-f]{3}|#[0-9a-f]{6}|[a-z]+|(?:rgb|hsl)a?\([^)]*\))$/i;
 const LIMITS: Partial<Record<keyof Look, [number, number]>> = {
-  exposure: [0, 8], light: [0, 8], sky: [0, 8], reflections: [0, 8], keySize: [0, 6], aperture: [0, 1], shutter: [0, 1],
+  exposure: [0, 8], light: [0, 8], sky: [0, 8], reflections: [0, 8], turn: [-36000, 36000], keySize: [0, 6], aperture: [0, 1], shutter: [0, 1],
   bloom: [0, 4], grain: [0, 0.3], vignette: [0, 1], contrast: [0.2, 3], saturation: [0, 3],
 };
 

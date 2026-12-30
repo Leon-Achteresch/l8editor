@@ -38,13 +38,21 @@ function glyphGeometry(shapes: THREE.Shape[], advance: number, { depth, bevel }:
   return smoothSolid(geometry);
 }
 
+function wrapAround(lines: THREE.Group[], radius: number): void {
+  lines.forEach((line) => line.children.forEach((word) => word.children.forEach((seat) => {
+    const angle = (line.position.x + word.position.x + seat.position.x) / radius;
+    seat.position.set(Math.sin(angle) * radius - line.position.x - word.position.x, 0, (Math.cos(angle) - 1) * radius);
+    seat.rotation.y = angle;
+  })));
+}
+
 export function createText(context: KitContext) {
   const cache = new Map<string, THREE.BufferGeometry | null>();
 
   return async (text: string, options?: TextOptions): Promise<TextGroup> => {
     if (typeof text !== "string" || !text.trim()) throw new Error("kit.text braucht zuerst den Text, etwa kit.text(\"Hallo\", { size: 1 }).");
     const size = options?.size ?? 1;
-    const style = withDefaults("kit.text", { font: `${context.fonts.families[0] ?? "Inter"}:700`, size, depth: size * 0.2, bevel: size * 0.018, material: null as THREE.Material | null, spacing: -0.02, lineHeight: 1.05, align: "center" as const, width: 0, name: "" }, options);
+    const style = withDefaults("kit.text", { font: `${context.fonts.families[0] ?? "Inter"}:700`, size, depth: size * 0.2, bevel: size * 0.018, material: null as THREE.Material | null, spacing: -0.02, lineHeight: 1.05, align: "center" as const, width: 0, bend: 0, name: "" }, options);
     if (!(style.align in ALIGN)) throw new Error(`kit.text: align "${String(style.align)}" gibt es nicht. Vorhanden: ${Object.keys(ALIGN).join(", ")}.`);
     const font = await context.fonts.outline(style.font);
     const unit = style.size / font.unitsPerEm;
@@ -101,6 +109,7 @@ export function createText(context: KitContext) {
       }
       return line;
     });
+    if (style.bend) wrapAround(lines, style.bend);
     const group = describe(new THREE.Group(), "Text", style.name || `Text „${text.replace(/\s+/g, " ").trim()}“`, text);
     group.add(...lines);
     return Object.assign(group, { letters, words, lines, width: widest, height });

@@ -65,7 +65,7 @@ export const openScene: OpenScene = async (job, log) => {
     return box;
   };
   const context: KitContext = { fonts, media: library.media, scene, height: job.height, transparent: job.transparent, track: job.camera, grounds, live, createSurface };
-  const authorCamera = createAuthorCamera({ state, camera, time: () => now, aspect: job.width / job.height, fps: job.fps, track: job.camera, restBox: (object) => (settingUp ? new THREE.Box3().setFromObject(object, true) : restBox(object)) });
+  const authorCamera = createAuthorCamera({ state, camera, time: () => now, width: job.width, height: job.height, fps: job.fps, track: job.camera, restBox: (object) => (settingUp ? new THREE.Box3().setFromObject(object, true) : restBox(object)) });
   authorCamera.orbit();
   const stage = createAuthorStage({ state, scene, camera: authorCamera, overlays, composers, isSettingUp: () => settingUp });
   const run = await compileScene(job.code);
@@ -104,6 +104,8 @@ export const openScene: OpenScene = async (job, log) => {
     sound: async () => sounds(),
     async frame(index, outWidth, outHeight) {
       const time = index / fps;
+      update(time);
+      scene.updateMatrixWorld();
       const middle = time + state.look.shutter / fps / 2;
       const scale = outWidth / width;
       const screenScale = (surface: HtmlSurface) => Math.min(MAX_SCREEN_SCALE, Math.max(1, (outHeight * SCREEN_DETAIL) / surface.height));

@@ -69,7 +69,7 @@ export default async function scene({ THREE, stage, kit, motion, width, height, 
     stage.camera.orbit({
       angle: interpolate(t, [0, duration], [-20, 13], ease.soft),
       height: interpolate(t, [0, duration], [2.6, 1.35], ease.soft),
-      distance: interpolate(t, [0, 1.6, duration], tall ? [14, 11.4, 10.6] : [10.4, 8.4, 7.7], ease.out),
+      distance: interpolate(t, [0, 1.6, duration], tall ? [19, 16.2, 15.2] : [10.4, 8.4, 7.7], ease.out),
       target: [0, tall ? 1.1 : 1.05, 0],
     });
   };

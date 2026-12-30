@@ -9,6 +9,7 @@ export interface Look {
   light: number;
   sky: number;
   reflections: number;
+  turn: number;
   keyFrom: Triple;
   keyColor: string;
   keySize: number;
@@ -43,5 +44,5 @@ export interface EnvironmentPreset {
   ambient: number;
   softboxes: Softbox[];
   washes: Wash[];
-  look: Omit<Look, "environment" | "aperture" | "shutter" | "grain" | "contrast" | "saturation" | "exposure">;
+  look: Omit<Look, "environment" | "turn" | "aperture" | "shutter" | "grain" | "contrast" | "saturation" | "exposure">;
 }

@@ -12,8 +12,9 @@ const MAX_RADIUS = 40;
 const RADIUS_STEP = 0.25;
 const SKY_LOWEST = 0.18;
 const SOFT_AT = 24;
-const KEY_SOFTNESS = 3.2;
-const SKY_SOFTNESS = 7;
+const KEY_SOFTNESS = 0.045;
+const SKY_SOFTNESS = 0.12;
+const GOLDEN = 0.618034;
 
 export interface StageLighting {
   key: THREE.DirectionalLight;
@@ -48,7 +49,7 @@ function createLight(size: number): THREE.DirectionalLight {
   light.castShadow = true;
   light.shadow.mapSize.set(size, size);
   light.shadow.bias = -0.0006;
-  light.shadow.normalBias = 0.03;
+  light.shadow.normalBias = 0.04;
   return light;
 }
 
@@ -63,6 +64,7 @@ export function createLighting(scene: THREE.Scene): StageLighting {
   const side = new THREE.Vector3();
   const up = new THREE.Vector3();
   const direction = new THREE.Vector3();
+  const softness = { key: 1, sky: 1 };
   let radius = FALLBACK_SIZE;
 
   function place(light: THREE.DirectionalLight) {
@@ -86,12 +88,12 @@ export function createLighting(scene: THREE.Scene): StageLighting {
     sky,
     prepare(target, look, samples) {
       const soften = Math.sqrt(SOFT_AT / Math.max(1, samples));
-      key.shadow.radius = KEY_SOFTNESS * soften * Math.max(0.3, look.keySize);
-      sky.shadow.radius = SKY_SOFTNESS * soften;
       castersBox(target, box);
       if (box.isEmpty()) box.set(new THREE.Vector3(-FALLBACK_SIZE, 0, -FALLBACK_SIZE), new THREE.Vector3(FALLBACK_SIZE, FALLBACK_SIZE, FALLBACK_SIZE));
       box.getCenter(center);
       radius = Math.min(MAX_RADIUS, Math.ceil((box.getSize(size).length() / 2 + 0.3) / RADIUS_STEP) * RADIUS_STEP);
+      softness.key = ((KEY_SOFTNESS * Math.max(0.3, look.keySize)) / radius) * 0.5 * KEY_MAP * soften;
+      softness.sky = (SKY_SOFTNESS / radius) * 0.5 * SKY_MAP * soften;
       fit(key);
       fit(sky);
       key.color.set(look.keyColor);
@@ -99,6 +101,9 @@ export function createLighting(scene: THREE.Scene): StageLighting {
       sky.intensity = SKY_POWER * look.sky;
     },
     aim(look, part) {
+      const turn = ((part.seed * GOLDEN) % 1) / 97;
+      key.shadow.radius = Math.round(softness.key * 97) / 97 + turn;
+      sky.shadow.radius = Math.round(softness.sky * 97) / 97 + turn;
       main.fromArray(look.keyFrom).normalize();
       side.set(0, 1, 0).cross(main);
       if (side.lengthSq() < 1e-6) side.set(1, 0, 0);

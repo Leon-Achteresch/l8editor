@@ -31,6 +31,7 @@ export function createBars(options: BarsOptions): BarsGroup {
   const grow = (progress: number | ((index: number) => number)) => bars.forEach((bar, index) => {
     const share = Math.max(SMALLEST, typeof progress === "function" ? progress(index) : progress);
     bar.scale.y = share;
+    bar.visible = share > SMALLEST;
     tops[index].position.set(bar.position.x, (bar.userData.tall as number) * share, 0);
   });
   grow(1);

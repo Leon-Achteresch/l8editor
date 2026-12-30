@@ -31,7 +31,7 @@ export async function createSvg(source: string | StageMedia, options?: SvgOption
   const drawn = paths.flatMap((path) => {
     const style = path.userData?.style as { fill?: string; fillOpacity?: number } | undefined;
     if (style?.fill === "none" || style?.fillOpacity === 0) return [];
-    const shapes = SVGLoader.createShapes(path);
+    const shapes = path.toShapes();
     shapes.forEach((shape) => shape.getPoints(CURVE_STEPS).forEach((point) => flat.expandByPoint(point)));
     return shapes.length > 0 ? [{ shapes, color: path.color }] : [];
   });
