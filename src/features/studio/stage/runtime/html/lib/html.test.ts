@@ -4,6 +4,7 @@ import { parse } from "opentype.js";
 import { describe, expect, it } from "vitest";
 import { closestWeight, usedFonts } from "./font-weights";
 import { svgDocument, toXhtml } from "./markup";
+import { shownCharacters } from "./shown-characters";
 import { subsetFont } from "./subset-font";
 
 const bytes = new Uint8Array(readFileSync("src-tauri/engine/assets/fonts/Inter-Bold.ttf"));
@@ -41,14 +42,25 @@ describe("fonts in html", () => {
 
   it("keeps used letters, their stand-ins and the metrics", () => {
     const full = parse(bytes.buffer);
-    const wanted = [..."ä8"].map((letter) => full.charToGlyphIndex(letter));
-    const small = subsetFont(bytes, wanted);
+    const wanted = [..."ä8"].map((letter) => [letter.codePointAt(0) ?? 0, full.charToGlyphIndex(letter)] as const);
+    const small = subsetFont(bytes, new Map(wanted));
     const read = parse(small.buffer);
     const drawn = (letter: string) => read.charToGlyph(letter).getPath(0, 0, 100).commands.length;
     expect(small.length).toBeLessThan(bytes.length * 0.75);
     expect(drawn("ä")).toBe(full.charToGlyph("ä").getPath(0, 0, 100).commands.length);
     expect(drawn("8")).toBeGreaterThan(5);
-    expect(drawn("Q")).toBe(0);
-    expect(read.charToGlyph("Q").advanceWidth).toBe(full.charToGlyph("Q").advanceWidth);
+    expect(read.charToGlyph("ä").advanceWidth).toBe(full.charToGlyph("ä").advanceWidth);
+  });
+
+  it("leaves letters it does not carry to the next font", () => {
+    const full = parse(bytes.buffer);
+    const read = parse(subsetFont(bytes, new Map([[0xe4, full.charToGlyphIndex("ä")]])).buffer);
+    expect(read.charToGlyphIndex("ä")).toBe(full.charToGlyphIndex("ä"));
+    expect(read.charToGlyphIndex("Q")).toBe(0);
+  });
+
+  it("knows every character a markup can show", () => {
+    const shown = shownCharacters(toXhtml("<p style=\"text-transform:uppercase\" data-x=\"Ω\">Café &#9733; &#x2713; &times; &#99999999;</p><style>p::after{content:\"\\2192 ž\"}</style>"));
+    expect([..."éÉ★✓×Ωω→žŽ"].filter((character) => !shown.has(character))).toEqual([]);
   });
 });

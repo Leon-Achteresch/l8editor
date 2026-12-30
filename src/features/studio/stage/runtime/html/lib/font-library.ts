@@ -2,13 +2,12 @@ import type { LoadedFont, FontLibrary } from "../types/font-library";
 import { parse } from "opentype.js";
 import type { StageFont } from "../../../types/stage-messages";
 import { dataUrl } from "./base64";
+import { shownCharacters } from "./shown-characters";
 import { closestWeight, usedFonts } from "./font-weights";
 import { subsetFont } from "./subset-font";
 
 const LATIN = Array.from({ length: 95 }, (_, index) => String.fromCharCode(32 + index)).join("");
 const COMMON = `${LATIN}äöüÄÖÜßéèêáàâóòôíìîúùûçñ€§°·•–—…„“”‚‘’«»×÷±→←↑↓✓©®™\u00a0\u202f`;
-
-const textOf = (markup: string) => markup.replace(/<[^>]*>/g, "");
 
 function parseName(name: string, fonts: readonly StageFont[]): { family: string; weight: number } {
   const [family, weight = "700"] = name.split(":");
@@ -37,12 +36,12 @@ export function createFontLibrary(fonts: readonly StageFont[]): FontLibrary {
     return known;
   }
 
-  function grow(entry: LoadedFont, text: string) {
-    const missing = [...new Set(text)].filter((character) => !entry.characters.has(character));
+  function grow(entry: LoadedFont, text: Set<string>) {
+    const missing = [...text].filter((character) => !entry.characters.has(character));
     if (missing.length === 0 && entry.css) return entry.css;
     [...COMMON, ...missing].forEach((character) => entry.characters.add(character));
-    const glyphs = [...entry.characters].map((character) => entry.font.charToGlyphIndex(character)).filter((glyph) => glyph > 0);
-    const bytes = subsetFont(entry.bytes, glyphs);
+    const glyphs = [...entry.characters].map((character) => [character.codePointAt(0) ?? 0, entry.font.charToGlyphIndex(character)] as const).filter(([, glyph]) => glyph > 0);
+    const bytes = subsetFont(entry.bytes, new Map(glyphs));
     entry.css = `@font-face{font-family:"${entry.source.family}";font-weight:${entry.source.weight};src:url(${dataUrl("font/ttf", bytes)})}`;
     return entry.css;
   }
@@ -58,7 +57,7 @@ export function createFontLibrary(fonts: readonly StageFont[]): FontLibrary {
     },
     async css(markup) {
       const entries = await Promise.all(usedFonts(markup, fonts).map(get));
-      const text = textOf(markup);
+      const text = shownCharacters(markup);
       return entries.map((entry) => grow(entry, text)).join("");
     },
   };

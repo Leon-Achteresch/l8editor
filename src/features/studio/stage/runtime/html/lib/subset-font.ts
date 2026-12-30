@@ -3,6 +3,11 @@ import { withSubstitutes } from "./glyph-substitutes";
 
 const HEADER_BYTES = 12;
 const RECORD_BYTES = 16;
+const MAPPING_BYTES = 28;
+const GROUP_BYTES = 12;
+const WINDOWS = 3;
+const FULL_UNICODE = 10;
+const SEGMENTED_COVERAGE = 12;
 const COMPOSITE = { wordArguments: 1, scale: 8, more: 32, twoScales: 64, matrix: 128 };
 
 function readTables(font: Uint8Array): { version: number; tables: Table[] } {
@@ -65,7 +70,26 @@ function glyphParts(glyph: Uint8Array): number[] {
   return parts;
 }
 
-export function subsetFont(font: Uint8Array<ArrayBuffer>, glyphs: Iterable<number>): Uint8Array<ArrayBuffer> {
+function writeMapping(glyphs: ReadonlyMap<number, number>): Uint8Array {
+  const table = new Uint8Array(MAPPING_BYTES + glyphs.size * GROUP_BYTES);
+  const view = viewOf(table);
+  view.setUint16(2, 1);
+  view.setUint16(4, WINDOWS);
+  view.setUint16(6, FULL_UNICODE);
+  view.setUint32(8, 12);
+  view.setUint16(12, SEGMENTED_COVERAGE);
+  view.setUint32(16, table.length - 12);
+  view.setUint32(24, glyphs.size);
+  [...glyphs].sort(([a], [b]) => a - b).forEach(([code, glyph], index) => {
+    const at = MAPPING_BYTES + index * GROUP_BYTES;
+    view.setUint32(at, code);
+    view.setUint32(at + 4, code);
+    view.setUint32(at + 8, glyph);
+  });
+  return table;
+}
+
+export function subsetFont(font: Uint8Array<ArrayBuffer>, glyphs: ReadonlyMap<number, number>): Uint8Array<ArrayBuffer> {
   const { version, tables } = readTables(font);
   const table = (tag: string) => tables.find((entry) => entry.tag === tag)?.data;
   const [glyf, loca, head] = [table("glyf"), table("loca"), table("head")];
@@ -76,7 +100,7 @@ export function subsetFont(font: Uint8Array<ArrayBuffer>, glyphs: Iterable<numbe
   const offset = (glyph: number) => (long ? old.getUint32(glyph * 4) : old.getUint16(glyph * 2) * 2);
   const read = (glyph: number) => glyf.subarray(offset(glyph), offset(glyph + 1));
   const keep = new Set<number>([0]);
-  const waiting = [...withSubstitutes(table("GSUB"), glyphs)];
+  const waiting = [...withSubstitutes(table("GSUB"), glyphs.values())];
   while (waiting.length > 0) {
     const glyph = waiting.pop() ?? 0;
     if (glyph >= count || (keep.has(glyph) && glyph !== 0)) continue;
@@ -96,6 +120,6 @@ export function subsetFont(font: Uint8Array<ArrayBuffer>, glyphs: Iterable<numbe
     shapes.set(shape, at);
     at += padded(shape.length);
   }
-  const replaced: Record<string, Uint8Array> = { glyf: shapes, loca: places };
+  const replaced: Record<string, Uint8Array> = { glyf: shapes, loca: places, cmap: writeMapping(glyphs) };
   return writeTables(version, tables.filter(({ tag }) => tag !== "DSIG").map(({ tag, data }) => ({ tag, data: replaced[tag] ?? data })));
 }

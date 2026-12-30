@@ -1,9 +1,10 @@
 import type { SceneFunction } from "../types/scene-function";
 import { SCENE_FILE, SceneProblem } from "./scene-problem";
-import { sceneSource } from "./scene-source";
+import { importProblem, sceneSource, withoutNamedExports } from "./scene-source";
 
 const NOT_A_FUNCTION = "export default muss eine Funktion sein: export default function scene({ stage, kit, motion }) { … }.";
 const LOCATE_TIMEOUT_MS = 1_000;
+const ABOUT_IMPORT = /\bimport\b/;
 
 const evaluate: (source: string) => unknown = globalThis.eval;
 
@@ -31,6 +32,10 @@ export async function compileScene(code: string): Promise<SceneFunction> {
     factory = evaluate(source) as typeof factory;
   } catch (error) {
     if (!(error instanceof SyntaxError)) throw error;
+    const plain = withoutNamedExports(code);
+    if (plain !== code) return compileScene(plain);
+    const imported = ABOUT_IMPORT.test(error.message) ? importProblem(code) : null;
+    if (imported) throw imported;
     throw new SceneProblem(`Der Code ist kein gültiges JavaScript: ${error.message}`, (error as { line?: number }).line ?? await syntaxErrorLine(source));
   }
   const entry: { scene?: unknown } = {};

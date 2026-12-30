@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { Look } from "../render/types/look";
 
 const STEPS = 256;
+const KEPT = 4;
 
 export function createBackground(): (background: Look["background"], transparent: boolean) => THREE.Color | THREE.Texture | null {
   const known = new Map<string, THREE.Color | THREE.Texture>();
@@ -20,11 +21,19 @@ export function createBackground(): (background: Look["background"], transparent
     return texture;
   }
 
+  function forgetOldest() {
+    const [[key, oldest]] = known;
+    known.delete(key);
+    if (oldest instanceof THREE.Texture) oldest.dispose();
+  }
+
   return (background, transparent) => {
     if (transparent || background === null) return null;
     const key = String(background);
     const made = known.get(key) ?? (Array.isArray(background) ? gradient(background[0], background[1]) : new THREE.Color(background));
+    known.delete(key);
     known.set(key, made);
+    if (known.size > KEPT) forgetOldest();
     return made;
   };
 }
