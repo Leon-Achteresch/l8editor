@@ -1,8 +1,10 @@
 use crate::Session;
+use crate::render_queue::CANCELLED;
 use crate::sysinfo;
 use l8engine_segment::companions;
-use l8engine_speech::{Generation, Whisper};
+use l8engine_speech::{Error, Generation, Transcript, Whisper};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, TryLockError};
 use std::time::{Duration, Instant};
 
@@ -13,6 +15,7 @@ const FREE_TO_PREPARE: u64 = 3 * GIB;
 const FREE_TO_KEEP: u64 = 3 * GIB / 2;
 const KEPT: Duration = Duration::from_secs(3 * 60);
 const WHILE_SPEAKING: Duration = Duration::from_secs(5 * 60 + 30);
+const TURN_POLL: Duration = Duration::from_millis(20);
 
 static LOADED: Mutex<Slot<Whisper>> = Mutex::new(Slot(None));
 
@@ -100,27 +103,47 @@ fn free() -> Option<u64> {
     sysinfo::memory().map(|memory| memory.available)
 }
 
-fn prepare(model: &str, weights: PathBuf) -> Done<()> {
-    let Some(mut turn) = Turn::take().filter(|turn| turn.0.may_load(&weights, free())) else { return Ok(()) };
-    turn.whisper(Files::read(model, weights)?).map_err(|e| e.to_string())?;
-    turn.0.keep(Instant::now() + WHILE_SPEAKING, free());
-    Ok(())
-}
-
 pub fn release(needed: bool, free: Option<u64>) {
     if let Some(mut turn) = Turn::take() {
         turn.0.release(Instant::now(), needed, free);
     }
 }
 
-impl Session {
-    pub fn speech_preparation(&self) -> Option<impl FnOnce() + Send + use<>> {
-        let (model, weights) = self.speech_model().filter(|_| !self.is_rendering())?;
-        Some(move || {
-            if let Err(error) = prepare(model.id, weights) {
-                log::warn!("speech model: {error}");
+pub struct SpeechModel {
+    id: &'static str,
+    weights: PathBuf,
+}
+
+impl SpeechModel {
+    fn files(&self) -> Done<Files> {
+        Files::read(self.id, self.weights.clone())
+    }
+
+    pub fn prepare(&self) -> Done<()> {
+        let Some(mut turn) = Turn::take().filter(|turn| turn.0.may_load(&self.weights, free())) else { return Ok(()) };
+        turn.whisper(self.files()?).map_err(|e| e.to_string())?;
+        turn.0.keep(Instant::now() + WHILE_SPEAKING, free());
+        Ok(())
+    }
+
+    pub fn listen(&self, pcm: &[i16], language: Option<&str>, stopped: &AtomicBool) -> Done<Transcript> {
+        let is_stopped = || stopped.load(Ordering::Relaxed);
+        let mut turn = loop {
+            match Turn::take() {
+                Some(turn) => break turn,
+                None if is_stopped() => return Err(CANCELLED.into()),
+                None => std::thread::sleep(TURN_POLL),
             }
-        })
+        };
+        let heard = turn.whisper(self.files()?).and_then(|whisper| whisper.transcribe(pcm, language, &|_| !is_stopped()));
+        turn.finish();
+        heard.map_err(|e| if e == Error::Cancelled { CANCELLED.into() } else { e.to_string() })
+    }
+}
+
+impl Session {
+    pub fn speech(&self) -> Option<SpeechModel> {
+        self.speech_model().map(|(model, weights)| SpeechModel { id: model.id, weights })
     }
 }
 

@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 #[cfg(not(target_arch = "wasm32"))]
 mod ready;
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) use ready::release;
+pub use ready::{SpeechModel, release};
 
 const CMD: &str = "speech.transcribe";
 const MAX_HOURS: f64 = 3.0;

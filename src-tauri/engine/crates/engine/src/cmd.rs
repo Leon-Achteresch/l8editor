@@ -18,6 +18,8 @@ mod speech_mix;
 mod speech;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use speech::release as release_speech_model;
+#[cfg(not(target_arch = "wasm32"))]
+pub use speech::SpeechModel;
 mod batch;
 mod brand_color;
 mod blender;
