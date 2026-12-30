@@ -10,8 +10,8 @@ export function samePath(left: string | null, right: string | null) {
   return left === null || right === null ? left === right : pathKey(left) === pathKey(right);
 }
 
-export function metaOf({ id, project, title, createdAt, updatedAt, archived, unread }: StudioThread): StudioThreadMeta {
-  return { id, project, title, createdAt, updatedAt, archived, unread };
+export function metaOf({ id, project, title, createdAt, updatedAt, archived, unread, pinned, order, parent }: StudioThread): StudioThreadMeta {
+  return { id, project, title, createdAt, updatedAt, archived, unread, pinned, order, parent };
 }
 
 function projectName(path: string | null) {
@@ -20,6 +20,14 @@ function projectName(path: string | null) {
 
 export function findMeta(projects: StudioProject[], id: string) {
   return projects.flatMap((project) => project.threads).find((thread) => thread.id === id);
+}
+
+export function allMetas(projects: StudioProject[]) {
+  return projects.flatMap((project) => project.threads);
+}
+
+export function childrenOf(projects: StudioProject[], id: string) {
+  return allMetas(projects).filter((thread) => thread.parent?.thread === id).toSorted((left, right) => left.createdAt - right.createdAt);
 }
 
 export function withoutThread(projects: StudioProject[], id: string): StudioProject[] {

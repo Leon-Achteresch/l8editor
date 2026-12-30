@@ -4,4 +4,5 @@ export interface AiConfirmRequest {
   args: unknown;
   expires_in_ms: number;
   origin?: "mcp";
+  thread?: string | null;
 }

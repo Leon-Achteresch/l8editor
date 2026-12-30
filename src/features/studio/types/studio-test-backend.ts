@@ -1,5 +1,7 @@
 import type { AiProfile } from "@/features/ai-chat/types/ai-profile";
 import type { AgentTurn, ChatMessage } from "@/features/ai-chat/types/ai-chat";
+import type { StudioCapacity } from "./studio-capacity";
+import type { StudioFound } from "./studio-found";
 import type { StudioEvent } from "./studio-run";
 import type { StudioThread, StudioVersion } from "./studio-thread";
 import type { StudioTurn } from "./studio-turn";
@@ -42,5 +44,8 @@ export interface FakeStudio {
   failing: Map<string, string>;
   holding: Map<string, Promise<void>>;
   dialog: string;
+  capacity: StudioCapacity | null;
+  found: StudioFound[];
+  kept: Map<string, StudioVersion[]>;
   confirm: ((payload: unknown) => void) | null;
 }

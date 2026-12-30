@@ -12,6 +12,7 @@ import { SPEECH_NOTE } from "./studio-messages";
 import { sameTarget } from "./studio-provider-check";
 import { keepVersion } from "./studio-respond";
 import { STUDIO_BUSY } from "./studio-runner";
+import { runOf } from "./studio-runs";
 import { newDraftKey, withActiveDraft, withDraft, without, withThread } from "./studio-state";
 
 const NOT_READY = "Der Anbieter ist noch nicht bereit. Versuch es gleich noch einmal.";
@@ -20,7 +21,7 @@ const EXPIRED = "Die Rückfrage ist abgelaufen. Es wurde nichts ausgeführt.";
 function newStudioThread(project: string | null, message: StudioQueuedMessage): StudioThread {
   const now = Date.now();
   return {
-    id: crypto.randomUUID(), project, title: messageTitle(message), createdAt: now, updatedAt: now, archived: false, unread: false,
+    id: crypto.randomUUID(), project, title: messageTitle(message), createdAt: now, updatedAt: now, archived: false, unread: false, pinned: false, order: null, parent: null,
     transcript: { messages: [], pendingResults: [], local: false }, queue: [message], versions: [], answers: [],
   };
 }
@@ -31,6 +32,10 @@ export function createQueueActions(desk: StudioDesk, runner: StudioRunner): Stud
   function active() {
     const { threads, activeThreadId } = read();
     return activeThreadId === null ? null : threads[activeThreadId] ?? null;
+  }
+
+  function activeRun() {
+    return runOf(read(), read().activeThreadId);
   }
 
   function changeQueue(work: (queue: StudioQueuedMessage[]) => StudioQueuedMessage[]) {
@@ -45,7 +50,7 @@ export function createQueueActions(desk: StudioDesk, runner: StudioRunner): Stud
   }
 
   function waitingMessage(id: string) {
-    return read().run?.message === id ? null : active()?.queue.find((message) => message.id === id) ?? null;
+    return activeRun()?.message === id ? null : active()?.queue.find((message) => message.id === id) ?? null;
   }
 
   function shownTarget() {
@@ -112,7 +117,7 @@ export function createQueueActions(desk: StudioDesk, runner: StudioRunner): Stud
     removeQueued: (id) => {
       if (waitingMessage(id)) changeQueue((queue) => queue.filter((queued) => queued.id !== id));
     },
-    moveQueued: (id, by) => changeQueue((queue) => movedMessage(queue, id, by, read().run?.message)),
+    moveQueued: (id, by) => changeQueue((queue) => movedMessage(queue, id, by, activeRun()?.message)),
     sendNow: (id) => {
       const thread = active();
       const message = waitingMessage(id);
@@ -123,15 +128,19 @@ export function createQueueActions(desk: StudioDesk, runner: StudioRunner): Stud
         report(thread.id, { kind: "local", message: HELD_BACK });
         return;
       }
-      runner.stop(thread.id);
       changeQueue((queue) => promotedQueue(queue, id, target));
+      void runner.makeRoom(thread.id);
     },
     resumeQueue: () => resume(),
     sendWithoutFiles: () => resume((message) => message.state === "failed" ? { ...message, files: [] } : message),
-    stop: () => runner.stop(),
+    stop: () => runner.stop(read().activeThreadId),
+    stopThread: async (id) => {
+      runner.stop(id);
+      await runner.settled(id);
+    },
     retry: () => {
       const thread = active();
-      if (!thread || read().run?.thread === thread.id) return;
+      if (!thread || activeRun()) return;
       const kind = read().problems[thread.id]?.kind;
       if (thread.queue.some((message) => message.state === "failed")) resume();
       else if (kind === "missing") update((state) => ({ problems: without(state.problems, thread.id) }));

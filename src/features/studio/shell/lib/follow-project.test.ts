@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { useStudioStore } from "../../lib/studio-store";
-import { FILM, INTRO, sampleProject, sampleThread, showStudio } from "../../test/studio-samples";
+import { FILM, INTRO, sampleProject, sampleRun, sampleThread, showStudio } from "../../test/studio-samples";
 import { followProject } from "./follow-project";
 
 const openThread = vi.fn(async (id: string) => { useStudioStore.setState({ activeThreadId: id }); });
@@ -27,9 +27,9 @@ it("prepares a new chat for an open project without chats", () => {
 });
 
 it("does not switch chats while an answer runs or without a saved project", () => {
-  useStudioStore.setState({ runningThreadId: "alt" });
+  useStudioStore.setState({ run: sampleRun("alt") });
   followProject(FILM);
-  useStudioStore.setState({ runningThreadId: null });
+  useStudioStore.setState({ run: null });
   followProject(null);
   expect(openThread).not.toHaveBeenCalled();
 });

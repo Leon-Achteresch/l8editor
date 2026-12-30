@@ -12,8 +12,8 @@ const CANCELLED: AgentTurn = { ...FINISHED, messages: [], error: "Anfrage abgebr
 
 export function createFakeStudio(): FakeStudio {
   return {
-    path: null, dirty: false, epoch: 1, items: [], layers: {}, turns: [], threads: new Map(), versions: [], profiles: PROFILES, current: null, originals: [], missing: new Set(), broken: new Map(),
-    calls: [], failing: new Map(), holding: new Map(), dialog: "Speichern", confirm: null,
+    path: null, dirty: false, epoch: 1, items: [], layers: {}, turns: [], threads: new Map(), versions: [], profiles: PROFILES, current: null, originals: [], missing: new Set(), broken: new Map(), kept: new Map(),
+    capacity: { running: 1, most: 1, freeMemoryGb: 8, mayStart: false }, found: [], calls: [], failing: new Map(), holding: new Map(), dialog: "Speichern", confirm: null,
   };
 }
 
@@ -49,12 +49,27 @@ function engine(studio: FakeStudio, command: string, params: Record<string, unkn
   return null;
 }
 
+function newVersion(studio: FakeStudio, end: number) {
+  const version = { id: `v${studio.versions.length + 1}`, number: studio.versions.length + 1, createdAt: 1, end, image: null };
+  studio.versions.push(version);
+  return version;
+}
+
+function keepBackgroundVersion(studio: FakeStudio, id: string, end: number) {
+  const thread = studio.threads.get(id);
+  if (thread) studio.kept.set(id, [...studio.kept.get(id) ?? [], newVersion(studio, end)]);
+}
+
 function startTurn(studio: FakeStudio, args: { id: string; profile: string; messages: FakeTurn["messages"]; studio: StudioTurn; onEvent: { onmessage: (event: unknown) => void } }) {
   return new Promise<AgentTurn>((resolve, reject) => {
     studio.turns.push({
-      id: args.id, profile: args.profile, messages: args.messages, studio: args.studio, project: studio.path,
+      id: args.id, profile: args.profile, messages: args.messages, studio: args.studio, project: args.studio.place === "background" ? studio.threads.get(args.studio.thread)?.project ?? null : studio.path,
       emit: (event) => args.onEvent.onmessage(event),
-      finish: (turn = {}) => { studio.dirty = true; resolve({ ...FINISHED, ...turn }); },
+      finish: (turn = {}) => {
+        if (args.studio.place === "background") keepBackgroundVersion(studio, args.studio.thread, args.messages.length + 1);
+        else studio.dirty = true;
+        resolve({ ...FINISHED, ...turn });
+      },
       fail: (reason) => reject(reason),
     });
   });
@@ -81,15 +96,14 @@ export async function answerInvoke(studio: FakeStudio, command: string, args: Re
   if (command === "studio_thread_load") {
     const thread = studio.threads.get(String(args.id));
     if (!thread) throw "Diesen Chat gibt es nicht mehr.";
-    return { ...structuredClone(thread), versions: [...studio.originals, ...thread.versions] };
+    return { ...structuredClone(thread), versions: [...studio.originals, ...thread.versions, ...studio.kept.get(thread.id) ?? []] };
   }
   if (command === "studio_thread_update") return { ...studio.threads.get(String(args.id)), ...(args.patch as object) };
   if (command === "studio_thread_delete") { studio.threads.delete(String(args.id)); return null; }
   if (command === "studio_version_create") {
     if (!studio.dirty) return null;
     studio.dirty = false;
-    const version = { id: `v${studio.versions.length + 1}`, number: studio.versions.length + 1, createdAt: 1, end: Number(args.end), image: null };
-    studio.versions.push(version);
+    const version = newVersion(studio, Number(args.end));
     studio.current = version.id;
     return version;
   }
@@ -99,6 +113,9 @@ export async function answerInvoke(studio: FakeStudio, command: string, args: Re
     studio.threads.set(fork.id, fork);
     return structuredClone(fork);
   }
+  if (command === "studio_capacity") return studio.capacity;
+  if (command === "studio_thread_search") return studio.found;
+  if (command === "studio_font_import") return { family: String(args.path).split(/[\\/]/).at(-1)?.replace(/\.[^.]+$/, "") };
   if (command === "studio_media_check") return (args.paths as string[]).map((path) => ({ path, problem: studio.broken.get(path) ?? null }));
   if (command === "studio_version_current") return studio.current;
   if (command === "studio_version_restore") studio.current = String(args.version);

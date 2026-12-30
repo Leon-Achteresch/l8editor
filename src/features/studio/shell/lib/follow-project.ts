@@ -7,7 +7,7 @@ export function followProject(path: string | null) {
   const changed = !samePath(path, useStudioLayoutStore.getState().seenProject);
   useStudioLayoutStore.setState({ seenProject: path });
   const state = useStudioStore.getState();
-  if (!changed || path === null || useStudioLayoutStore.getState().opening !== null || state.runningThreadId !== null || samePath(studioTarget(state)?.path ?? null, path)) return;
+  if (!changed || path === null || useStudioLayoutStore.getState().opening !== null || state.run !== null || samePath(studioTarget(state)?.path ?? null, path)) return;
   const newest = state.projects.find((project) => samePath(project.path, path))?.threads
     .filter((thread) => !thread.archived)
     .toSorted((left, right) => right.updatedAt - left.updatedAt).at(0);

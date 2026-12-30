@@ -12,7 +12,7 @@ import "./studio-preview.css";
 export function StudioPreview({ workspace, timelineSession, onOpenProject }: StudioPreviewProps) {
   const target = useStudioStore(useShallow(studioTarget));
   const entering = useStudioStore((state) => state.projectsStatus === "loading" && state.activeThreadId === null && state.newThreadProject === null);
-  const running = useStudioStore((state) => state.runningThreadId !== null);
+  const running = useStudioStore((state) => state.run !== null);
   const recording = useRecordingStore((state) => state.recording);
   const { snapshot, comp, busy, execute } = workspace;
   const open = snapshot?.project.path ?? null;

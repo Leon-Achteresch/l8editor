@@ -11,10 +11,15 @@ const ACTION = "Projekt wechseln";
 const MISSING = /\(os error [23]\)/;
 let unused: { title: string; path: string } | null = null;
 
-async function startProject(title: string, stillWanted: () => boolean) {
+export async function newProjectFolder(title: string, stillWanted: () => boolean): Promise<string | null> {
   const path = unused?.title === title ? unused.path : await createStudioProject(title);
   unused = stillWanted() ? null : { title, path };
-  if (unused) return null;
+  return unused ? null : path;
+}
+
+async function startProject(title: string, stillWanted: () => boolean) {
+  const path = await newProjectFolder(title, stillWanted);
+  if (path === null) return null;
   await engineCall("file.newProject");
   await engineCall("file.saveAs", { path });
   return path;

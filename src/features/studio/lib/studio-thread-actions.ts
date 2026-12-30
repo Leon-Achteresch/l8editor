@@ -1,15 +1,21 @@
 import { errorMessage } from "@/lib/error-message";
 import { toast } from "@/lib/toast";
 import type { StudioData, StudioRead, StudioThreadActions, StudioUpdate } from "../types/studio-state";
+import type { StudioThread } from "../types/studio-thread";
 import type { StudioThreadPatch } from "../types/studio-thread-patch";
-import { deleteStudioThread, loadStudioProjects, loadStudioThread, updateStudioThread } from "./studio-client";
+import { loadStudioProjects, loadStudioThread, updateStudioThread } from "./studio-client";
 import { EMPTY_DRAFT } from "./studio-drafts";
-import { findMeta, metaOf, samePath, withoutThread, withThreadMeta } from "./studio-lists";
+import { allMetas, findMeta, metaOf, samePath, withThreadMeta } from "./studio-lists";
 import { heldAfterFailure, joinedDraft } from "./studio-queue";
 import { interruption, recoveredThread } from "./studio-recovery";
+import { createRemoval } from "./studio-removal";
 import { newDraftKey, withDraft, without, withThread } from "./studio-state";
+import { proposedTitle } from "./studio-title";
 
 const RECENT_THREADS = 5;
+const NOT_LOADED = "Der Chat konnte nicht geladen werden.";
+const NOT_PINNED = "Der Chat konnte nicht angeheftet werden.";
+const NOT_MARKED = "Der Chat konnte nicht als gelesen markiert werden.";
 
 function foundAgain(state: StudioData, id: string): Partial<StudioData> {
   const thread = state.threads[id];
@@ -24,6 +30,16 @@ function withMovedDraft(state: StudioData, from: string, to: string): Partial<St
   if (!draft || old === next) return { newThreadProject: shown.newThreadProject };
   const moved = withDraft(shown, next, joinedDraft(draft, state.drafts[next] ?? EMPTY_DRAFT));
   return { newThreadProject: shown.newThreadProject, draft: moved.draft, drafts: without(moved.drafts, old) };
+}
+
+function swapped(state: StudioData): Partial<StudioData> {
+  const { beside, activeThreadId, newThreadProject, drafts } = state;
+  if (!beside) return {};
+  const key = beside.thread ?? newDraftKey(beside.project);
+  return {
+    activeThreadId: beside.thread, newThreadProject: beside.thread === null ? beside.project : null, loadError: null, draft: drafts[key] ?? EMPTY_DRAFT,
+    beside: { thread: activeThreadId, project: newThreadProject, side: beside.side === "right" ? "left" : "right" },
+  };
 }
 
 export function createThreadActions(update: StudioUpdate, read: StudioRead, abandon: (thread: string) => Promise<void>): StudioThreadActions {
@@ -50,7 +66,7 @@ export function createThreadActions(update: StudioUpdate, read: StudioRead, aban
 
   function markRead(id: string) {
     if (!findMeta(read().projects, id)?.unread) return;
-    void patchThread(id, { unread: false }, { unread: true }, "Der Chat konnte nicht als gelesen markiert werden.");
+    void patchThread(id, { unread: false }, { unread: true }, NOT_MARKED);
   }
 
   function newThread(project: string | null = null) {
@@ -60,7 +76,7 @@ export function createThreadActions(update: StudioUpdate, read: StudioRead, aban
   async function loadProjects() {
     update({ projectsStatus: "loading", projectsError: null });
     try {
-      const projects = await loadStudioProjects();
+      const projects = (await loadStudioProjects()).map((project) => ({ ...project, threads: project.threads.filter(({ id }) => !removal.isHidden(id)) })).filter(({ threads }) => threads.length > 0);
       update((state) => ({
         projects: Object.values(state.threads).reduce((all, thread) => withThreadMeta(all, metaOf(thread)), projects),
         projectsStatus: "ready",
@@ -85,27 +101,47 @@ export function createThreadActions(update: StudioUpdate, read: StudioRead, aban
   }
 
   async function readRecentThreads() {
-    const recent = read().projects.flatMap((project) => project.threads).filter((thread) => !thread.archived && !read().threads[thread.id])
+    const recent = allMetas(read().projects).filter((thread) => !thread.archived && !thread.parent && !read().threads[thread.id])
       .toSorted((left, right) => right.updatedAt - left.updatedAt).slice(0, RECENT_THREADS);
     for (const { id } of recent) await readThread(id).catch((cause: unknown) => console.error("Ein Chat konnte nicht gelesen werden.", cause));
   }
 
+  function shownBeside(id: string): Partial<StudioData> {
+    const { beside, activeThreadId } = read();
+    return beside?.thread === id && activeThreadId !== id ? swapped(read()) : {};
+  }
+
+  async function loadShown(id: string) {
+    markRead(id);
+    if (read().threads[id]) return;
+    try { await readThread(id); }
+    catch (cause) { update((state) => state.activeThreadId === id ? { loadError: errorMessage(cause, NOT_LOADED) } : {}); }
+  }
+
+  async function loaded(id: string): Promise<StudioThread | null> {
+    if (!read().threads[id]) await readThread(id).catch((cause: unknown) => { toast.error(errorMessage(cause, NOT_LOADED)); });
+    return read().threads[id] ?? null;
+  }
+
+  const removal = createRemoval(update, read, abandon, (id, project) => {
+    const { activeThreadId, beside } = read();
+    if (beside?.thread === id) update({ beside: null });
+    else if (activeThreadId === id && beside) update((state) => ({ ...swapped(state), beside: null }));
+    else if (activeThreadId === id) newThread(project);
+  }, () => loadProjects());
+
   return {
     loadProjects: () => loadProjects().then(() => { void readRecentThreads(); }),
     openThread: async (id) => {
-      update((state) => ({ activeThreadId: id, newThreadProject: null, loadError: null, draft: state.drafts[id] ?? EMPTY_DRAFT }));
-      markRead(id);
-      if (read().threads[id]) return;
-      try { await readThread(id); }
-      catch (cause) {
-        update((state) => state.activeThreadId === id ? { loadError: errorMessage(cause, "Der Chat konnte nicht geladen werden.") } : {});
-      }
+      const swap = shownBeside(id);
+      update((state) => ({ activeThreadId: id, newThreadProject: null, loadError: null, draft: state.drafts[id] ?? EMPTY_DRAFT, ...swap }));
+      await loadShown(id);
     },
     newThread,
     setWatching: (watching) => {
       update({ watching });
-      const { activeThreadId } = read();
-      if (watching && activeThreadId !== null) markRead(activeThreadId);
+      const { activeThreadId, beside } = read();
+      if (watching) for (const id of [activeThreadId, beside?.thread ?? null]) if (id !== null) markRead(id);
     },
     renameThread: async (id, title) => {
       const previous = findMeta(read().projects, id)?.title;
@@ -115,25 +151,42 @@ export function createThreadActions(update: StudioUpdate, read: StudioRead, aban
     },
     archiveThread: async (id, archived) => { await patchThread(id, { archived }, { archived: !archived }, "Der Chat konnte nicht archiviert werden."); },
     moveProject: async (from, to) => {
-      const chats = read().projects.flatMap((project) => project.threads).filter((thread) => samePath(thread.project, from));
+      const chats = allMetas(read().projects).filter((thread) => samePath(thread.project, from));
       const moved = await Promise.all(chats.map(({ id, project }) => patchThread(id, { project: to }, { project }, "Die Projektdatei konnte nicht zugeordnet werden.")));
       update((state) => chats.filter((_, index) => moved[index]).reduce((next, { id }) => ({ ...next, ...foundAgain(next, id) }), state));
       if (moved.every(Boolean)) update((state) => withMovedDraft(state, from, to));
     },
-    deleteThread: async (id) => {
-      const project = findMeta(read().projects, id)?.project ?? null;
-      const abandoned = abandon(id);
-      update((state) => ({
-        projects: withoutThread(state.projects, id),
-        threads: without(state.threads, id), drafts: without(state.drafts, id), problems: without(state.problems, id),
-      }));
-      if (read().activeThreadId === id) newThread(project);
-      await abandoned;
-      try { await deleteStudioThread(id); }
-      catch (cause) {
-        toast.error(errorMessage(cause, "Der Chat konnte nicht gelöscht werden."));
-        await loadProjects();
-      }
+    markThread: async (id, unread) => { await patchThread(id, { unread }, { unread: !unread }, NOT_MARKED); },
+    pinThread: async (id, pinned) => {
+      const meta = findMeta(read().projects, id);
+      if (!meta) return;
+      const orders = allMetas(read().projects).flatMap((thread) => thread.pinned && thread.order !== null ? [thread.order] : []);
+      await patchThread(id, { pinned, order: pinned ? Math.min(0, ...orders) - 1 : null }, { pinned: meta.pinned, order: meta.order }, NOT_PINNED);
     },
+    orderPinned: async (ids) => {
+      const moved = ids.flatMap((id, order) => { const meta = findMeta(read().projects, id); return meta && meta.order !== order ? [{ meta, order }] : []; });
+      await Promise.all(moved.map(({ meta, order }) => patchThread(meta.id, { order }, { order: meta.order }, "Die Reihenfolge konnte nicht gespeichert werden.")));
+    },
+    readThread: loaded,
+    suggestTitle: async (id) => {
+      const thread = await loaded(id);
+      const title = thread && proposedTitle(thread);
+      if (!title) return;
+      if (title === thread.title) { toast.info("Der Titel passt schon."); return; }
+      await patchThread(id, { title }, { title: thread.title }, "Der Chat konnte nicht umbenannt werden.");
+    },
+    deleteThreads: removal.remove,
+    openBeside: async (id) => {
+      if (read().activeThreadId === id) return;
+      update(({ beside }) => ({ beside: { thread: id, project: null, side: beside?.side ?? "right" } }));
+      await loadShown(id);
+    },
+    focusBeside: () => {
+      if (!read().beside) return;
+      update(swapped);
+      const { activeThreadId } = read();
+      if (activeThreadId !== null) void loadShown(activeThreadId);
+    },
+    closeBeside: () => update({ beside: null }),
   };
 }

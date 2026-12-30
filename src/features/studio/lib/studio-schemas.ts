@@ -16,6 +16,8 @@ export const contextSchema = z.object({
   notes: z.array(noteSchema),
   styles: z.array(z.object({ id: z.string(), name: z.string(), instructions: z.string() })),
   layers: z.array(z.object({ comp: z.number(), layer: z.number(), name: z.string(), hint: z.string().optional() })),
+  skills: z.array(z.object({ name: z.string(), description: z.string() })).default([]),
+  fonts: z.array(z.object({ family: z.string() })).default([]),
 });
 
 export const imageSchema = z.object({ type: z.literal("image"), media_type: z.string(), data: z.string() });
@@ -25,6 +27,7 @@ export const referenceSchema = z.object({ text: z.string(), image: imageSchema.n
 export const threadMetaSchema = z.object({
   id: z.string(), project: z.string().nullable(), title: z.string(),
   createdAt: z.number(), updatedAt: z.number(), archived: z.boolean(), unread: z.boolean(),
+  pinned: z.boolean().default(false), order: z.number().nullable().default(null), parent: z.object({ thread: z.string(), call: z.string() }).nullable().default(null),
 });
 
 const providerSchema = z.object({
@@ -44,6 +47,17 @@ export const versionSchema = z.object({ id: z.string(), number: z.number(), crea
 const answerSchema = z.object({ end: z.number(), startedAt: z.number(), workedUntil: z.number().nullable(), finishedAt: z.number(), recipient: z.string().nullable().optional(), from: z.number().optional() });
 
 export const studioEventSchema = z.union([turnEventSchema, z.object({ type: z.literal("progress"), text: z.string(), share: z.number() })]);
+
+export const childEventSchema = z.object({
+  parent: z.string(), call: z.string(), child: z.string(), title: z.string(),
+  event: z.union([studioEventSchema, z.object({ type: z.literal("start"), task: z.string() }), z.object({ type: z.literal("end"), error: z.string().nullable() })]),
+});
+
+export const backgroundEventSchema = z.object({ thread: z.string(), state: z.enum(["opening", "running", "saving", "done", "failed"]) });
+
+export const capacitySchema = z.object({ running: z.number(), most: z.number(), freeMemoryGb: z.number(), mayStart: z.boolean() });
+
+export const foundSchema = z.object({ thread: z.string(), position: z.number(), excerpt: z.string() });
 
 export const threadSchema = threadMetaSchema.extend({
   transcript: transcriptSchema,

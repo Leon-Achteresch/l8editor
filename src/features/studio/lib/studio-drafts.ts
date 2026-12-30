@@ -3,7 +3,7 @@ import type { StudioDraft } from "../types/studio-draft";
 import { contextSchema, imageSchema, referenceSchema } from "./studio-schemas";
 
 export const NEW_THREAD = "new";
-export const EMPTY_DRAFT: StudioDraft = { text: "", files: [], images: [], media: [], notes: [], styles: [], layers: [], plan: false, reference: null };
+export const EMPTY_DRAFT: StudioDraft = { text: "", files: [], images: [], media: [], notes: [], styles: [], layers: [], skills: [], fonts: [], plan: false, reference: null };
 
 const STORAGE_KEY = "l8editor:studio-drafts";
 const draftSchema = contextSchema.extend({ text: z.string(), files: z.array(z.string()), images: z.array(imageSchema), plan: z.boolean(), reference: referenceSchema.nullable().default(null) });
@@ -13,7 +13,7 @@ export function isEmptyDraft(draft: StudioDraft) {
 }
 
 export function hasAttachments(draft: StudioDraft) {
-  return draft.reference !== null || [draft.files, draft.images, draft.media, draft.notes, draft.styles, draft.layers].some((list) => list.length > 0);
+  return draft.reference !== null || [draft.files, draft.images, draft.media, draft.notes, draft.styles, draft.layers, draft.skills, draft.fonts].some((list) => list.length > 0);
 }
 
 export function readDrafts(): Record<string, StudioDraft> {

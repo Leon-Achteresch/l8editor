@@ -18,18 +18,15 @@ export const useStudioStore = create<StudioState>()((set, get) => {
   const desk = createDesk(update, get, (thread) => void get().openThread(thread));
   const runner = createRunner(desk);
   const abandon = async (thread: string) => {
-    if (get().run?.thread === thread) {
-      runner.stop();
-      await runner.settled();
-    }
-    await desk.save(thread).catch(() => undefined);
+    runner.stop(thread);
+    await runner.settled(thread);
   };
   return {
     ...initialStudioData(),
     ...createDraftActions(update),
     ...createThreadActions(update, get, abandon),
     ...createQueueActions(desk, runner),
-    ...createVersionActions(desk, runner),
+    ...createVersionActions(desk, runner, (id) => get().readThread(id)),
   };
 });
 

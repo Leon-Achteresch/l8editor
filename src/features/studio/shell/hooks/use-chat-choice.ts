@@ -16,7 +16,7 @@ async function mayShow(path: string | null) {
 }
 
 function somethingRuns() {
-  return useStudioStore.getState().runningThreadId !== null || useAiActivityStore.getState().owner !== null || useRecordingStore.getState().recording;
+  return useStudioStore.getState().run !== null || useAiActivityStore.getState().owner !== null || useRecordingStore.getState().recording;
 }
 
 export function useChatChoice(workspace: EditorWorkspaceState): ChatChoice {

@@ -22,7 +22,7 @@ export function useConfirmRequests() {
     const running = timers.current;
     listen(CONFIRM_EVENT, (event) => {
       const request = confirmRequestSchema.safeParse(event.payload);
-      if (!request.success || (request.data.origin !== "mcp" && useAiActivityStore.getState().owner === "studio")) return;
+      if (!request.success || (request.data.origin !== "mcp" && (request.data.thread || useAiActivityStore.getState().owner === "studio"))) return;
       const { id, expires_in_ms } = request.data;
       setQueue((current) => [...current, request.data]);
       running.set(id, setTimeout(() => {

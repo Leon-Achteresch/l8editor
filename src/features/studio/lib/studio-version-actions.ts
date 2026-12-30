@@ -20,7 +20,9 @@ function withVersion(versions: StudioVersion[], version: StudioVersion) {
   return versions.some((known) => known.id === version.id) ? versions : [...versions, version];
 }
 
-export function createVersionActions(desk: StudioDesk, runner: StudioRunner): StudioVersionActions {
+const NO_VERSION = "Dieser Chat hat noch keine Version.";
+
+export function createVersionActions(desk: StudioDesk, runner: StudioRunner, readThread: (id: string) => Promise<StudioThread | null>): StudioVersionActions {
   const { update, read, change, report, saveSoon } = desk;
 
   function active() {
@@ -47,6 +49,15 @@ export function createVersionActions(desk: StudioDesk, runner: StudioRunner): St
     saveSoon(id);
   }
 
+  async function forkFrom(thread: StudioThread, version: string) {
+    if (recordingBlocks()) return;
+    try {
+      const fork = await forkStudioThread(thread.id, version, variantTitle(thread.title));
+      if (read().problems[thread.id]?.kind === "missing") moveFailed(thread.id, fork);
+      update((state) => ({ ...withThread(state, fork), activeThreadId: fork.id, newThreadProject: null, loadError: null, draft: state.drafts[fork.id] ?? EMPTY_DRAFT }));
+    } catch (cause) { toast.error(errorMessage(cause, "Die Variante konnte nicht angelegt werden.")); }
+  }
+
   return {
     restoreVersion: async (id) => {
       const thread = active();
@@ -68,12 +79,13 @@ export function createVersionActions(desk: StudioDesk, runner: StudioRunner): St
     },
     forkVersion: async (id) => {
       const thread = active();
-      if (!thread || recordingBlocks()) return;
-      try {
-        const fork = await forkStudioThread(thread.id, id, variantTitle(thread.title));
-        if (read().problems[thread.id]?.kind === "missing") moveFailed(thread.id, fork);
-        update((state) => ({ ...withThread(state, fork), activeThreadId: fork.id, newThreadProject: null, loadError: null, draft: state.drafts[fork.id] ?? EMPTY_DRAFT }));
-      } catch (cause) { toast.error(errorMessage(cause, "Die Variante konnte nicht angelegt werden.")); }
+      if (thread) await forkFrom(thread, id);
+    },
+    forkThread: async (id) => {
+      const thread = await readThread(id);
+      const version = thread?.versions.at(-1);
+      if (thread && version) await forkFrom(thread, version.id);
+      else if (thread) toast.info(NO_VERSION);
     },
   };
 }

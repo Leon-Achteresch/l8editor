@@ -3,6 +3,11 @@ import type { StudioAiTarget } from "./studio-ai-target";
 import type { StudioContext } from "./studio-context";
 import type { StudioReference } from "./studio-reference";
 
+export interface StudioParent {
+  thread: string;
+  call: string;
+}
+
 export interface StudioThreadMeta {
   id: string;
   project: string | null;
@@ -11,6 +16,9 @@ export interface StudioThreadMeta {
   updatedAt: number;
   archived: boolean;
   unread: boolean;
+  pinned: boolean;
+  order: number | null;
+  parent: StudioParent | null;
 }
 
 export type StudioMessageState = "planned" | "running" | "stopped" | "failed";

@@ -19,7 +19,7 @@ function layerNow(mention: StudioLayerMention, comps: StudioCompositions): Studi
 }
 
 export async function currentContext(context: StudioContext): Promise<StudioContext> {
-  const { media, notes, layers, styles } = context;
+  const { media, notes, layers } = context;
   if (!media.length && !notes.length && !layers.length) return context;
   const { items } = await readOpenProject();
   const wanted = new Set([...notes, ...layers].map((mention) => mention.comp));
@@ -30,5 +30,5 @@ export async function currentContext(context: StudioContext): Promise<StudioCont
     const item = items.find((candidate) => candidate.id === known.item && candidate.name === known.name);
     mediaNow.push(item ? await readMedia(item) : { ...known, hint: MEDIA_GONE });
   }
-  return { styles, media: mediaNow, notes: notes.map((note) => noteNow(note, comps)), layers: layers.map((layer) => layerNow(layer, comps)) };
+  return { ...context, media: mediaNow, notes: notes.map((note) => noteNow(note, comps)), layers: layers.map((layer) => layerNow(layer, comps)) };
 }

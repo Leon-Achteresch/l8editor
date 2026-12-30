@@ -4,6 +4,9 @@ import { turnSchema } from "@/features/ai-chat/lib/chat-schemas";
 import { withRecentImages } from "@/features/ai-chat/lib/recent-images";
 import type { AgentTurn, ChatMessage } from "@/features/ai-chat/types/ai-chat";
 import type { AiTarget } from "@/features/ai-chat/types/ai-profile";
+import type { StudioCapacity } from "../types/studio-capacity";
+import type { StudioFont } from "../types/studio-context";
+import type { StudioFound } from "../types/studio-found";
 import type { StudioCheckedMedia } from "../types/studio-media-problem";
 import type { StudioEvent } from "../types/studio-run";
 import type { StudioStyle } from "../types/studio-style";
@@ -11,7 +14,7 @@ import type { StudioProject, StudioThread, StudioThreadMeta, StudioVersion } fro
 import type { StudioThreadPatch } from "../types/studio-thread-patch";
 import type { StudioTurn } from "../types/studio-turn";
 import { savedThread } from "./studio-saved-thread";
-import { checkedMediaSchema, projectsSchema, studioEventSchema, styleSchema, threadMetaSchema, threadSchema, versionSchema } from "./studio-schemas";
+import { capacitySchema, checkedMediaSchema, foundSchema, projectsSchema, studioEventSchema, styleSchema, threadMetaSchema, threadSchema, versionSchema } from "./studio-schemas";
 
 export async function loadStudioProjects(): Promise<StudioProject[]> {
   return projectsSchema.parse(await invoke<unknown>("studio_projects"));
@@ -31,6 +34,18 @@ export async function updateStudioThread(id: string, patch: StudioThreadPatch): 
 
 export async function deleteStudioThread(id: string): Promise<void> {
   await invoke("studio_thread_delete", { id });
+}
+
+export async function searchStudioThreads(text: string): Promise<StudioFound[]> {
+  return z.array(foundSchema).parse(await invoke<unknown>("studio_thread_search", { text }));
+}
+
+export async function studioCapacity(): Promise<StudioCapacity> {
+  return capacitySchema.parse(await invoke<unknown>("studio_capacity"));
+}
+
+export async function importStudioFont(thread: string, path: string): Promise<StudioFont> {
+  return z.object({ family: z.string() }).parse(await invoke<unknown>("studio_font_import", { thread, path }));
 }
 
 export async function createStudioProject(name: string): Promise<string> {

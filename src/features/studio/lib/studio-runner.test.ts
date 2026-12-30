@@ -47,7 +47,7 @@ async function idle() {
 }
 
 function storedThread(patch: Partial<StudioThread>): StudioThread {
-  return { id: "alt", project: "C:\\Videos\\Alt\\Alt.ecproj", title: "Alt", createdAt: 1, updatedAt: 1, archived: false, unread: false, transcript: { messages: [], pendingResults: [], local: false }, queue: [], versions: [], answers: [], ...patch };
+  return { id: "alt", project: "C:\\Videos\\Alt\\Alt.ecproj", title: "Alt", createdAt: 1, updatedAt: 1, archived: false, unread: false, pinned: false, order: null, parent: null, transcript: { messages: [], pendingResults: [], local: false }, queue: [], versions: [], answers: [], ...patch };
 }
 
 beforeEach(async () => {
@@ -75,7 +75,7 @@ describe("sending", () => {
     const answer = await turn(1);
     expect(answer.project).toBe("C:\\Videos\\Mach ein Intro für mein Café\\Mach ein Intro für mein Café.ecproj");
     expect(active()?.project).toBe(answer.project);
-    expect(answer.studio).toEqual({ thread: state().activeThreadId, approval: "ask", effort: null, plan: false, address: null });
+    expect(answer.studio).toEqual({ thread: state().activeThreadId, place: "app", files: [], approval: "ask", effort: null, plan: false, address: null });
     answer.finish();
     await idle();
     expect(texts(active()?.transcript.messages ?? [])).toEqual(["Mach ein Intro für mein Café", "Fertig."]);
@@ -412,13 +412,13 @@ describe("several chats", () => {
     const a = state().activeThreadId ?? "";
     state().newThread();
     write("Video B");
-    await state().deleteThread(a);
+    state().deleteThreads([a]);
     answer.emit({ type: "text", text: "spät" });
     expect(state().threads[a]).toBeUndefined();
-    expect(studio.threads.has(a)).toBe(false);
+    expect(state().projects.flatMap((project) => project.threads).some((thread) => thread.id === a)).toBe(false);
     (await turn(2)).finish();
     await idle();
-    expect(studio.threads.has(a)).toBe(false);
+    expect(state().threads[a]).toBeUndefined();
   });
 
   it("waits while the chat in the editor answers", async () => {
@@ -1109,5 +1109,5 @@ describe("restart and questions", () => {
 });
 
 function queued(id: string): StudioThread["queue"][number] {
-  return { id, kind: "message", state: "planned", queuedAt: 1, call: null, reference: null, text: id, context: { media: [], notes: [], styles: [], layers: [] }, images: [], files: [], plan: false, provider: null };
+  return { id, kind: "message", state: "planned", queuedAt: 1, call: null, reference: null, text: id, context: { media: [], notes: [], styles: [], layers: [], skills: [], fonts: [] }, images: [], files: [], plan: false, provider: null };
 }

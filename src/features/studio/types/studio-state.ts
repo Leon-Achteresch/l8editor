@@ -4,6 +4,7 @@ import type { StudioDraft } from "./studio-draft";
 import type { StudioProblem } from "./studio-problem";
 import type { StudioApprovalRequest, StudioRun } from "./studio-run";
 import type { StudioSettings } from "./studio-settings";
+import type { StudioBeside } from "./studio-beside";
 import type { StudioProject, StudioThread } from "./studio-thread";
 
 export interface StudioData {
@@ -14,7 +15,8 @@ export interface StudioData {
   activeThreadId: string | null;
   newThreadProject: string | null;
   loadError: string | null;
-  runningThreadId: string | null;
+  beside: StudioBeside | null;
+  runningThreadIds: string[];
   waitingThreadIds: string[];
   failedThreadIds: string[];
   interruptedThreadIds: string[];
@@ -22,6 +24,7 @@ export interface StudioData {
   draft: StudioDraft;
   drafts: Readonly<Record<string, StudioDraft>>;
   run: StudioRun | null;
+  background: Readonly<Record<string, StudioRun>>;
   approvals: StudioApprovalRequest[];
   problems: Readonly<Record<string, StudioProblem>>;
   target: StudioAiTarget | null;
@@ -37,7 +40,15 @@ export interface StudioThreadActions {
   setWatching: (watching: boolean) => void;
   renameThread: (id: string, title: string) => Promise<void>;
   archiveThread: (id: string, archived: boolean) => Promise<void>;
-  deleteThread: (id: string) => Promise<void>;
+  markThread: (id: string, unread: boolean) => Promise<void>;
+  pinThread: (id: string, pinned: boolean) => Promise<void>;
+  orderPinned: (ids: string[]) => Promise<void>;
+  suggestTitle: (id: string) => Promise<void>;
+  readThread: (id: string) => Promise<StudioThread | null>;
+  deleteThreads: (ids: string[]) => void;
+  openBeside: (id: string) => Promise<void>;
+  focusBeside: () => void;
+  closeBeside: () => void;
   moveProject: (from: string, to: string) => Promise<void>;
 }
 
@@ -59,6 +70,7 @@ export interface StudioQueueActions {
   sendNow: (id: string) => void;
   resumeQueue: () => void;
   stop: () => void;
+  stopThread: (id: string) => Promise<void>;
   retry: () => void;
   answerCard: (call: string, content: string) => void;
   answerApproval: (id: string, approve: boolean) => void;
@@ -71,6 +83,7 @@ export interface StudioQueueActions {
 export interface StudioVersionActions {
   restoreVersion: (version: string) => Promise<void>;
   forkVersion: (version: string) => Promise<void>;
+  forkThread: (id: string) => Promise<void>;
 }
 
 export type StudioState = StudioData & StudioThreadActions & StudioDraftActions & StudioQueueActions & StudioVersionActions;

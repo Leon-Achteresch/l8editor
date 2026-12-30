@@ -9,7 +9,6 @@ import { EDITOR_DRAFT_COMMIT, EDITOR_SAVED_STATE, isEditorDraftCommit } from "@/
 import { mockResizeHitAreas } from "@/editor/layout/test/mock-resize-hit-areas";
 import { createLiveValue } from "@/editor/playback/lib/live-value";
 import type { Snapshot } from "@/editor/types/editor";
-import { EMPTY_ANSWER } from "@/features/ai-chat/lib/turn-events";
 import { useFeedbackStore } from "@/features/feedback/lib/feedback-store";
 import { startReport } from "@/features/feedback/lib/start-report";
 import { createQueryClient } from "@/lib/query-client";
@@ -20,7 +19,7 @@ import { useChatPanelStore } from "@/stores/chat-panel-store";
 import { useRecordingStore } from "@/stores/recording-store";
 import { StudioApprovalCard } from "../chat/StudioApprovalCard";
 import { useStudioStore } from "../lib/studio-store";
-import { FILM, INTRO, NOW, sampleProject, sampleThread, showStudio } from "../test/studio-samples";
+import { FILM, INTRO, NOW, sampleProject, sampleRun, sampleThread, showStudio } from "../test/studio-samples";
 import { useStudioLayoutStore } from "./lib/studio-layout-store";
 import { LazyStudioPanels } from "./LazyStudioPanels";
 
@@ -374,11 +373,11 @@ it("follows a project another program opened while the studio is shown", async (
 
 it("leaves a project alone that was opened while an answer runs", async () => {
   await openStudio();
-  act(() => useStudioStore.setState({ runningThreadId: "schnitt" }));
+  act(() => useStudioStore.setState({ run: sampleRun("schnitt") }));
   act(() => openInEngine(INTRO));
   const preview = await screen.findByRole("region", { name: "Vorschau" });
   expect(within(preview).getByRole("button", { name: "Projekt öffnen" })).toHaveProperty("disabled", true);
-  act(() => useStudioStore.setState({ runningThreadId: null }));
+  act(() => useStudioStore.setState({ run: null }));
   await settle();
   expect(within(preview).getByRole("button", { name: "Projekt öffnen" })).toHaveProperty("disabled", false);
   expect([activeChat(), opened()]).toEqual(["schnitt", []]);
@@ -404,7 +403,7 @@ it("opens the project of a new variant but of no other chat that appears", async
 });
 
 it.each([
-  ["the studio answers", () => useStudioStore.setState({ runningThreadId: "schnitt" })],
+  ["the studio answers", () => useStudioStore.setState({ run: sampleRun("schnitt") })],
   ["the editor chat answers", () => useAiActivityStore.setState({ owner: "chat" })],
 ])("shows another chat without opening its project while %s", async (_reason, begin) => {
   await openStudio();
@@ -737,8 +736,7 @@ it("asks for the saved state after every answer, also when no version was made",
   const asked = vi.fn();
   window.addEventListener(EDITOR_SAVED_STATE, asked);
   cleanups.push(() => window.removeEventListener(EDITOR_SAVED_STATE, asked));
-  const run = { answer: "a", thread: "schnitt", message: "m", phase: "saving" as const, startedAt: NOW, stepStartedAt: NOW, workedUntil: null, stopping: false, progress: null, live: EMPTY_ANSWER };
-  act(() => useStudioStore.setState({ run }));
+  act(() => useStudioStore.setState({ run: sampleRun("schnitt", { phase: "saving" }) }));
   expect(asked).not.toHaveBeenCalled();
   act(() => useStudioStore.setState({ run: null }));
   expect(asked).toHaveBeenCalledOnce();
