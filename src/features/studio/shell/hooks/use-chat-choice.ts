@@ -3,6 +3,7 @@ import type { EditorWorkspaceState } from "@/editor/types/editor-workspace";
 import { useAiActivityStore } from "@/stores/ai-activity-store";
 import { useRecordingStore } from "@/stores/recording-store";
 import { findMeta, samePath } from "../../lib/studio-lists";
+import { backgroundIn, runOf } from "../../lib/studio-runs";
 import { useStudioStore } from "../../lib/studio-store";
 import { mayLeaveWorkspace, recordingBlocks } from "../lib/leave-workspace";
 import { useStudioLayoutStore } from "../lib/studio-layout-store";
@@ -35,7 +36,7 @@ export function useChatChoice(workspace: EditorWorkspaceState): ChatChoice {
     const openChosenProject = (id: string) => {
       const target = targetOf(id);
       const project = latest.current.snapshot?.project;
-      if (!target?.exists || !project || project.dirty || somethingRuns()) return;
+      if (!target?.exists || !project || project.dirty || somethingRuns() || backgroundIn(useStudioStore.getState(), target.path)) return;
       if (!samePath(target.path, useStudioLayoutStore.getState().opening?.path ?? project.path)) void openProject(target.path);
     };
     return {
@@ -45,10 +46,14 @@ export function useChatChoice(workspace: EditorWorkspaceState): ChatChoice {
         void useStudioStore.getState().openThread(id);
         openChosenProject(id);
       },
+      openBeside: (id: string) => useStudioStore.getState().openBeside(id),
       newThread: async (project: string | null) => { if (await mayShow(project)) useStudioStore.getState().newThread(project); },
     };
   });
-  useEffect(() => useStudioStore.subscribe(({ activeThreadId }, previous) => {
+  useEffect(() => useStudioStore.subscribe((state, previous) => {
+    const { activeThreadId } = state;
+    const built = activeThreadId === previous.activeThreadId && runOf(previous, activeThreadId)?.place === "background" && runOf(state, activeThreadId) === null;
+    if (built && activeThreadId !== null && state.problems[activeThreadId] === undefined) choice.openChosenProject(activeThreadId);
     const variant = activeThreadId !== null && previous.activeThreadId !== null && activeThreadId !== previous.activeThreadId && !findMeta(previous.projects, activeThreadId);
     if (variant) choice.openChosenProject(activeThreadId);
   }), [choice]);

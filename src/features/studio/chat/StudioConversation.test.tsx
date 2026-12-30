@@ -16,7 +16,7 @@ import { useStudioStyles } from "../lib/studio-styles-store";
 import { answerInvoke, createFakeStudio, showOpenProject } from "../test/fake-studio";
 import type { StudioStyle } from "../types/studio-style";
 import type { FakeStudio } from "../types/studio-test-backend";
-import { StudioConversation } from "./StudioConversation";
+import { StudioChats } from "./StudioChats";
 
 const mocks = vi.hoisted(() => ({ invoke: vi.fn(), events: new Map<string, (event: { payload: unknown }) => void>(), drop: null as ((event: { payload: unknown }) => void) | null, toast: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke, isTauri: () => true, Channel: class { onmessage: (event: unknown) => void = () => undefined; } }));
@@ -46,7 +46,7 @@ const use = (id: string, name: string, input: unknown): ToolUseBlock => ({ type:
 
 async function show(works = cli.ready) {
   const user = userEvent.setup();
-  render(<MotionProvider><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><StudioConversation /></QueryClientProvider></MotionProvider>);
+  render(<MotionProvider><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><StudioChats /></QueryClientProvider></MotionProvider>);
   if (works) await waitFor(() => expect(state().target).not.toBeNull());
   return user;
 }

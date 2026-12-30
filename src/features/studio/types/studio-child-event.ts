@@ -1,6 +1,6 @@
 import type { StudioEvent } from "./studio-run";
 
-export type StudioChildStep = StudioEvent | { type: "start"; task: string } | { type: "end"; error: string | null };
+export type StudioChildStep = StudioEvent | { type: "started" } | { type: "ended"; state: "done" | "failed" | "stopped"; error: string | null };
 
 export interface StudioChildEvent {
   parent: string;

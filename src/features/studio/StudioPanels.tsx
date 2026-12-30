@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent } from "react";
 import { m } from "motion/react";
 import { useEditorVisible } from "@/editor/hooks/use-editor-visible";
 import { useMotionFeedback } from "@/hooks/use-motion-feedback";
-import { StudioConversation } from "./chat/StudioConversation";
+import { StudioChats } from "./chat/StudioChats";
 import { useStudioStore } from "./lib/studio-store";
 import { StudioPreviewPanel } from "./preview/StudioPreviewPanel";
 import type { StudioWorkspaceProps } from "./preview/types/studio-preview";
@@ -40,7 +40,7 @@ export function StudioPanels({ workspace, timelineSession }: StudioWorkspaceProp
   }, useEditorVisible());
   useStudioEntry(workspace.snapshot ? workspace.snapshot.project.path : undefined);
   return <m.div {...reveal} className="editor-workspace studio-workspace">
-    <StudioLayout narrow={narrow} maximized={maximized} onKeys={onKeys} sidebar={sidebar && <StudioSidebar onOpenThread={choice.openThread} onNewThread={choice.newThread} />} conversation={<StudioConversation />}
+    <StudioLayout narrow={narrow} maximized={maximized} onKeys={onKeys} sidebar={sidebar && <StudioSidebar onOpenThread={choice.openThread} onNewThread={choice.newThread} onOpenBeside={choice.openBeside} />} conversation={<StudioChats />}
       preview={preview && <StudioPreviewPanel workspace={workspace} timelineSession={timelineSession} onOpenProject={(path) => void choice.openProject(path)} />} />
   </m.div>;
 }

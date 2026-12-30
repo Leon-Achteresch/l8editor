@@ -1,11 +1,11 @@
 import { StudioNotice } from "../chat/StudioNotice";
 import { draftKey } from "../lib/studio-state";
-import { useStudioStore } from "../lib/studio-store";
+import { useStudioChat } from "../chat/lib/studio-pane";
 import { cancelVoice, recogniseAgain, startVoice } from "./lib/voice-session";
 import { useVoiceStore } from "./lib/voice-store";
 
 export function VoiceProblemNotice() {
-  const key = useStudioStore(draftKey);
+  const key = useStudioChat(draftKey);
   const problem = useVoiceStore((state) => state.draft === key ? state.problem : null);
   if (!problem) return null;
   const kept = problem.retry === "recognise";

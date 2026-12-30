@@ -4,11 +4,12 @@ import { errorMessage } from "@/lib/error-message";
 import { toast } from "@/lib/toast";
 import { activeThread } from "../../lib/studio-active";
 import { useStudioStore } from "../../lib/studio-store";
+import { useStudioChat } from "../lib/studio-pane";
 
 export function useMissingProject() {
-  const moveProject = useStudioStore((state) => state.moveProject);
-  const forkVersion = useStudioStore((state) => state.forkVersion);
-  const last = useStudioStore((state) => activeThread(state)?.versions.at(-1)?.id ?? null);
+  const moveProject = useStudioChat((state) => state.moveProject);
+  const forkVersion = useStudioChat((state) => state.forkVersion);
+  const last = useStudioChat((state) => activeThread(state)?.versions.at(-1)?.id ?? null);
 
   async function choose() {
     const missing = activeThread(useStudioStore.getState());

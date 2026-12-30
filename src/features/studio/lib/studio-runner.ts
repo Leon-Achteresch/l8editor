@@ -19,7 +19,7 @@ import { giveBack } from "./studio-give-back";
 import { samePath } from "./studio-lists";
 import { HELD_BACK, needsConsent } from "./studio-local-talk";
 import { prepareInBackground, prepareMessage } from "./studio-prepare";
-import { answerProblem, StudioFailure } from "./studio-problems";
+import { answerProblem, isRefusal, StudioFailure } from "./studio-problems";
 import { confirmProvider } from "./studio-provider-check";
 import { heldQueue, nextThread, plannedMessage, projectIsBusy } from "./studio-queue";
 import { respondTo } from "./studio-respond";
@@ -27,6 +27,7 @@ import { ownAnswers, runOf, runWith, withoutRun, withRun } from "./studio-runs";
 import { isShown, without } from "./studio-state";
 
 const CANCEL_AGAIN_MS = 1_000;
+const REFUSED_REST_MS = 3_000;
 const UNSAVED = new Set<StudioProblemKind | undefined>(["save", "version"]);
 export const STUDIO_BUSY = "Gerade läuft eine Antwort. Versuch es danach noch einmal.";
 
@@ -35,6 +36,7 @@ export function createRunner(desk: StudioDesk): StudioRunner {
   const inboxes = [createApprovalInbox(update, read, (thread) => tell("waiting", thread)), createBackgroundInbox(desk), createChildInbox(desk)];
   const working = new Map<string, Promise<void>>();
   const yielding = new Map<string, string>();
+  const resting = new Set<string>();
   let spreading: Promise<void> | null = null;
 
   function begin(thread: string, message: string | null, phase: StudioRunPhase, provider: StudioAiTarget | null, place: StudioTurnPlace) {
@@ -76,6 +78,13 @@ export function createRunner(desk: StudioDesk): StudioRunner {
     saveSoon(id);
   }
 
+  function waitAgain(id: string) {
+    resting.add(id);
+    setTimeout(() => { resting.delete(id); pump(); }, REFUSED_REST_MS);
+    change(id, ({ queue }) => ({ queue: queue.map((queued) => queued.state === "running" ? { ...queued, state: "planned" } : queued) }));
+    saveSoon(id);
+  }
+
   function failMessage(id: string, message: StudioQueuedMessage, cause: unknown) {
     change(id, ({ queue }) => ({ queue: queue.map((queued) => queued.id === message.id ? { ...queued, state: "failed" } : queued) }));
     report(id, answerProblem(cause));
@@ -114,7 +123,10 @@ export function createRunner(desk: StudioDesk): StudioRunner {
       mayShare(id, provider);
       await respondTo(desk, answer, id, message, context, problem === "interrupted", provider, place, { stop: () => stop(id), hold: () => holdQueue(id) });
       settleThread(id);
-    } catch (cause) { failMessage(id, message, cause); }
+    } catch (cause) {
+      if (isRefusal(cause)) waitAgain(id);
+      else failMessage(id, message, cause);
+    }
     finally { end(id, answer); }
   }
 
@@ -124,7 +136,7 @@ export function createRunner(desk: StudioDesk): StudioRunner {
 
   function waiting() {
     const state = read();
-    const thread = state.target && !useRecordingStore.getState().recording ? nextThread(state) : null;
+    const thread = state.target && !useRecordingStore.getState().recording ? nextThread(state, resting) : null;
     const message = thread && plannedMessage(thread);
     return thread && message?.provider ? { thread, message, provider: message.provider } : null;
   }

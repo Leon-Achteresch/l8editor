@@ -4,7 +4,7 @@ import { X } from "lucide-react";
 import { IconButton } from "@/components/interaction/IconButton";
 import { Spinner } from "@/components/ui/spinner";
 import { StudioSpeechModel } from "../chat/StudioSpeechModel";
-import { useStudioStore } from "../lib/studio-store";
+import { useStudioChat } from "../chat/lib/studio-pane";
 import { cancelVoice, finishVoice, recogniseAgain } from "./lib/voice-session";
 import { useVoiceStore } from "./lib/voice-store";
 import { VoiceListening } from "./VoiceListening";
@@ -18,7 +18,7 @@ export function VoiceBar() {
   const bar = useRef<HTMLDivElement>(null);
   const phase = useVoiceStore((state) => state.phase);
   const stream = useVoiceStore((state) => state.stream);
-  const written = useStudioStore((state) => state.draft.text.trim());
+  const written = useStudioChat((state) => state.draft.text.trim());
   useEffect(() => { bar.current?.focus({ preventScroll: true }); }, []);
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); cancelVoice(); }

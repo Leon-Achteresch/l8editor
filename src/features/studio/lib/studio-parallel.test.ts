@@ -1,7 +1,6 @@
 import { message as askUser } from "@tauri-apps/plugin-dialog";
 import { waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CANCELLED } from "@/features/ai-chat/lib/chat-notes";
 import { useAiActivityStore } from "@/stores/ai-activity-store";
 import { useProjectStore } from "@/stores/project-store";
 import { useRecordingStore } from "@/stores/recording-store";
@@ -173,6 +172,21 @@ describe("answers beside the open project", () => {
     expect(state().threads[b]?.transcript.messages).toEqual([]);
   });
 
+  it("waits quietly when Rust refuses a place after all", async () => {
+    startVideo("Video A");
+    const first = await turn(1);
+    const b = startVideo("Video B");
+    (await turn(2)).fail("studio-capacity");
+    await waitFor(() => expect(state().background[b]).toBeUndefined());
+    expect(state().problems[b]).toBeUndefined();
+    expect(state().threads[b]?.queue[0]?.state).toBe("planned");
+    await settle();
+    expect(studio.turns).toHaveLength(2);
+    first.finish();
+    await waitFor(() => expect(studio.turns).toHaveLength(3), { timeout: 5_000 });
+    expect(studio.turns[2]?.studio.thread).toBe(b);
+  });
+
   it("does not stop the other answer for Jetzt senden while there is room", async () => {
     studio.capacity = { ...ROOM, mayStart: false };
     const a = startVideo("Video A");
@@ -199,13 +213,16 @@ describe("subagents", () => {
   it("lists each one under its chat, shows it live and keeps it afterwards", async () => {
     const a = startVideo("Drei Szenen");
     const main = await turn(1);
-    event("kind", { type: "start", task: "Bau die Eröffnung" });
+    main.emit({ type: "message", message: { role: "assistant", content: [{ type: "tool_use", id: "ruf", name: "delegate", input: { tasks: [{ title: "Szene eins", task: "Bau die Eröffnung" }] } }] } });
+    await waitFor(() => expect(state().run?.live.messages).toHaveLength(1));
+    event("kind", { type: "started" });
+    expect(state().threads.kind?.transcript.messages[0]?.content).toEqual([{ type: "text", text: "Bau die Eröffnung" }]);
     event("kind", { type: "message", message: { role: "assistant", content: [{ type: "tool_use", id: "s", name: "code_scene", input: { action: "preview" } }] } });
     expect(findMeta(state().projects, "kind")).toMatchObject({ title: "Szene eins", parent: { thread: a, call: "ruf" }, project: state().threads[a]?.project });
     expect(state().runningThreadIds).toContain("kind");
     event("kind", { type: "result", result: { type: "tool_result", tool_use_id: "s", content: "{}", image: "AAAA" } });
     event("kind", { type: "text", text: "Steht." });
-    event("kind", { type: "end", error: null });
+    event("kind", { type: "ended", state: "done", error: null, scenes: [], seconds: 1 });
     expect(state().runningThreadIds).toEqual([a]);
     expect(state().threads.kind?.transcript.messages.at(-1)).toEqual({ role: "assistant", content: [{ type: "text", text: "Steht." }] });
     expect(state().threads.kind?.answers).toHaveLength(1);
@@ -217,12 +234,12 @@ describe("subagents", () => {
   it("stops one alone and reports a failure only there", async () => {
     startVideo("Zwei Szenen");
     await turn(1);
-    event("eins", { type: "start", task: "Eins" });
-    event("zwei", { type: "start", task: "Zwei" });
+    event("eins", { type: "started" });
+    event("zwei", { type: "started" });
     void state().stopThread("eins");
     expect(studio.calls.filter(([name]) => name === "ai_cancel")).toEqual([["ai_cancel", { id: "eins" }]]);
-    event("eins", { type: "end", error: CANCELLED });
-    event("zwei", { type: "end", error: "Kein Kontingent mehr." });
+    event("eins", { type: "ended", state: "stopped", error: null, scenes: [], seconds: 1 });
+    event("zwei", { type: "ended", state: "failed", error: "Kein Kontingent mehr.", scenes: [], seconds: 1 });
     expect(state().problems.eins).toBeUndefined();
     expect(state().problems.zwei).toBeDefined();
     expect(state().run?.stopping).toBe(false);
@@ -231,7 +248,7 @@ describe("subagents", () => {
   it("ends those still running when their chat ends", async () => {
     startVideo("Eine Szene");
     const main = await turn(1);
-    event("kind", { type: "start", task: "Eins" });
+    event("kind", { type: "started" });
     main.finish();
     await waitFor(() => expect(state().run).toBeNull());
     expect(state().runningThreadIds).toEqual([]);
@@ -242,8 +259,8 @@ describe("deleting with a way back", () => {
   it("hides the chat with its subagents at once, brings both back and deletes only after the wait", async () => {
     const a = startVideo("Video A");
     const main = await turn(1);
-    tell("studio:child", { parent: a, call: "ruf", child: "kind", title: "Szene", event: { type: "start", task: "Eins" } });
-    tell("studio:child", { parent: a, call: "ruf", child: "kind", title: "Szene", event: { type: "end", error: null } });
+    tell("studio:child", { parent: a, call: "ruf", child: "kind", title: "Szene", event: { type: "started" } });
+    tell("studio:child", { parent: a, call: "ruf", child: "kind", title: "Szene", event: { type: "ended", state: "done", error: null, scenes: [], seconds: 1 } });
     main.finish();
     await waitFor(() => expect(state().run).toBeNull());
     state().deleteThreads([a]);

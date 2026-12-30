@@ -216,6 +216,20 @@
 :root[data-motion=reduced] *, :root[data-motion=reduced] *::before, :root[data-motion=reduced] *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 
 :root[data-view=studio] {
+  --l8-font-sans: var(--studio-font, -apple-system), BlinkMacSystemFont, 'Inter Variable', 'Segoe UI', system-ui, sans-serif;
+  --l8-font-mono: var(--studio-code-font, 'SF Mono'), SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+  --l8-font-features: normal;
+  --l8-tracking: 0;
+  --l8-weight-medium: 500;
+  --l8-weight-strong: 600;
+  --l8-type-2xs: calc(var(--studio-size, 14px) * .7143);
+  --l8-type-xs: calc(var(--studio-size, 14px) * .7857);
+  --l8-type-sm: calc(var(--studio-size, 14px) * .8571);
+  --l8-type-md: var(--studio-size, 14px);
+  --l8-type-lg: calc(var(--studio-size, 14px) * 1.0714);
+  --l8-type-xl: calc(var(--studio-size, 14px) * 1.2857);
+  --l8-type-2xl: calc(var(--studio-size, 14px) * 1.7143);
+  --l8-type-code: var(--studio-code-size, 13px);
   --l8-ground: #ffffff;
   --l8-plate: #ffffff;
   --l8-well: #fafafa;

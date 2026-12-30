@@ -1,4 +1,4 @@
-.studio-preview { position: relative; display: flex; }
+.studio-preview { --l8-type-2xs: 10px; --l8-type-xs: 11px; --l8-type-sm: 12px; --l8-type-md: 13px; --l8-type-lg: 15px; --l8-type-xl: 18px; position: relative; display: flex; font-size: var(--l8-type-md); }
 .studio-preview-stage, .studio-preview-timeline { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .studio-preview-stage > .composition-panel, .studio-preview-timeline > .timeline-workspace { flex: 1 1 auto; min-height: 0; }
 .studio-preview .timeline-panel-tabs { display: none; }
@@ -23,6 +23,8 @@
 .studio-preview[data-pinning] .canvas-viewport, .studio-preview[data-pinning] .canvas-viewport * { cursor: crosshair; }
 .studio-preview-notice { align-items: center; justify-content: center; gap: var(--l8-space-2); padding: var(--l8-space-6); text-align: center; }
 .studio-preview-blank { flex-shrink: 1; width: min(100%, 520px); min-height: 0; aspect-ratio: 16 / 9; margin-bottom: var(--l8-space-3); padding: 10px; overflow: hidden; border: 1px solid var(--l8-line); border-radius: var(--l8-radius-md); background: var(--l8-stage); }
+.studio-preview-blank > img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.studio-preview-notice time { font-variant-numeric: tabular-nums; }
 .studio-preview-notice > strong { max-width: 420px; color: var(--l8-ink); font-size: var(--l8-type-lg); font-weight: var(--l8-weight-strong); letter-spacing: -.015em; overflow-wrap: anywhere; }
 .studio-preview-notice > p { max-width: 340px; color: var(--l8-ink-3); font-size: var(--l8-type-md); text-wrap: balance; overflow-wrap: anywhere; }
 .studio-preview-notice > button { margin-top: var(--l8-space-3); }

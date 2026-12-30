@@ -75,7 +75,7 @@ describe("sending", () => {
     const answer = await turn(1);
     expect(answer.project).toBe("C:\\Videos\\Mach ein Intro für mein Café\\Mach ein Intro für mein Café.ecproj");
     expect(active()?.project).toBe(answer.project);
-    expect(answer.studio).toEqual({ thread: state().activeThreadId, place: "app", files: [], approval: "ask", effort: null, plan: false, address: null });
+    expect(answer.studio).toEqual({ thread: state().activeThreadId, place: "app", files: [], approval: "ask", effort: null, plan: false, address: null, recipient: "codex" });
     answer.finish();
     await idle();
     expect(texts(active()?.transcript.messages ?? [])).toEqual(["Mach ein Intro für mein Café", "Fertig."]);

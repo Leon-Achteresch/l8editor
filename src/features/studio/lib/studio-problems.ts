@@ -5,6 +5,12 @@ import type { StudioProblem, StudioProblemKind } from "../types/studio-problem";
 const LOGIN = /codex login|auth login|melde dich|nicht angemeldet|not logged in|api-key|unauthorized|\b401\b/i;
 const LIMIT = /usage limit|rate limit|limit erreicht|kontingent|quota|\b429\b|zu viele anfragen/i;
 
+const REFUSALS = new Set(["studio-capacity", "studio-project-busy"]);
+
+export function isRefusal(cause: unknown) {
+  return REFUSALS.has(errorMessage(cause, ""));
+}
+
 export class StudioFailure extends Error {
   readonly kind: StudioProblemKind;
 

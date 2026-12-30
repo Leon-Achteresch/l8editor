@@ -14,6 +14,18 @@ export const MOTION_OPTIONS = [
   { value: "reduced", label: "Reduziert" },
 ] as const;
 
+export const STUDIO_FONT_OPTIONS = [
+  { value: "", label: "Standard" },
+  { value: "Inter Variable", label: "Inter" },
+  { value: "system-ui", label: "Schrift des Systems" },
+] as const;
+
+export const STUDIO_CODE_FONT_OPTIONS = [
+  { value: "", label: "Standard" },
+  { value: "Consolas", label: "Consolas" },
+  { value: "Cascadia Code", label: "Cascadia Code" },
+] as const;
+
 export const WHEEL_OPTIONS = [
   { value: "vertical", label: "Durch die Ebenen" },
   { value: "horizontal", label: "Durch die Zeit" },

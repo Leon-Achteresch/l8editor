@@ -29,6 +29,12 @@ export interface StudioPreviewNoticeProps {
   onShowVideo?: () => void;
 }
 
+export interface StudioBuildingNoticeProps {
+  answer: string;
+  busy: boolean;
+  onOpen: (path: string) => void;
+}
+
 export interface StudioVideoLengthProps {
   seconds: number;
   frameRate: number;

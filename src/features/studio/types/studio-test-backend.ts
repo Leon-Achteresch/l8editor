@@ -46,6 +46,5 @@ export interface FakeStudio {
   dialog: string;
   capacity: StudioCapacity | null;
   found: StudioFound[];
-  kept: Map<string, StudioVersion[]>;
   confirm: ((payload: unknown) => void) | null;
 }

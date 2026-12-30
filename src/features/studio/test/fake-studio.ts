@@ -1,6 +1,6 @@
 import type { AiProfile } from "@/features/ai-chat/types/ai-profile";
-import type { AgentTurn } from "@/features/ai-chat/types/ai-chat";
 import { useProjectStore } from "@/stores/project-store";
+import type { StudioAgentTurn as AgentTurn } from "../types/studio-outcome";
 import type { FakeStudio, FakeTurn } from "../types/studio-test-backend";
 import type { StudioThread } from "../types/studio-thread";
 import type { StudioTurn } from "../types/studio-turn";
@@ -12,7 +12,7 @@ const CANCELLED: AgentTurn = { ...FINISHED, messages: [], error: "Anfrage abgebr
 
 export function createFakeStudio(): FakeStudio {
   return {
-    path: null, dirty: false, epoch: 1, items: [], layers: {}, turns: [], threads: new Map(), versions: [], profiles: PROFILES, current: null, originals: [], missing: new Set(), broken: new Map(), kept: new Map(),
+    path: null, dirty: false, epoch: 1, items: [], layers: {}, turns: [], threads: new Map(), versions: [], profiles: PROFILES, current: null, originals: [], missing: new Set(), broken: new Map(),
     capacity: { running: 1, most: 1, freeMemoryGb: 8, mayStart: false }, found: [], calls: [], failing: new Map(), holding: new Map(), dialog: "Speichern", confirm: null,
   };
 }
@@ -55,20 +55,16 @@ function newVersion(studio: FakeStudio, end: number) {
   return version;
 }
 
-function keepBackgroundVersion(studio: FakeStudio, id: string, end: number) {
-  const thread = studio.threads.get(id);
-  if (thread) studio.kept.set(id, [...studio.kept.get(id) ?? [], newVersion(studio, end)]);
-}
-
 function startTurn(studio: FakeStudio, args: { id: string; profile: string; messages: FakeTurn["messages"]; studio: StudioTurn; onEvent: { onmessage: (event: unknown) => void } }) {
   return new Promise<AgentTurn>((resolve, reject) => {
     studio.turns.push({
       id: args.id, profile: args.profile, messages: args.messages, studio: args.studio, project: args.studio.place === "background" ? studio.threads.get(args.studio.thread)?.project ?? null : studio.path,
       emit: (event) => args.onEvent.onmessage(event),
       finish: (turn = {}) => {
-        if (args.studio.place === "background") keepBackgroundVersion(studio, args.studio.thread, args.messages.length + 1);
-        else studio.dirty = true;
-        resolve({ ...FINISHED, ...turn });
+        const behind = args.studio.place === "background";
+        if (!behind) studio.dirty = true;
+        const asked = args.messages.at(-1);
+        resolve({ ...FINISHED, ...(behind && asked ? { background: { asked, version: newVersion(studio, args.messages.length + 1), problem: null } } : {}), ...turn });
       },
       fail: (reason) => reject(reason),
     });
@@ -96,7 +92,7 @@ export async function answerInvoke(studio: FakeStudio, command: string, args: Re
   if (command === "studio_thread_load") {
     const thread = studio.threads.get(String(args.id));
     if (!thread) throw "Diesen Chat gibt es nicht mehr.";
-    return { ...structuredClone(thread), versions: [...studio.originals, ...thread.versions, ...studio.kept.get(thread.id) ?? []] };
+    return { ...structuredClone(thread), versions: [...studio.originals, ...thread.versions] };
   }
   if (command === "studio_thread_update") return { ...studio.threads.get(String(args.id)), ...(args.patch as object) };
   if (command === "studio_thread_delete") { studio.threads.delete(String(args.id)); return null; }
@@ -115,7 +111,7 @@ export async function answerInvoke(studio: FakeStudio, command: string, args: Re
   }
   if (command === "studio_capacity") return studio.capacity;
   if (command === "studio_thread_search") return studio.found;
-  if (command === "studio_font_import") return { family: String(args.path).split(/[\\/]/).at(-1)?.replace(/\.[^.]+$/, "") };
+  if (command === "studio_fonts_add") return (args.files as string[]).map((path) => ({ family: path.split(/[\\/]/).at(-1)?.replace(/\.[^.]+$/, ""), weights: [400], italic: false }));
   if (command === "studio_media_check") return (args.paths as string[]).map((path) => ({ path, problem: studio.broken.get(path) ?? null }));
   if (command === "studio_version_current") return studio.current;
   if (command === "studio_version_restore") studio.current = String(args.version);

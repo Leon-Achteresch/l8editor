@@ -2,16 +2,17 @@ import { Play } from "lucide-react";
 import { m } from "motion/react";
 import { Button } from "@/components/ui/button";
 import { useMotionFeedback } from "@/hooks/use-motion-feedback";
-import { useStudioStore } from "../lib/studio-store";
+import { useStudioChat } from "./lib/studio-pane";
 import { useQueueDrag } from "./hooks/use-queue-drag";
+import { runOf } from "../lib/studio-runs";
 import { StudioQueueRow } from "./StudioQueueRow";
 import type { StudioQueueProps } from "./types/studio-chat-props";
 
 export function StudioQueue({ messages, blocked }: StudioQueueProps) {
   const { reveal } = useMotionFeedback();
-  const move = useStudioStore((state) => state.moveQueued);
-  const resume = useStudioStore((state) => state.resumeQueue);
-  const running = useStudioStore((state) => state.run !== null);
+  const move = useStudioChat((state) => state.moveQueued);
+  const resume = useStudioChat((state) => state.resumeQueue);
+  const running = useStudioChat((state) => state.run !== null || runOf(state, state.activeThreadId) !== null);
   const { list, grab, onPointerMove } = useQueueDrag(move);
   const held = messages.some((message) => message.state === "stopped");
   const failed = messages.every((message) => message.state === "failed");

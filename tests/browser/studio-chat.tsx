@@ -1,7 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { AgentTurn, ChatMessage, TurnEvent } from "../../src/features/ai-chat/types/ai-chat";
-import { StudioConversation } from "../../src/features/studio/chat/StudioConversation";
+import { StudioChats } from "../../src/features/studio/chat/StudioChats";
 import { useStudioStore } from "../../src/features/studio/lib/studio-store";
 import type { StudioThread } from "../../src/features/studio/types/studio-thread";
 import { MotionProvider } from "../../src/providers/motion-provider";
@@ -123,5 +123,5 @@ const root = document.getElementById("root");
 if (!root) throw new Error("Fehlendes Testwurzelelement");
 const width = query.get("width");
 createRoot(root).render(<MotionProvider><QueryClientProvider client={new QueryClient()}><div className="editor" style={{ height: "100dvh", padding: 6, background: "var(--l8-ground)" }}>
-  <main className="editor-workspace studio-workspace" style={{ height: "100%" }}><section className="studio-panel" aria-label="Gespräch" style={{ width: width ? Number(width) : "100%", height: "100%", overflow: "hidden" }}><StudioConversation /></section></main>
+  <main className="editor-workspace studio-workspace" style={{ height: "100%" }}><section className="studio-panel" aria-label="Gespräch" style={{ width: width ? Number(width) : "100%", height: "100%", overflow: "hidden" }}><StudioChats /></section></main>
 </div></QueryClientProvider></MotionProvider>);

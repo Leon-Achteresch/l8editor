@@ -9,7 +9,7 @@ const blockSchema = z.discriminatedUnion("type", [
   toolResultSchema,
 ]);
 
-const messageSchema = z.object({ role: z.enum(["user", "assistant"]), content: z.array(blockSchema) });
+export const messageSchema = z.object({ role: z.enum(["user", "assistant"]), content: z.array(blockSchema) });
 
 const historySchema = z.object({ messages: z.array(messageSchema), pendingResults: z.array(toolResultSchema) });
 

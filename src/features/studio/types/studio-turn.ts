@@ -12,4 +12,5 @@ export interface StudioTurn {
   effort: StudioEffort | null;
   plan: boolean;
   address: string | null;
+  recipient: string | null;
 }

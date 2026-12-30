@@ -32,6 +32,8 @@
 .studio-thread-bar .editor-breadcrumb > strong { display: none; }
 .studio-title { display: flex; order: 3; flex: 0 1 auto; align-items: center; gap: var(--l8-space-2); min-width: 40px; color: var(--l8-ink-3); font-size: var(--l8-type-md); white-space: nowrap; pointer-events: none; }
 .studio-title > span { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+.studio-title > .studio-title-parent { flex: 0 1 auto; min-width: 32px; height: 26px; margin-inline: -6px; padding: 0 6px; overflow: hidden; border-radius: var(--l8-radius-xs); color: var(--l8-ink-3); font-size: inherit; font-weight: var(--l8-weight-regular); pointer-events: auto; }
+.studio-title > .studio-title-parent:hover { color: var(--l8-ink); }
 .studio-title > i { color: var(--l8-ink-faint); font-style: normal; }
 .studio-thread-bar .studio-title > h2 { display: block; flex: 0 1 auto; min-width: 40px; overflow: hidden; text-overflow: ellipsis; }
 .studio-title > small { flex-shrink: 0; padding: 2px 7px; border: 1px solid var(--l8-line-strong); border-radius: var(--l8-radius-pill); color: var(--l8-ink-3); font-size: var(--l8-type-xs); font-variant-numeric: tabular-nums; line-height: 1.3; }

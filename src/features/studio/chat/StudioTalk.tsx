@@ -2,10 +2,13 @@ import { AiChatNotice } from "@/features/ai-chat/AiChatNotice";
 import { activeApproval, activeThread } from "../lib/studio-active";
 import { threadCard } from "../lib/studio-card";
 import { endsConversation } from "../lib/studio-messages";
-import { useStudioStore } from "../lib/studio-store";
+import { projectIsBusy } from "../lib/studio-queue";
+import { runOf } from "../lib/studio-runs";
+import { useStudioChat } from "./lib/studio-pane";
 import type { StudioTalkProps } from "./types/studio-talk";
 import type { StudioTurnModel } from "./types/studio-turn-model";
 import { useCurrentVersion } from "./hooks/use-current-version";
+import { useFoundTurn } from "./hooks/use-found-turn";
 import { useRunAnnouncement } from "./hooks/use-run-announcement";
 import { useStudioTurns } from "./hooks/use-studio-turns";
 import { useTalkScroll } from "./hooks/use-talk-scroll";
@@ -25,19 +28,20 @@ function versionIn({ versions }: StudioTurnModel, id: string | null) {
 }
 
 export function StudioTalk({ loginLabel, onLogin }: StudioTalkProps) {
-  const activeId = useStudioStore((state) => state.activeThreadId);
-  const thread = useStudioStore(activeThread);
-  const run = useStudioStore((state) => state.run?.thread === state.activeThreadId ? state.run : null);
-  const locked = useStudioStore((state) => state.run !== null);
-  const approval = useStudioStore((state) => activeApproval(state));
-  const problem = useStudioStore((state) => activeId === null ? undefined : state.problems[activeId]);
-  const loadError = useStudioStore((state) => state.loadError);
-  const openThread = useStudioStore((state) => state.openThread);
+  const activeId = useStudioChat((state) => state.activeThreadId);
+  const thread = useStudioChat(activeThread);
+  const run = useStudioChat((state) => runOf(state, state.activeThreadId));
+  const locked = useStudioChat((state) => state.run !== null || projectIsBusy(state, activeThread(state)?.project ?? null));
+  const approval = useStudioChat((state) => activeApproval(state));
+  const problem = useStudioChat((state) => activeId === null ? undefined : state.problems[activeId]);
+  const loadError = useStudioChat((state) => state.loadError);
+  const openThread = useStudioChat((state) => state.openThread);
   const { turns, current: expected } = useStudioTurns(thread, run);
   const { current, changed } = useCurrentVersion(thread, expected);
-  const note = useStudioStore((state) => thread && changed !== null ? changeNote(thread, changed, state.projects) : null);
+  const note = useStudioChat((state) => thread && changed !== null ? changeNote(thread, changed, state.projects) : null);
   const announcement = useRunAnnouncement(thread, run, approval, problem !== undefined);
-  const { log, column, away, onScroll, jump } = useTalkScroll(activeId);
+  const { log, column, away, onScroll, jump, release } = useTalkScroll(activeId);
+  useFoundTurn(log, activeId, turns, release);
   const card = thread && !run ? threadCard(thread)?.id ?? null : null;
   const queuedAnswer = thread?.queue.find((message) => message.kind === "answer") ?? null;
   const goesOn = thread?.queue.some((message) => message.kind !== "message" && message.state === "planned") === true;

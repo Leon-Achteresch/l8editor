@@ -16,6 +16,7 @@ import type { EditorState, EngineCommand, Snapshot } from "../types/editor";
 import { isTauri } from "@tauri-apps/api/core";
 import { isFileDialogCommand, resolveFileCommand } from "@/features/desktop/lib/file-dialogs";
 import { isHandoverPackage } from "@/features/desktop/lib/project-files";
+import { mayOpenProject } from "@/features/desktop/lib/background-answers";
 import { protectUnsavedProject } from "@/features/desktop/lib/project-safety";
 import { registerDesktopCommands } from "@/features/desktop/lib/editor-commands";
 import type { EditorFrame, EditorPixels } from "../types/frame";
@@ -109,6 +110,7 @@ export function useEditor() {
         setIncomingHandovers((current) => current.includes(path) ? current : [...current, path]);
         return true;
       }
+      if (isTauri() && command === "file.open" && !await mayOpenProject(resolved.path)) return false;
       // The outer boundary prepared drafts; waiting for this queue entry here would deadlock.
       if (isTauri() && PROJECT_REPLACEMENT_COMMANDS.has(command) && !await protectUnsavedProject("Projekt wechseln", true, { draftsPrepared: true })) return false;
       if (!mounted.current) return false;

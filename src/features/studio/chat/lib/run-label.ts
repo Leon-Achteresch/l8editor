@@ -10,6 +10,7 @@ function openCall({ live }: StudioRun) {
 
 export function runLabel(run: StudioRun, thread: StudioThread): string {
   if (run.stopping) return "Wird gestoppt …";
+  if (run.engine) return run.engine === "opening" ? "Projekt wird geöffnet …" : "Version wird gespeichert …";
   if (run.phase === "restoring") return "Version wird zurückgeholt …";
   if (run.phase === "saving") return "Version wird gespeichert …";
   if (run.phase === "preparing") {

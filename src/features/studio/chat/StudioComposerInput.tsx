@@ -2,6 +2,8 @@ import { useId } from "react";
 import type { KeyboardEvent } from "react";
 import { MotionTextarea } from "@/components/interaction/MotionTextarea";
 import { useStudioStore } from "../lib/studio-store";
+import { useStudioChat } from "./lib/studio-pane";
+import { runOf } from "../lib/studio-runs";
 import { useAutoGrow } from "./hooks/use-auto-grow";
 import { useComposerMenu } from "./hooks/use-composer-menu";
 import { usePastedImages } from "./hooks/use-pasted-images";
@@ -9,16 +11,16 @@ import { lastSentText } from "./lib/last-sent";
 import { StudioComposerMenu } from "./StudioComposerMenu";
 import type { StudioComposerInputProps } from "./types/studio-composer";
 
-const EMPTY_TEXTS = { "@": "Keine Medien oder Ebenen gefunden", "#": "Kein Stil gefunden", "/": "Keine Aktion gefunden" };
+const EMPTY_TEXTS = { "@": "Keine Medien oder Ebenen gefunden", "#": "Kein Stil gefunden", "/": "Kein Skill und keine Aktion gefunden" };
 
 export function StudioComposerInput({ input, onSend, onManageStyles }: StudioComposerInputProps) {
   const id = useId();
-  const text = useStudioStore((state) => state.draft.text);
-  const plan = useStudioStore((state) => state.draft.plan);
-  const change = useStudioStore((state) => state.changeDraft);
-  const answering = useStudioStore((state) => state.run !== null && state.run.thread === state.activeThreadId);
-  const started = useStudioStore((state) => state.activeThreadId !== null);
-  const stop = useStudioStore((state) => state.stop);
+  const text = useStudioChat((state) => state.draft.text);
+  const plan = useStudioChat((state) => state.draft.plan);
+  const change = useStudioChat((state) => state.changeDraft);
+  const answering = useStudioChat((state) => runOf(state, state.activeThreadId) !== null);
+  const started = useStudioChat((state) => state.activeThreadId !== null);
+  const stop = useStudioChat((state) => state.stop);
   const menu = useComposerMenu(input, onManageStyles);
   const paste = usePastedImages();
   useAutoGrow(input, text);

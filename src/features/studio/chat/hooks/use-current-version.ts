@@ -3,7 +3,7 @@ import { useEditorVisible } from "@/editor/hooks/use-editor-visible";
 import { useProjectStore } from "@/stores/project-store";
 import { currentStudioVersion } from "../../lib/studio-client";
 import { samePath } from "../../lib/studio-lists";
-import { useStudioStore } from "../../lib/studio-store";
+import { useStudioChat } from "../lib/studio-pane";
 import type { StudioThread } from "../../types/studio-thread";
 import type { CheckedVersion, VersionStanding } from "../types/version-standing";
 
@@ -14,7 +14,7 @@ export function useCurrentVersion(thread: StudioThread | null, expected: string 
   const visible = useEditorVisible();
   const open = useProjectStore((state) => thread !== null && thread.project !== null && samePath(state.path, thread.project));
   const revision = useProjectStore((state) => state.revision);
-  const busy = useStudioStore((state) => state.run !== null);
+  const busy = useStudioChat((state) => state.run !== null);
   const [checked, setChecked] = useState<CheckedVersion | null>(null);
   const asked = useRef<string | null>(null);
   const id = thread?.id ?? null;

@@ -3,14 +3,14 @@ import { useReferenceVideo } from "@/features/ai-chat/reference/hooks/use-refere
 import { referenceText, sentSheet } from "@/features/ai-chat/reference/lib/reference-message";
 import type { ReferenceController } from "@/features/ai-chat/reference/types/reference-panel";
 import { draftKey } from "../../lib/studio-state";
-import { useStudioStore } from "../../lib/studio-store";
+import { useStudioChat } from "../lib/studio-pane";
 
 export function useDraftReference(): ReferenceController {
   const reference = useReferenceVideo();
   const { video, wish } = reference;
-  const key = useStudioStore(draftKey);
-  const kept = useStudioStore((state) => state.draft.reference !== null);
-  const change = useStudioStore((state) => state.changeDraft);
+  const key = useStudioChat(draftKey);
+  const kept = useStudioChat((state) => state.draft.reference !== null);
+  const change = useStudioChat((state) => state.changeDraft);
   const forget = useEffectEvent(reference.clear);
   useEffect(() => () => forget(), [key]);
   useEffect(() => {

@@ -215,8 +215,7 @@ it("keeps editor shortcuts away from the composer, the conversation and the chat
   await user.keyboard("{Delete}");
   expect(commands().filter((command) => String(command).startsWith("edit."))).toEqual([]);
   expect(playback.toggle).not.toHaveBeenCalled();
-  await user.click(await screen.findByRole("button", { name: "Abbrechen" }));
-  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("treeitem", { name: /Chat schnitt/ })).toBeNull());
   await user.keyboard("{Control>}z{/Control}");
   expect(commands()).not.toContain("edit.undo");
 });

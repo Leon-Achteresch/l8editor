@@ -7,7 +7,7 @@ import type { StudioTurnModel } from "../types/studio-turn-model";
 function pendingTurn(thread: StudioThread | null, run: StudioRun | null): StudioTurnModel[] {
   const message = run?.phase === "preparing" && thread?.queue.find((queued) => queued.id === run.message);
   const request = message && queuedRequest(message);
-  return request ? [{ key: "turn-pending", request, items: [], running: true, answer: null, versions: [] }] : [];
+  return request ? [{ key: "turn-pending", start: thread?.transcript.messages.length ?? 0, request, items: [], running: true, answer: null, versions: [] }] : [];
 }
 
 export function useStudioTurns(thread: StudioThread | null, run: StudioRun | null) {

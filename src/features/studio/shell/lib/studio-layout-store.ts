@@ -16,6 +16,7 @@ export const useStudioLayoutStore = create<StudioLayoutState>()(persist((set) =>
   tab: "video",
   seenProject: null,
   opening: null,
+  jump: null,
   toggleSidebar: () => set((state) => ({ sidebar: !state.sidebar })),
   showPreview: (narrow, shown) => set({ maximized: false, ...(narrow ? { narrowPreview: shown } : { preview: shown }) }),
 }), {

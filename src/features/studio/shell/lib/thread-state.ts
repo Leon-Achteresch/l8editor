@@ -10,9 +10,9 @@ export const THREAD_STATE_LABELS: Record<ThreadState, string> = {
   unread: "ungelesen",
 };
 
-export function threadState(thread: StudioThreadMeta, { runningThreadId, waitingThreadIds, failedThreadIds, interruptedThreadIds, queuedThreadIds }: ThreadActivity): ThreadState | null {
+export function threadState(thread: Pick<StudioThreadMeta, "id" | "unread">, { runningThreadIds, waitingThreadIds, failedThreadIds, interruptedThreadIds, queuedThreadIds }: ThreadActivity): ThreadState | null {
   if (waitingThreadIds.includes(thread.id)) return "waiting";
-  if (runningThreadId === thread.id) return "running";
+  if (runningThreadIds.includes(thread.id)) return "running";
   if (failedThreadIds.includes(thread.id)) return "failed";
   if (interruptedThreadIds.includes(thread.id)) return "interrupted";
   if (queuedThreadIds.includes(thread.id)) return "queued";

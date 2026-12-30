@@ -88,8 +88,8 @@ export function projectIsBusy(state: StudioData, project: string | null) {
   return project !== null && ownAnswers(state).some((run) => samePath(state.threads[run.thread]?.project ?? null, project));
 }
 
-export function nextThread(state: StudioData): StudioThread | null {
-  const ready = Object.values(state.threads).filter((thread) => plannedMessage(thread) && !runOf(state, thread.id) && !projectIsBusy(state, thread.project));
+export function nextThread(state: StudioData, resting: ReadonlySet<string> = new Set()): StudioThread | null {
+  const ready = Object.values(state.threads).filter((thread) => plannedMessage(thread) && !resting.has(thread.id) && !runOf(state, thread.id) && !projectIsBusy(state, thread.project));
   return ready.toSorted((left, right) => waitingSince(left) - waitingSince(right)).at(0) ?? null;
 }
 

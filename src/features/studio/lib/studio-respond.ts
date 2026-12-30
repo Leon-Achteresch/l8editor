@@ -15,7 +15,7 @@ import { createStudioVersion, loadStudioThread, sendStudioTurn } from "./studio-
 import { createEventBuffer } from "./studio-event-buffer";
 import { askedMessages, withoutLooseEnds } from "./studio-messages";
 import { withLiveAnswer } from "./studio-partial";
-import { answerProblem } from "./studio-problems";
+import { answerProblem, isRefusal } from "./studio-problems";
 import { watchStudioProject } from "./studio-project-watch";
 import { runWith, withRun } from "./studio-runs";
 import { useStudioStyles } from "./studio-styles-store";
@@ -50,7 +50,7 @@ function nameThread(desk: StudioDesk, id: string, events: StudioEvent[]) {
 async function ask(desk: StudioDesk, answer: string, id: string, asked: Transcript, { plan, files }: Pick<StudioQueuedMessage, "plan" | "files">, place: StudioTurnPlace, target: StudioAiTarget): Promise<StudioOutcome> {
   const buffer = createEventBuffer((events) => { showEvents(desk, answer, events); nameThread(desk, id, events); });
   const saving = setInterval(() => desk.saveSoon(id), SAVE_EVERY_MS);
-  try { return { turn: await sendStudioTurn(answer, target, asked.messages, { thread: id, place, files: place === "background" ? files : [], ...desk.read().settings, plan, address: target.address }, buffer.push) }; }
+  try { return { turn: await sendStudioTurn(answer, target, asked.messages, { thread: id, place, files: place === "background" ? files : [], ...desk.read().settings, plan, address: target.address, recipient: target.recipient?.key ?? null }, buffer.push) }; }
   catch (cause) { return { cause }; }
   finally { clearInterval(saving); buffer.close(); }
 }
@@ -62,24 +62,19 @@ async function keptMeanwhile(id: string, known: StudioVersion[], newest: StudioV
   catch (cause) { console.error("Die übrigen Versionen konnten nicht gelesen werden.", cause); return []; }
 }
 
-async function readNewVersions({ change, report }: StudioDesk, id: string) {
-  try {
-    const { versions } = await loadStudioThread(id);
-    change(id, ({ versions: known, transcript }) => ({ versions: versions.map((version) => ({
-      ...version, end: Math.min(version.end, transcript.messages.length), image: version.image ?? known.find(({ id: same }) => same === version.id)?.image ?? null,
-    })) }));
-  } catch (cause) { report(id, { kind: "version", message: answerProblem(cause).message || VERSION_FAILED }); }
+async function addVersion({ read, change }: StudioDesk, id: string, version: StudioVersion) {
+  const kept = await keptMeanwhile(id, read().threads[id]?.versions ?? [], version);
+  change(id, ({ versions }) => ({ versions: [...versions, ...kept, version] }));
 }
 
-export async function keepVersion({ read, change, report }: StudioDesk, id: string, position: number) {
-  if (!read().threads[id]) return;
+export async function keepVersion(desk: StudioDesk, id: string, position: number) {
+  if (!desk.read().threads[id]) return;
   try {
     const version = await createStudioVersion(id, position);
     if (!version) return;
-    const kept = await keptMeanwhile(id, read().threads[id]?.versions ?? [], version);
-    change(id, ({ versions }) => ({ versions: [...versions, ...kept, version] }));
+    await addVersion(desk, id, version);
     await refreshSavedEditorState();
-  } catch (cause) { report(id, { kind: "version", message: answerProblem(cause).message || VERSION_FAILED }); }
+  } catch (cause) { desk.report(id, { kind: "version", message: answerProblem(cause).message || VERSION_FAILED }); }
 }
 
 export async function respondTo(desk: StudioDesk, answer: string, id: string, message: StudioQueuedMessage, context: StudioContext, restarted: boolean, target: StudioAiTarget, place: StudioTurnPlace, control: StudioRunControl): Promise<void> {
@@ -95,11 +90,13 @@ export async function respondTo(desk: StudioDesk, answer: string, id: string, me
   const outcome = await ask(desk, answer, id, asked, desk.read().threads[id]?.queue.find((queued) => queued.id === message.id) ?? message, place, target).finally(unwatch);
   const run = runWith(desk.read(), answer);
   if (!run) return;
-  if (place === "background" && "cause" in outcome && !run.live.messages.length && !run.live.text) {
+  if ("cause" in outcome && !run.live.messages.length && !run.live.text && (place === "background" || isRefusal(outcome.cause))) {
     desk.change(id, () => ({ transcript: thread.transcript }));
     throw outcome.cause;
   }
-  const history = "turn" in outcome ? { ...asked, ...historyAfter(asked.messages, outcome.turn) } : withoutLooseEnds(withLiveAnswer(asked, run.live));
+  const behind = "turn" in outcome ? outcome.turn.background : null;
+  const sent = behind ? [...asked.messages.slice(0, -1), behind.asked] : asked.messages;
+  const history = "turn" in outcome ? { ...asked, ...historyAfter(sent, outcome.turn) } : withoutLooseEnds(withLiveAnswer(asked, run.live));
   const cause = "turn" in outcome ? outcome.turn.error : outcome.cause;
   const added = history.messages.slice(asked.messages.length);
   desk.changeRun(answer, { phase: "saving", engine: null, live: EMPTY_ANSWER, message: null, progress: null });
@@ -113,8 +110,9 @@ export async function respondTo(desk: StudioDesk, answer: string, id: string, me
   await desk.save(id).catch(() => undefined);
   if (replaced) desk.report(id, { kind: "project", message: PROJECT_REPLACED });
   else {
-    if (place === "background") await readNewVersions(desk, id);
-    else if (!thread.parent) await keepVersion(desk, id, history.messages.length);
+    if (behind?.version) await addVersion(desk, id, behind.version);
+    if (behind?.problem) desk.report(id, { kind: "project", message: behind.problem });
+    if (place === "app" && !thread.parent) await keepVersion(desk, id, history.messages.length);
     if (cause !== null && cause !== CANCELLED) desk.report(id, answerProblem(cause));
   }
 }

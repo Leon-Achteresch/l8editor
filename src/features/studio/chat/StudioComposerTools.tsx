@@ -1,7 +1,11 @@
-import { ArrowUp, Clapperboard, ListChecks, ListPlus, Palette, Paperclip, Square } from "lucide-react";
+import { ArrowUp, BookOpenText, Clapperboard, ListChecks, ListPlus, Palette, Paperclip, Square } from "lucide-react";
 import { IconButton } from "@/components/interaction/IconButton";
 import { Button } from "@/components/ui/button";
-import { useStudioStore } from "../lib/studio-store";
+import { useStudioChat } from "./lib/studio-pane";
+import { activeThread } from "../lib/studio-active";
+import { projectIsBusy } from "../lib/studio-queue";
+import { runOf } from "../lib/studio-runs";
+import { useStudioSkills } from "../skills/lib/skills-store";
 import { VoiceButton } from "../voice/VoiceButton";
 import { StudioApprovalSelect } from "./StudioApprovalSelect";
 import { StudioHint } from "./StudioHint";
@@ -11,16 +15,17 @@ import type { StudioComposerToolsProps } from "./types/studio-composer";
 const PLAN_HINT = "Die KI schreibt erst einen Plan und ändert noch nichts am Video.";
 
 export function StudioComposerTools({ provider, reference, sendable, onFiles, onManageStyles }: StudioComposerToolsProps) {
-  const plan = useStudioStore((state) => state.draft.plan);
-  const run = useStudioStore((state) => state.run);
-  const answering = useStudioStore((state) => state.run !== null && state.run.thread === state.activeThreadId);
-  const change = useStudioStore((state) => state.changeDraft);
-  const stop = useStudioStore((state) => state.stop);
-  const queues = run !== null;
+  const plan = useStudioChat((state) => state.draft.plan);
+  const run = useStudioChat((state) => runOf(state, state.activeThreadId));
+  const answering = run !== null;
+  const queues = useStudioChat((state) => answering || projectIsBusy(state, activeThread(state)?.project ?? state.newThreadProject));
+  const change = useStudioChat((state) => state.changeDraft);
+  const stop = useStudioChat((state) => state.stop);
   return <div className="studio-composer-tools">
     <IconButton icon={<Paperclip size={15} />} title="Dateien anhängen" tooltip="Clips, Bilder und Musik" tooltipSide="top" size="icon-sm" onClick={onFiles} />
     <IconButton icon={<Clapperboard size={15} />} title="Stilvorlage anhängen" tooltip="Video oder Bild, dessen Stil die KI übernimmt" tooltipSide="top" size="icon-sm" disabled={reference.reading !== null} onClick={() => void reference.choose()} />
     <IconButton icon={<Palette size={15} />} title="Stile" tooltip="Gespeicherte Looks benutzen und verwalten" tooltipSide="top" size="icon-sm" onClick={onManageStyles} />
+    <IconButton icon={<BookOpenText size={15} />} title="Skills" tooltip="Anleitungen, die die KI mitliest" tooltipSide="top" size="icon-sm" term="skill" onClick={() => useStudioSkills.getState().setOpen(true)} />
     <StudioModelPicker provider={provider} />
     <div className="studio-composer-modes">
       <StudioApprovalSelect />

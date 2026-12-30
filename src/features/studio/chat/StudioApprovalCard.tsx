@@ -5,6 +5,7 @@ import { MotionDisclosure } from "@/components/interaction/MotionDisclosure";
 import { Button } from "@/components/ui/button";
 import { confirmDetails } from "@/features/ai-chat/lib/confirm-details";
 import { confirmSteps } from "@/features/ai-chat/lib/tool-labels";
+import { focusComposer } from "./lib/focus-composer";
 import { focusIsLost } from "./lib/focus-is-lost";
 import type { StudioApprovalCardProps } from "./types/studio-chat-props";
 
@@ -26,7 +27,7 @@ export function StudioApprovalCard({ approval, onAnswer }: StudioApprovalCardPro
   const answer = (approve: boolean) => {
     if (approve && locked) return;
     onAnswer(approve);
-    document.querySelector<HTMLElement>(".studio-composer textarea")?.focus();
+    focusComposer();
   };
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== "Escape") return;

@@ -1,9 +1,10 @@
-import { CANCELLED, STOPPED_NOTE } from "@/features/ai-chat/lib/chat-notes";
+import { STOPPED_NOTE } from "@/features/ai-chat/lib/chat-notes";
 import { noteMessage } from "@/features/ai-chat/lib/chat-undo";
 import { applyTurnEvent, EMPTY_ANSWER } from "@/features/ai-chat/lib/turn-events";
 import type { StudioChildEvent, StudioChildStep } from "../types/studio-child-event";
 import type { StudioDesk } from "../types/studio-desk";
 import type { StudioRun } from "../types/studio-run";
+import type { StudioData } from "../types/studio-state";
 import type { StudioThread } from "../types/studio-thread";
 import { createInbox } from "./studio-inbox";
 import { withoutLooseEnds } from "./studio-messages";
@@ -12,6 +13,7 @@ import { answerProblem } from "./studio-problems";
 import { runOf, withoutRun, withRun } from "./studio-runs";
 import { childEventSchema } from "./studio-schemas";
 import { without, withThread } from "./studio-state";
+import { delegateSchema } from "./studio-tool-schemas";
 
 const CHILD_EVENT = "studio:child";
 
@@ -22,11 +24,18 @@ function childThread({ parent, call, child, title }: StudioChildEvent, task: str
   };
 }
 
+function taskText(state: StudioData, { parent, call, title }: StudioChildEvent) {
+  const messages = [...state.threads[parent]?.transcript.messages ?? [], ...runOf(state, parent)?.live.messages ?? []];
+  const asked = messages.flatMap((message) => message.content).find((block) => block.type === "tool_use" && block.id === call);
+  const wanted = asked?.type === "tool_use" ? delegateSchema.safeParse(asked.input) : null;
+  return wanted?.success ? wanted.data.tasks.find((task) => task.title === title)?.task ?? "" : "";
+}
+
 function childRun({ child }: StudioChildEvent, main: StudioRun | null, now: number): StudioRun {
   return { answer: child, thread: child, place: "child", message: null, provider: main?.provider ?? null, from: 0, phase: "answering", startedAt: now, stepStartedAt: now, workedUntil: null, stopping: false, engine: null, progress: null, live: EMPTY_ANSWER };
 }
 
-function stepped(run: StudioRun, event: Exclude<StudioChildStep, { type: "start" | "end" }>, now: number): StudioRun {
+function stepped(run: StudioRun, event: Exclude<StudioChildStep, { type: "started" | "ended" }>, now: number): StudioRun {
   if (event.type === "progress") return { ...run, progress: event };
   const live = applyTurnEvent(run.live, event);
   if (event.type === "text") return { ...run, live };
@@ -38,9 +47,8 @@ function finishedTalk(thread: StudioThread, run: StudioRun, stopped: boolean) {
   return stopped ? { ...talk, messages: [...talk.messages, noteMessage(STOPPED_NOTE, talk.pendingResults)], pendingResults: [] } : talk;
 }
 
-function endChild({ update }: StudioDesk, run: StudioRun, error: string | null) {
+function endChild({ update }: StudioDesk, run: StudioRun, stopped: boolean, error: string | null) {
   const now = Date.now();
-  const stopped = error === CANCELLED;
   update((state) => {
     const thread = state.threads[run.thread];
     const approvals = state.approvals.filter((approval) => approval.thread !== run.thread);
@@ -56,7 +64,7 @@ function endChild({ update }: StudioDesk, run: StudioRun, error: string | null) 
 
 export function endChildren(desk: StudioDesk, parent: string) {
   const { background, threads } = desk.read();
-  for (const run of Object.values(background)) if (run.place === "child" && threads[run.thread]?.parent?.thread === parent) endChild(desk, run, CANCELLED);
+  for (const run of Object.values(background)) if (run.place === "child" && threads[run.thread]?.parent?.thread === parent) endChild(desk, run, true, null);
 }
 
 export function createChildInbox(desk: StudioDesk) {
@@ -66,12 +74,12 @@ export function createChildInbox(desk: StudioDesk) {
     if (!parsed.success) return;
     const { parent, child, event } = parsed.data;
     const known = read().background[child];
-    if (event.type === "end") { if (known) endChild(desk, known, event.error); return; }
+    if (event.type === "ended") { if (known) endChild(desk, known, event.state === "stopped", event.error); return; }
     const now = Date.now();
     update((state) => {
       const run = known ?? childRun(parsed.data, runOf(state, parent), now);
-      const started = known ? {} : { ...withThread(state, childThread(parsed.data, event.type === "start" ? event.task : "", state.threads[parent], now)), problems: without(state.problems, child) };
-      return { ...started, ...withRun(state, event.type === "start" ? run : stepped(run, event, now)) };
+      const started = known ? {} : { ...withThread(state, childThread(parsed.data, taskText(state, parsed.data), state.threads[parent], now)), problems: without(state.problems, child) };
+      return { ...started, ...withRun(state, event.type === "started" ? run : stepped(run, event, now)) };
     });
   });
 }
