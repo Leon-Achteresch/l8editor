@@ -4,15 +4,12 @@ import { endsConversation } from "../../lib/studio-messages";
 import { runOf } from "../../lib/studio-runs";
 import { useStudioStore } from "../../lib/studio-store";
 import { latestPicture } from "../lib/latest-picture";
+import { plainLine } from "../lib/plain-line";
 import { runLabel } from "../lib/run-label";
 import type { StudioAgentLook, StudioAgentTask } from "../types/studio-chat-props";
 import { useElapsed } from "./use-elapsed";
 
 export const AGENT_LABELS = { queued: "Wartet", waiting: "Wartet auf dich", running: "Arbeitet", failed: "Nicht geklappt", stopped: "Gestoppt", idle: "Nicht gestartet", done: "Fertig" };
-
-function firstLine(text: string) {
-  return text.split("\n").find((line) => line.trim())?.replace(/^[#*\s-]+/, "") ?? "";
-}
 
 export function useAgentState({ child, title, text, seconds, error, stopped: halted }: StudioAgentTask, parentRuns: boolean): StudioAgentLook {
   const meta = useStudioStore((state) => child === null ? undefined : findMeta(state.projects, child));
@@ -27,7 +24,7 @@ export function useAgentState({ child, title, text, seconds, error, stopped: hal
   const said = messages.findLast((message) => message.role === "assistant")?.content.findLast((block) => block.type === "text");
   const stopped = last === undefined ? halted : endsConversation(last);
   const state = asks ? "waiting" : run ? "running" : problem ? "failed" : stopped ? "stopped" : answer || seconds !== null ? "done" : parentRuns ? "queued" : "idle";
-  const spoken = state === "done" ? firstLine(said?.type === "text" ? said.text : text) : "";
+  const spoken = state === "done" ? plainLine(said?.type === "text" ? said.text : text) : "";
   return {
     state, listed: meta !== undefined, title: meta?.title ?? title, stopping: run?.stopping === true, picture: latestPicture([...messages, ...run?.live.messages ?? []]),
     step: state === "running" && run && thread ? runLabel(run, thread) : state === "failed" ? problem ?? "" : spoken || AGENT_LABELS[state],

@@ -1,7 +1,7 @@
 .studio-skills[data-slot=dialog-content] { display:flex; flex-direction:column; width:min(640px, 94vw); max-width:none; height:min(640px, 88dvh); }
 .studio-skill-search { display:flex; flex-shrink:0; align-items:center; gap:var(--l8-space-2); }
 .studio-skill-search > [data-studio-control=field] { flex:1; min-width:0; }
-.studio-skill-list { flex:1; min-height:0; margin:0 -8px; padding:0 8px; overflow-y:auto; scrollbar-width:thin; }
+.studio-skill-list { flex:1; min-height:0; margin:0 -8px; padding:0 8px; overflow:hidden auto; scrollbar-width:thin; }
 .studio-skill-list ul { display:flex; flex-direction:column; margin:0; padding:0; list-style:none; }
 .studio-skill { display:flex; align-items:center; gap:var(--l8-space-2); min-height:64px; padding:var(--l8-space-2) 0; }
 .studio-skill + .studio-skill { border-top:1px solid var(--l8-line); }
