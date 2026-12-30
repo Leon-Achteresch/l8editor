@@ -9,9 +9,9 @@ export function StudioTurnItemView({ item, turn, openCard, queuedAnswer }: Studi
   const { answer, running, versions } = turn;
   if (item.kind === "work") return <StudioWorkLog entries={item.entries} running={running} duration={answer?.workedUntil ? answer.workedUntil - answer.startedAt : null} />;
   if (item.kind === "text") return <AiMarkdown text={item.text} />;
-  if (item.kind === "note") return <p className="studio-note">{item.text}</p>;
+  if (item.kind === "note") return <p className="studio-remark">{item.text}</p>;
   if (item.kind === "export") return <StudioExportCard exported={item.exported} image={versions.at(-1)?.image ?? null} />;
-  if (item.kind === "style") return <p className="studio-note"><Palette size={12} aria-hidden="true" />Stil „{item.name}“ gespeichert. Mit # benutzt du ihn wieder.</p>;
+  if (item.kind === "style") return <p className="studio-remark"><Palette size={12} aria-hidden="true" />Stil „{item.name}“ gespeichert. Mit # benutzt du ihn wieder.</p>;
   const chosen = queuedAnswer?.call === item.call.id ? queuedAnswer.text : null;
   return <StudioCardView item={item} running={running} open={openCard === item.call.id && chosen === null} queuedAnswer={chosen} />;
 }

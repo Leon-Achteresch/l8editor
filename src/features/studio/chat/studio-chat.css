@@ -51,15 +51,15 @@
 .studio-run-status { display:flex; flex-wrap:wrap; align-items:center; gap:0 10px; min-height:28px; margin:0; color:var(--l8-ink); font-size:var(--l8-type-sm); }
 .studio-run-status > svg { width:14px; height:14px; color:var(--l8-accent); }
 .studio-run-status time { color:var(--l8-ink-3); font-variant-numeric:tabular-nums; }
-.studio-run-status > [data-slot=progress] { flex:0 0 100%; height:2px; margin:4px 0 0 24px; max-width:240px; }
+.studio-run-status > [data-slot=progress] { flex:0 0 calc(100% - 24px); height:2px; margin:4px 0 0 24px; }
 .studio-turn + .studio-run-status { margin-top:calc(var(--l8-space-6) * -1); }
-.studio-done, .studio-note { display:flex; align-items:center; gap:6px; margin:0; color:var(--l8-ink-3); font-size:var(--l8-type-xs); font-variant-numeric:tabular-nums; }
+.studio-done, .studio-remark { display:flex; align-items:center; gap:6px; margin:0; color:var(--l8-ink-3); font-size:var(--l8-type-xs); font-variant-numeric:tabular-nums; }
 .studio-done { display:block; margin-top:-6px; }
-.studio-scroll { position:absolute; bottom:10px; left:50%; translate:-50% 0; z-index:2; }
-.studio-scroll [data-slot=button] { background:var(--l8-float); box-shadow:var(--l8-shadow-float); }
+.studio-jump { position:absolute; bottom:10px; left:50%; translate:-50% 0; z-index:2; }
+.studio-jump [data-slot=button] { background:var(--l8-float); box-shadow:var(--l8-shadow-float); }
 
 .studio-talk-loading { display:flex; flex-direction:column; gap:var(--l8-space-3); animation:studio-arrive var(--l8-duration-base) var(--l8-ease-out) 150ms backwards; }
-.studio-talk-loading > [data-slot=skeleton] { width:62%; height:12px; border-radius:var(--l8-radius-2xs); background:var(--l8-key); }
+.studio-talk-loading > [data-slot=skeleton] { width:62%; height:12px; border-radius:var(--l8-radius-2xs); background:var(--l8-key-hover); }
 .studio-talk-loading > [data-part=request] { align-self:flex-end; width:54%; height:40px; margin-bottom:var(--l8-space-3); border-radius:var(--l8-radius-lg); }
 .studio-talk-loading > [data-part=line]:nth-of-type(2) { width:88%; }
 .studio-talk-loading > [data-part=card] { width:100%; height:50px; margin-top:var(--l8-space-2); border-radius:var(--l8-radius-md); }

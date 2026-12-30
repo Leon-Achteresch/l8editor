@@ -10,7 +10,7 @@ import type { StudioQuestionCardProps } from "./types/studio-chat-props";
 export function StudioQuestionCard({ id, input, answer, open, onAnswer }: StudioQuestionCardProps) {
   const [answers, setAnswers] = useState([NO_ANSWER]);
   const parsed = questionsSchema.safeParse(input);
-  if (!parsed.success) return <p className="studio-note">Die Rückfrage ist unvollständig. Schreib einfach, wie es weitergehen soll.</p>;
+  if (!parsed.success) return <p className="studio-remark">Die Rückfrage ist unvollständig. Schreib einfach, wie es weitergehen soll.</p>;
   const { questions } = parsed.data;
   if (answer !== null) return <dl className="studio-questions" data-answered="">{questions.map(({ question }) => <div key={question}><dt>{question}</dt><dd>{givenAnswer(answer, question) ?? "Nicht beantwortet"}</dd></div>)}</dl>;
   const complete = questions.every((_, index) => answerOf(answers[index] ?? NO_ANSWER));

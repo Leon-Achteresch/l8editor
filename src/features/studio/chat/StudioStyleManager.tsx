@@ -40,7 +40,7 @@ export function StudioStyleManager({ open, onOpenChange }: StudioStyleManagerPro
       <DialogDescription>{form === null ? "Ein Klick hängt den Stil an deine Nachricht." : "Die KI hält sich an diese Regeln."}</DialogDescription>
       {form !== null ? <StudioStyleForm form={form} onChange={setForm} onSave={async (style) => { await save(style); setForm(null); }} onCancel={() => setForm(null)} /> : <>
         <div className="studio-styles-list">
-          {status === "loading" && <p className="studio-note"><Spinner aria-hidden="true" />Stile werden geladen …</p>}
+          {status === "loading" && <p className="studio-remark"><Spinner aria-hidden="true" />Stile werden geladen …</p>}
           {status === "failed" && error && <AiChatNotice message={error} onAction={() => void load()} />}
           {groups.map(({ title, list }) => <section key={title} aria-label={title}><h3>{title}</h3><ul>{list.map((style) => <StudioStyleItem key={style.id} style={style} used={draft.styles.some((known) => known.id === style.id)}
             onUse={() => change(toggledStyle(draft, style))} onEdit={() => setForm(styleForm(style))} onRemove={() => void removeStyle(style)} />)}</ul></section>)}

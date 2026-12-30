@@ -6,7 +6,7 @@ import type { StudioScrollButtonProps } from "./types/studio-chat-props";
 
 export function StudioScrollButton({ shown, onClick }: StudioScrollButtonProps) {
   const { reveal } = useMotionFeedback();
-  return <AnimatePresence>{shown && <m.div {...reveal} className="studio-scroll">
+  return <AnimatePresence>{shown && <m.div {...reveal} className="studio-jump">
     <Button variant="outline" size="sm" onClick={onClick}><ArrowDown aria-hidden="true" />Nach unten</Button>
   </m.div>}</AnimatePresence>;
 }
