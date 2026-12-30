@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use l8engine_project::{GroupKind, ItemKind, Layer, LayerSource, Node, PropGroup};
+use l8engine_project::{GroupKind, ItemKind, Layer, LayerId, LayerSource, Node, PropGroup};
 use serde_json::{Value, json};
 
 use super::{CommandSpec, b_p, comp_id, layer_p, str_p};
@@ -73,16 +73,19 @@ fn summary(s: &mut Session, _: &Value) -> Result<Value> {
             o
         })
         .collect();
+    let active = s.active_comp_id();
+    let open = active.and_then(|id| s.project.comp(id));
+    let exists = |layer: LayerId| open.is_some_and(|comp| comp.layer(layer).is_some());
     Ok(json!({
         "path": s.path,
         "dirty": s.is_dirty(),
         "bitDepth": s.project.settings.bit_depth.label(),
         "renderer": super::file::renderer_status(s),
         "items": items,
-        "activeComp": s.state.active_comp.map(|c| c.0),
+        "activeComp": active.map(|c| c.0),
         "time": s.time().seconds(),
-        "selectedLayers": s.state.selected_layers.iter().map(|l| l.0).collect::<Vec<_>>(),
-        "selectedKeys": s.state.selected_keys.iter().map(|key| json!({"layer": key.layer.0, "prop": key.prop, "time": key.time.seconds()})).collect::<Vec<_>>(),
+        "selectedLayers": s.state.selected_layers.iter().filter(|l| exists(**l)).map(|l| l.0).collect::<Vec<_>>(),
+        "selectedKeys": s.state.selected_keys.iter().filter(|key| exists(key.layer)).map(|key| json!({"layer": key.layer.0, "prop": key.prop, "time": key.time.seconds()})).collect::<Vec<_>>(),
         "undo": s.history.undo.iter().map(|u| u.0.clone()).collect::<Vec<_>>(),
     }))
 }
@@ -319,4 +322,36 @@ pub fn specs() -> Vec<CommandSpec> {
         query!("layer.tree", "Layer Property Tree", "{layer?, comp?, depth?, time? (comp s)} → nodes with `path`", layer_tree),
         query!("editor.state", "Editor State", "{}", state),
     ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use l8engine_project::ItemId;
+
+    #[test]
+    fn the_summary_leaves_out_selected_layers_the_open_composition_no_longer_has() {
+        let mut s = Session::default();
+        let first = s.execute("comp.new", json!({"width": 100, "height": 100})).unwrap()["comp"].clone();
+        let kept = s.execute("layer.newSolid", json!({})).unwrap()["layer"].clone();
+        s.execute("layer.select", json!({"layers": [kept]})).unwrap();
+        s.state.selected_layers.push(LayerId(9999));
+        assert_eq!(s.execute("project.summary", json!({})).unwrap()["selectedLayers"], json!([kept]));
+        s.execute("comp.new", json!({"width": 100, "height": 100})).unwrap();
+        let other = s.state.active_comp;
+        s.state.selected_layers = vec![LayerId(kept.as_u64().unwrap())];
+        assert_eq!(s.execute("project.summary", json!({})).unwrap()["selectedLayers"], json!([]));
+        assert_ne!(json!(other.unwrap().0), first);
+        s.state.active_comp = None;
+        assert_eq!(s.execute("project.summary", json!({})).unwrap()["selectedLayers"], json!([]));
+    }
+
+    #[test]
+    fn the_summary_names_no_open_composition_that_is_gone() {
+        let mut s = Session::default();
+        s.execute("comp.new", json!({"width": 100, "height": 100})).unwrap();
+        assert_eq!(s.execute("project.summary", json!({})).unwrap()["activeComp"], json!(s.state.active_comp.unwrap().0));
+        s.state.active_comp = Some(ItemId(9999));
+        assert_eq!(s.execute("project.summary", json!({})).unwrap()["activeComp"], json!(null));
+    }
 }
