@@ -15,9 +15,11 @@ import { useStudioPanes } from "./shell/hooks/use-studio-panes";
 import { informEditor } from "./shell/lib/inform-editor";
 import { StudioLayout } from "./shell/StudioLayout";
 import { StudioSidebar } from "./shell/StudioSidebar";
+import { startStageHost } from "./stage/host/lib/start-stage-host";
 import "@/editor/workspace-cascade.css";
 
 informEditor(useStudioStore);
+startStageHost();
 
 export function StudioPanels({ workspace, timelineSession }: StudioWorkspaceProps) {
   const { reveal } = useMotionFeedback();

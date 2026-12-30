@@ -12,7 +12,7 @@ export const StudioWorkStep = memo(function StudioWorkStep({ entry, running }: S
   const stopped = result !== undefined && BROKEN_OFF.has(result.content);
   const failure = stopped ? null : toolFailure(call, result);
   const status = stopped ? "stopped" : result ? failure ? "error" : "done" : running ? "running" : "open";
-  const { name, detail } = stepText(call);
+  const { name, detail } = stepText(call, status === "running");
   return <li className="studio-step" data-status={status}>
     {status === "done" && <Check size={12} aria-label="Erledigt" />}
     {status === "error" && <X size={12} aria-label="Nicht geklappt" />}

@@ -57,6 +57,8 @@ const TOOL_LABELS: Readonly<Record<string, string>> = {
   run_script: "Skript ausführen",
   render_frame: "Einzelbild speichern",
   look: "Bilder ansehen",
+  code_scene: "Szene rechnen",
+  space: "Raum prüfen",
   transcript: "Sprache lesen",
   rough_cut: "Rohschnitt bauen",
   captions: "Untertitel setzen",

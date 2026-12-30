@@ -18,6 +18,6 @@ export function runLabel(run: StudioRun, thread: StudioThread): string {
   }
   if (run.progress) return `${run.progress.text} … ${Math.round(run.progress.share * 100)} %`;
   const call = openCall(run);
-  if (call?.type === "tool_use") return `${stepText(call).name} …`;
+  if (call?.type === "tool_use") return `${stepText(call, true).name} …`;
   return run.live.text ? "Schreibt …" : "Denkt nach …";
 }

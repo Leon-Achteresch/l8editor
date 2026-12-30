@@ -21,6 +21,15 @@ it("never uses the internal name of an unknown command as the step", () => {
   expect(stepText(run("constructor")).name).toBe("constructor");
 });
 
+it("says what happens to a code scene and what happened to it", () => {
+  const scene = (action: string) => call("code_scene", { action, scene: "Auftakt" });
+  expect(stepText(scene("preview"))).toEqual({ name: "Szene angesehen", detail: "Auftakt" });
+  expect(stepText(scene("render"))).toEqual({ name: "Szene gerechnet", detail: "Auftakt" });
+  expect(stepText(scene("render"), true).name).toBe("Szene wird gerechnet");
+  expect(stepText(call("space", {}))).toEqual({ name: "Raum geprüft", detail: null });
+  expect(stepText(call("code_scene", null), true).name).toBe("Szene wird gerechnet");
+});
+
 it("counts only what stayed broken", () => {
   const broken = step(run("effect.apply"), true, "Unbekannt");
   expect(lastingFailures([broken, broken, step(run("effect.apply"), false)])).toBe(0);
