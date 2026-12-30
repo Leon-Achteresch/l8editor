@@ -136,7 +136,7 @@ impl Google {
     async fn load(&self, url: Option<Url>, most: usize) -> Result<Vec<u8>, String> {
         let url = url.filter(|url| is_known(&[&self.site, &self.files], url)).ok_or(LEFT)?;
         let client = client(&[&self.site, &self.files]).map_err(told)?;
-        let response = get(&client, url, "*/*").await.map_err(told)?;
+        let response = get(&client, url, &[]).await.map_err(told)?;
         body(response, most).await.map_err(told)
     }
 

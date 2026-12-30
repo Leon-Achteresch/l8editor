@@ -1,15 +1,13 @@
-use super::consent::{self, Consents};
 use super::file::Added;
 use crate::l8engine::Engine;
 use crate::studio::Studio;
 use crate::studio::commands::work;
+use crate::studio::consent::{self, Consents, Topic};
 use crate::studio::host::read;
 use crate::studio::names::same_file;
 use crate::studio::{threads, versions};
 use std::path::Path;
 use tauri::{AppHandle, State};
-
-const KEY: &str = "consents";
 
 #[tauri::command]
 pub async fn studio_fonts_add(app: AppHandle, studio: State<'_, Studio>, engine: State<'_, Engine>, thread: String, files: Vec<String>) -> Result<Vec<Added>, String> {
@@ -38,10 +36,10 @@ pub async fn studio_fonts_add(app: AppHandle, studio: State<'_, Studio>, engine:
 
 #[tauri::command]
 pub async fn studio_font_consent(app: AppHandle, studio: State<'_, Studio>) -> Result<Consents, String> {
-    work(&app, &studio, KEY, |root| Ok(consent::read(root))).await
+    work(&app, &studio, consent::KEY, |root| Ok(consent::read(root))).await
 }
 
 #[tauri::command]
 pub async fn studio_font_consent_set(app: AppHandle, studio: State<'_, Studio>, google_fonts: bool) -> Result<Consents, String> {
-    work(&app, &studio, KEY, move |root| consent::set(root, google_fonts)).await
+    work(&app, &studio, consent::KEY, move |root| consent::set(root, Topic::GoogleFonts, google_fonts)).await
 }

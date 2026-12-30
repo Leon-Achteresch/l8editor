@@ -26,7 +26,7 @@ const NAMED_BUT_NEVER_CONTACTED: Record<string, string> = {
   "discord.gg": "Hilfe-Links der Engine, in l8editor ausgeblendet",
   "great-ui.com": "Urhebervermerk",
   "x.com": "Urhebervermerk",
-  "www.skills.sh": "Verzeichnis von Skills, öffnet auf Klick den Browser",
+  "www.skills.sh": "Verzeichnis von Skills, wird nur genannt; Links dorthin liest die App als Ort auf GitHub",
   "go.microsoft.com": "WebView2-Hinweis beim gescheiterten Start, öffnet auf Klick den Browser",
 };
 

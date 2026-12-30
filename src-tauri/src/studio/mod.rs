@@ -3,6 +3,7 @@ pub mod background;
 #[cfg(test)]
 mod answer_tests;
 pub mod commands;
+mod consent;
 mod context;
 pub mod crew;
 pub mod dictation;

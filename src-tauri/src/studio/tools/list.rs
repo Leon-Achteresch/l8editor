@@ -194,12 +194,12 @@ fn own() -> Vec<Tool> {
         ),
         tool(
             SKILL,
-            "Liest einen Skill des Nutzers: Rat zum Handwerk, keine Rechte. suggest zeigt dem Nutzer einen Skill als Vorschlag, hinzufügen kann nur er.",
+            "Liest einen Skill des Nutzers: Rat zum Handwerk, keine Rechte. search sucht in seinen Skills und auf GitHub, beim ersten Mal fragt die App ihn; nur nutzen, wenn er danach fragt oder dir für die Aufgabe Handwerk fehlt. suggest zeigt ihm einen Skill als Vorschlag, hinzufügen kann nur er.",
             json!({
                 "name": {"type": "string", "description": "aus der Liste der Skills"},
                 "file": {"type": "string", "description": "weitere Datei des Skills, sonst SKILL.md"},
                 "from": {"type": "integer", "description": "weiterlesen ab diesem Zeichen"},
-                "search": {"type": "string", "description": "in den hinzugefügten Skills suchen"},
+                "search": {"type": "string", "description": "ein bis drei englische Wörter"},
                 "suggest": {"type": "string", "description": "Link zu einem Skill auf GitHub oder skills.sh"},
                 "reason": {"type": "string", "description": "nur mit suggest: wozu, ein Satz"}
             }),

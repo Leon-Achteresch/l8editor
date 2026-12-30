@@ -1,3 +1,4 @@
+use super::consent::Topic;
 use super::host::read;
 use super::main_video::{self, Shown};
 use super::tools::input::list;
@@ -48,7 +49,7 @@ pub struct Memory {
     changes: AtomicUsize,
     listed: AtomicBool,
     finished: AtomicBool,
-    no_fonts: AtomicBool,
+    refused: Mutex<Vec<Topic>>,
     picks: Mutex<Picks>,
     marks: Mutex<Marks>,
 }
@@ -87,12 +88,12 @@ impl Memory {
         self.ended.load(Ordering::Relaxed)
     }
 
-    pub fn refuse_fonts(&self) {
-        self.no_fonts.store(true, Ordering::Relaxed);
+    pub fn refuse(&self, topic: Topic) {
+        self.refused.lock().unwrap_or_else(PoisonError::into_inner).push(topic);
     }
 
-    pub fn fonts_refused(&self) -> bool {
-        self.no_fonts.load(Ordering::Relaxed)
+    pub fn has_refused(&self, topic: Topic) -> bool {
+        self.refused.lock().unwrap_or_else(PoisonError::into_inner).contains(&topic)
     }
 
     pub fn tasks_shown(&self, input: &Value) {

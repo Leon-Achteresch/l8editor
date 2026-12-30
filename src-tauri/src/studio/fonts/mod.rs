@@ -1,5 +1,4 @@
 pub mod commands;
-mod consent;
 pub mod file;
 mod google;
 mod tool;

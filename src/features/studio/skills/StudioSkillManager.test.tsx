@@ -68,7 +68,7 @@ it("searches the web only on a click, keeps the hits while the user looks around
   await user.click(screen.getByRole("button", { name: "Im Web suchen" }));
   expect(invoke).toHaveBeenLastCalledWith("studio_skill_find", { text: "motion" });
   const found = await screen.findByRole("region", { name: "Auf GitHub zu „motion“" });
-  expect(found.textContent).toContain("1.234 · ohne Lizenz · geändert 12.12.2026");
+  expect(found.textContent).toContain("1.234 · Lizenz unklar · geändert 12.12.2026");
   expect(found.textContent).toContain("nur einen Teil");
   await user.click(within(found).getByRole("button", { name: /acme\/skills/ }));
   expect(invoke).toHaveBeenLastCalledWith("studio_skill_preview", { source: "https://github.com/acme/skills" });

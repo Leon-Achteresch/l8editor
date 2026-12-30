@@ -116,6 +116,18 @@ mod tests {
     }
 
     #[test]
+    fn new_fonts_join_those_the_question_already_names() {
+        let lab = Lab::new();
+        let old = json!({"family": "Inter", "weights": [400], "italic": false});
+        let context = json!({"media": [], "notes": [], "styles": [], "layers": [], "fonts": [old]});
+        let question = asked(vec![Block::Text { text: text(&context) }]);
+        let added = Added { family: "Fraunces".into(), weights: vec![700], italic: true };
+        let now = lab.engine.with(move |backend| completed(backend.session().unwrap(), question, (Vec::new(), vec![added]))).unwrap().recv().unwrap();
+        let Block::Text { text: block } = &now.content[0] else { panic!() };
+        assert_eq!(read(block).unwrap()["fonts"], json!([old, {"family": "Fraunces", "weights": [700], "italic": true}]));
+    }
+
+    #[test]
     fn new_files_get_a_context_behind_the_open_results() {
         let lab = Lab::new();
         let clip = lab.video("Clip", 64, 36, 0.5);

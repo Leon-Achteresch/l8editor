@@ -13,7 +13,7 @@ export function StudioFoundSkills({ found }: StudioFoundSkillsProps) {
     <ul>{repositories.map(({ repository, description, stars, license, updated, url }) => <li key={url}>
       <Button variant="ghost" disabled={busy} onClick={() => void look(url)}>
         <span className="studio-skill-text" title={description}><strong>{repository}</strong><small>{description}</small>
-          <small className="studio-skill-source"><Star size={11} aria-label="Sterne" />{stars.toLocaleString("de-DE")} · {license ?? "ohne Lizenz"}{updated && ` · geändert ${formatReleaseDate(updated)}`}</small></span>
+          <small className="studio-skill-source"><Star size={11} aria-label="Sterne" />{stars.toLocaleString("de-DE")} · {license ?? "Lizenz unklar"}{updated && ` · geändert ${formatReleaseDate(updated)}`}</small></span>
         <ChevronRight size={14} aria-hidden="true" />
       </Button>
     </li>)}</ul>

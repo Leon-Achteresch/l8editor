@@ -30,8 +30,9 @@ pub fn client(bases: &[&str]) -> Result<Client, Trouble> {
     Client::builder().timeout(TIMEOUT).redirect(stay).user_agent("l8editor").build().map_err(|_| Trouble::Offline)
 }
 
-pub async fn get(client: &Client, url: Url, accept: &str) -> Result<Response, Trouble> {
-    let response = client.get(url).header(reqwest::header::ACCEPT, accept).send().await.map_err(|error| if error.is_redirect() { Trouble::Left } else { Trouble::Offline })?;
+pub async fn get(client: &Client, url: Url, headers: &[(&str, &str)]) -> Result<Response, Trouble> {
+    let request = headers.iter().fold(client.get(url), |request, (name, value)| request.header(*name, *value));
+    let response = request.send().await.map_err(|error| if error.is_redirect() { Trouble::Left } else { Trouble::Offline })?;
     match response.status().as_u16() {
         200 => Ok(response),
         status => Err(Trouble::Status(status)),
