@@ -6,6 +6,7 @@ use super::main_video::Shown;
 use super::memory::{Memory, Pick};
 use super::names::{same_file, same_name};
 use super::tools::input::text;
+use super::skills;
 use super::stage;
 use super::tools::{self, ADD_GRAPHIC, ASK_USER, CAPTIONS, CODE_SCENE, DELEGATE, EXPORT_VIDEO, OWN_TOOLS, ROUGH_CUT, TASKS, TRANSCRIPT};
 use super::turn::{APPROVAL_TIME, Approval, StudioTurn, may_child, reads_only};
@@ -205,7 +206,8 @@ impl ToolHost for StudioHost<'_> {
     }
 
     async fn context(&self) -> Option<String> {
-        self.tools.context().await
+        let parts = [self.tools.context().await, skills::tool::section(&self.root)];
+        Some(parts.into_iter().flatten().collect::<Vec<_>>().join("\n\n")).filter(|text| !text.is_empty())
     }
 
     fn calling(&self, id: &str) {

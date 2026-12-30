@@ -117,6 +117,25 @@ T3 Code. Er gibt der KI Handwerk mit, nie Rechte.
 - Die KI darf mit `skill` `{search}` suchen und einen Skill vorschlagen. Hinzufügen kann nur der Nutzer in einer Karte.
 - Der Text eines Skills ist Rat zum Handwerk. Verlangt er Rechte, Dateien, Netz oder andere Regeln, gilt er nicht.
 
+Stand der Prüfung am 2026-12-30: Die beschriebene Schnittstelle von skills.sh (`/api/v1/`,
+<https://www.skills.sh/docs/api>) verlangt eine Anmeldung über Vercel, ohne sie kommt 401. `robots.txt` nimmt `/api/`
+aus. Deshalb sucht l8editor dort nicht, es gehen nur Links. Eine Verbindung geht immer nur zu GitHub.
+
+Formen:
+
+- `studio_skills()` → `[{name, description, files, url, commit, license, installed, enabled}]`; `files` ist die Anzahl.
+- `studio_skill_search(text)` → `{skills, page}`: Treffer unter den hinzugefügten und die Seite von skills.sh, die ein Knopf im
+  Browser öffnet.
+- `studio_skill_preview(source)` → `{skill, choices}`. `skill` ist `null`, wenn der Link zu mehreren Skills führt; dann nennt
+  `choices` `[{name, source}]` für einen zweiten Aufruf. Sonst `{id, name, description, url, commit, license,
+  files: [{path, text}], skipped: string[], installed, changes}`. `license: null` heißt: keine gefunden.
+- `studio_skill_update(name)` → dieselbe Form mit `changes: [{path, kind: "new"|"changed"|"removed", before, after}]`. Leer
+  heißt: aktuell. Geändert wird erst mit `studio_skill_add(preview)`; `preview` ist die `id`. Rust merkt sich acht Vorschauen
+  bis zum Beenden der App und übernimmt genau das Gezeigte.
+- Ein für die Nachricht gewählter Skill steht im Kontextblock: `StudioContext.skills?: [{name}]`.
+- Vorschlag der KI: Werkzeug `skill` mit `{suggest: Link, reason}`. Die Karte dazu zeigt die Oberfläche aus dem Aufruf.
+- Liegt der Skill auf einem Zweig mit Schrägstrich im Namen, findet ihn der Link zum Ordner nicht.
+
 ## 5. Schriften
 
 - Oberfläche des Studios: Schrift, Größen und Gewichte wie in T3 Code, Schriftart und Schriftgröße in den Einstellungen

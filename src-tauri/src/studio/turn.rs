@@ -1,6 +1,6 @@
 use super::prompt;
 use super::stage::changes_project;
-use super::tools::{ASK_USER, CODE_SCENE, LOOK, OWN_TOOLS, READING_TOOLS, SPACE, TASKS, TRANSCRIPT, offered};
+use super::tools::{ASK_USER, CODE_SCENE, LOOK, OWN_TOOLS, READING_TOOLS, SKILL, SPACE, TASKS, TRANSCRIPT, offered};
 use super::types::given;
 use crate::agent_tools::{Tier, tier};
 use crate::ai::chat_tools::ENGINE_TOOLS;
@@ -19,7 +19,7 @@ const RECENT_IMAGES: usize = 12;
 const ANSWER_TOKENS: u32 = 16_000;
 const CARDS: &[&str] = &[ASK_USER];
 const CHILD_CALLS: usize = 80;
-const CHILD_TOOLS: &[&str] = &[CODE_SCENE, LOOK, SPACE, TRANSCRIPT, TASKS, "get_project", "get_comp", "get_layer", "get_property", "list_fonts"];
+const CHILD_TOOLS: &[&str] = &[CODE_SCENE, LOOK, SPACE, TRANSCRIPT, SKILL, TASKS, "get_project", "get_comp", "get_layer", "get_property", "list_fonts"];
 const CHILD_ACTIONS: [&str; 3] = ["guide", "preview", "read"];
 const ONLY_RENDER: [&str; 3] = ["start", "quality", "only"];
 const CHILD_SCENE: &str = "Entwirft eine Einstellung als Programm: echtes 3D mit three.js, HTML, CSS und SVG je Bild, Federn, Ton. Zuerst guide lesen, dann mit preview ansehen und mit edits verbessern. Den letzten Stand setzt der Haupt-Chat unter dem Namen der Szene ein.";

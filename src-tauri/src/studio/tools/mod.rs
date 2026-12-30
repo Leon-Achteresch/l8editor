@@ -19,6 +19,7 @@ pub use list::offered;
 
 use super::crew;
 use super::host::StudioHost;
+use super::skills;
 use super::stage;
 use crate::ai::agent::ToolOutput;
 use serde_json::Value;
@@ -34,10 +35,11 @@ pub const EXPORT_VIDEO: &str = "export_video";
 pub const SAVE_STYLE: &str = "save_style";
 pub const CODE_SCENE: &str = "code_scene";
 pub const DELEGATE: &str = "delegate";
+pub const SKILL: &str = "skill";
 pub const TASKS: &str = "tasks";
 pub const ASK_USER: &str = "ask_user";
-pub const OWN_TOOLS: &[&str] = &[LOOK, SPACE, TRANSCRIPT, ROUGH_CUT, CAPTIONS, ADD_GRAPHIC, CHECK_VIDEO, EXPORT_VIDEO, SAVE_STYLE, CODE_SCENE, DELEGATE, TASKS];
-pub const READING_TOOLS: &[&str] = &[LOOK, SPACE, TRANSCRIPT, CHECK_VIDEO, CODE_SCENE];
+pub const OWN_TOOLS: &[&str] = &[LOOK, SPACE, TRANSCRIPT, ROUGH_CUT, CAPTIONS, ADD_GRAPHIC, CHECK_VIDEO, EXPORT_VIDEO, SAVE_STYLE, CODE_SCENE, DELEGATE, SKILL, TASKS];
+pub const READING_TOOLS: &[&str] = &[LOOK, SPACE, TRANSCRIPT, CHECK_VIDEO, CODE_SCENE, SKILL];
 
 pub use tasks::check_questions;
 
@@ -54,6 +56,7 @@ pub async fn run(host: &StudioHost<'_>, name: &str, input: &Value) -> Result<Too
         SAVE_STYLE => style::run(host, input).await,
         CODE_SCENE => stage::run(host, input).await,
         DELEGATE => crew::run(host, input).await.map(ToolOutput::from),
+        SKILL => skills::tool::run(host, input).await.map(ToolOutput::from),
         TASKS => tasks::run(input).map(ToolOutput::from),
         _ => Err(format!("Unbekanntes Werkzeug `{name}`")),
     }

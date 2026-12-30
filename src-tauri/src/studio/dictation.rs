@@ -158,6 +158,7 @@ fn remove_leftovers(folder: &Path) {
 }
 
 pub fn clean_up(app: &AppHandle) {
+    super::skills::store::clean_up(&super::commands::root(app));
     if let Ok(folder) = folder(app) {
         std::thread::spawn(move || remove_leftovers(&folder));
     }

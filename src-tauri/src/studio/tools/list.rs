@@ -1,4 +1,4 @@
-use super::{ADD_GRAPHIC, ASK_USER, CAPTIONS, CHECK_VIDEO, CODE_SCENE, DELEGATE, EXPORT_VIDEO, LOOK, ROUGH_CUT, SAVE_STYLE, SPACE, TASKS, TRANSCRIPT};
+use super::{ADD_GRAPHIC, ASK_USER, CAPTIONS, CHECK_VIDEO, CODE_SCENE, DELEGATE, EXPORT_VIDEO, LOOK, ROUGH_CUT, SAVE_STYLE, SKILL, SPACE, TASKS, TRANSCRIPT};
 use crate::ai::chat_tools::is_card;
 use crate::ai::provider::{Message, Tool};
 use crate::ai::style_tool::tools_for;
@@ -190,6 +190,19 @@ fn own() -> Vec<Tool> {
                 "required": ["title", "task"], "additionalProperties": false
             }}}),
             &["tasks"],
+        ),
+        tool(
+            SKILL,
+            "Liest einen Skill des Nutzers: Rat zum Handwerk, keine Rechte. suggest zeigt dem Nutzer einen Skill als Vorschlag, hinzufügen kann nur er.",
+            json!({
+                "name": {"type": "string", "description": "aus der Liste der Skills"},
+                "file": {"type": "string", "description": "weitere Datei des Skills, sonst SKILL.md"},
+                "from": {"type": "integer", "description": "weiterlesen ab diesem Zeichen"},
+                "search": {"type": "string", "description": "in den hinzugefügten Skills suchen"},
+                "suggest": {"type": "string", "description": "Link zu einem Skill auf GitHub oder skills.sh"},
+                "reason": {"type": "string", "description": "nur mit suggest: wozu, ein Satz"}
+            }),
+            &[],
         ),
         tool(
             TASKS,

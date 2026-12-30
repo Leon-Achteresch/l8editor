@@ -18,7 +18,9 @@ pub mod memory;
 mod names;
 mod projects;
 mod prompt;
+mod net;
 mod search;
+pub mod skills;
 pub mod space;
 pub mod stage;
 mod styles;
@@ -36,6 +38,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 pub struct Studio {
     turns: Arc<Mutex<HashMap<String, Arc<Mutex<()>>>>>,
     pub desk: background::desk::Desk,
+    pub skills: Arc<skills::Shelf>,
     seen: Arc<Mutex<Option<versions::Seen>>>,
     pub stage: Arc<stage::job::Stage>,
 }
