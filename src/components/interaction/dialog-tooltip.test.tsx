@@ -21,6 +21,7 @@ it("retains a dialog whose explicit close control is disabled", async () => {
   render(<Dialog open onOpenChange={change}><DialogContent showCloseButton={false} aria-describedby={undefined}><DialogTitle>Pending</DialogTitle><IconButton title="Action" tooltip="Action" icon={<Settings />} /><DialogClose disabled>Close</DialogClose></DialogContent></Dialog>);
   const action = await screen.findByRole("button", { name: "Action" });
   act(() => action.focus());
+  await user.hover(action);
   await screen.findByRole("tooltip");
   await user.keyboard("{Escape}");
   expect(screen.getByRole("dialog")).toBeTruthy();

@@ -12,7 +12,7 @@ export function IconButton({
 }: IconButtonProps) {
   const shared = useContext(SharedTooltipContext);
   const control = <Tooltip disableHoverableContent={Boolean(term) || undefined}>
-      <TooltipTrigger asChild>
+      <TooltipTrigger asChild onFocus={(event) => { if (!event.currentTarget.matches(":focus-visible")) event.preventDefault(); }}>
         <Button {...props} data-term={term} type={type} variant={variant} size={size} aria-label={title} aria-description={tooltip !== title ? tooltip : undefined}>
           <IconGraphic icon={icon} />
         </Button>
