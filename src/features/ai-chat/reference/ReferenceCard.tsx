@@ -12,7 +12,7 @@ import { ReferenceWishFields } from "./ReferenceWishFields";
 import type { ReferenceCardProps } from "./types/reference-panel";
 import "./reference.css";
 
-export function ReferenceCard({ reference }: ReferenceCardProps) {
+export function ReferenceCard({ reference, cost = true }: ReferenceCardProps) {
   const { reveal } = useMotionFeedback();
   const { path, video, range, reading, error, wish } = reference;
   const replacing = reading !== null && reading.path !== path;
@@ -27,7 +27,7 @@ export function ReferenceCard({ reference }: ReferenceCardProps) {
     {video && !replacing && <>
       {!video.still && video.duration > MIN_RANGE_SECONDS && <ReferenceRangeField duration={video.duration} range={range ?? video} onChange={reference.selectRange} />}
       <ReferenceWishFields wish={wish} onChange={reference.changeWish} />
-      <ReferenceContents video={video} wish={wish} onImagesChange={(images) => reference.changeWish({ images })} />
+      <ReferenceContents video={video} wish={wish} cost={cost} onImagesChange={(images) => reference.changeWish({ images })} />
     </>}
   </m.section>}</AnimatePresence>;
 }

@@ -38,7 +38,7 @@ export function StudioComposer({ provider, input, onManageStyles }: StudioCompos
   };
   return <form className="studio-composer" aria-label="Nachricht schreiben" onSubmit={submit}>
     {staysLocal && <AiChatNotice message={LOCAL_TALK} action="Neuer Chat" onAction={startOver} />}
-    <ReferenceCard reference={reference} />
+    <ReferenceCard reference={reference} cost={false} />
     <StudioComposerChips hideReference={reference.video !== null} />
     <StudioComposerInput input={input} onSend={submit} onManageStyles={onManageStyles} />
     <StudioComposerTools provider={provider} reference={reference} sendable={sendable} onFiles={() => void chooseFiles()} onManageStyles={onManageStyles} />

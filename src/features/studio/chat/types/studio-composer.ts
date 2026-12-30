@@ -1,4 +1,5 @@
-import type { RefObject } from "react";
+import type { LucideIcon } from "lucide-react";
+import type { ReactElement, RefObject } from "react";
 import type { ReferenceController } from "@/features/ai-chat/reference/types/reference-panel";
 import type { StudioProvider } from "../../types/studio-provider";
 
@@ -24,6 +25,17 @@ export interface StudioComposerToolsProps {
   sendable: boolean;
   onFiles: () => void;
   onManageStyles: () => void;
+}
+
+export interface StudioHintProps {
+  text: string;
+  children: ReactElement;
+}
+
+export interface StudioApprovalModeProps {
+  icon: LucideIcon;
+  name: string;
+  hint: string;
 }
 
 export interface StudioModelPickerProps {

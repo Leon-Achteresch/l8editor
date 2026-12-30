@@ -5,6 +5,7 @@ export type ReferenceController = ReturnType<typeof useReferenceVideo>;
 
 export interface ReferenceCardProps {
   reference: ReferenceController;
+  cost?: boolean;
 }
 
 export interface ReferenceProgressProps {
@@ -33,5 +34,6 @@ export interface ReferenceRangeFieldProps {
 export interface ReferenceContentsProps {
   video: ReferenceVideo;
   wish: ReferenceWish;
+  cost: boolean;
   onImagesChange: (images: boolean) => void;
 }

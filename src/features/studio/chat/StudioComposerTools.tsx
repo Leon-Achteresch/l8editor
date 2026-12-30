@@ -1,23 +1,19 @@
-import { ArrowUp, Clapperboard, Hand, ListChecks, ListPlus, Palette, Paperclip, Square, Zap } from "lucide-react";
+import { ArrowUp, Clapperboard, ListChecks, ListPlus, Palette, Paperclip, Square } from "lucide-react";
 import { IconButton } from "@/components/interaction/IconButton";
-import { StudioSelect } from "@/components/interaction/StudioSelect";
 import { Button } from "@/components/ui/button";
 import { useStudioStore } from "../lib/studio-store";
+import { StudioApprovalSelect } from "./StudioApprovalSelect";
+import { StudioHint } from "./StudioHint";
 import { StudioModelPicker } from "./StudioModelPicker";
 import type { StudioComposerToolsProps } from "./types/studio-composer";
 
-const APPROVALS = [
-  { value: "ask", label: <span className="studio-approval-mode"><Hand size={13} aria-hidden="true" /><span>Nachfragen</span></span> },
-  { value: "auto", label: <span className="studio-approval-mode"><Zap size={13} aria-hidden="true" /><span>Selbstständig</span></span> },
-];
+const PLAN_HINT = "Die KI schreibt erst einen Plan und ändert noch nichts am Video.";
 
 export function StudioComposerTools({ provider, reference, sendable, onFiles, onManageStyles }: StudioComposerToolsProps) {
   const plan = useStudioStore((state) => state.draft.plan);
-  const approval = useStudioStore((state) => state.settings.approval);
   const run = useStudioStore((state) => state.run);
   const answering = useStudioStore((state) => state.run !== null && state.run.thread === state.activeThreadId);
   const change = useStudioStore((state) => state.changeDraft);
-  const changeSettings = useStudioStore((state) => state.changeSettings);
   const stop = useStudioStore((state) => state.stop);
   const queues = run !== null;
   return <div className="studio-composer-tools">
@@ -26,8 +22,8 @@ export function StudioComposerTools({ provider, reference, sendable, onFiles, on
     <IconButton icon={<Palette size={15} />} title="Stile" tooltip="Gespeicherte Looks benutzen und verwalten" tooltipSide="top" size="icon-sm" onClick={onManageStyles} />
     <StudioModelPicker provider={provider} />
     <div className="studio-composer-modes">
-      <StudioSelect aria-label="Freigabe" options={APPROVALS} value={approval} onValueChange={(value) => changeSettings({ approval: value === "auto" ? "auto" : "ask" })} />
-      <Button variant="ghost" size="sm" className="studio-plan" aria-label="Erst planen" aria-pressed={plan} onClick={() => change({ plan: !plan })}><ListChecks aria-hidden="true" /><span>Erst planen</span></Button>
+      <StudioApprovalSelect />
+      <StudioHint text={PLAN_HINT}><Button variant="ghost" size="sm" className="studio-plan" aria-label="Erst planen" aria-description={PLAN_HINT} aria-pressed={plan} onClick={() => change({ plan: !plan })}><ListChecks aria-hidden="true" /><span>Erst planen</span></Button></StudioHint>
     </div>
     <div className="studio-composer-send">
       {answering && <IconButton variant={sendable ? "outline" : "default"} icon={<Square size={12} fill="currentColor" />} title="Stoppen" tooltip="Escape" tooltipSide="top" disabled={run?.stopping || run?.phase === "saving"} onClick={() => stop()} />}

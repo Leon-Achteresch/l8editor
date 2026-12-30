@@ -2,8 +2,9 @@ import { useState } from "react";
 import { MotionDisclosure } from "@/components/interaction/MotionDisclosure";
 import { Button } from "@/components/ui/button";
 import { AiMarkdown } from "@/features/ai-chat/AiMarkdown";
-import { DECLINED, toolFailure } from "@/features/ai-chat/lib/tool-outcome";
+import { DECLINED } from "@/features/ai-chat/lib/tool-outcome";
 import { formatDuration } from "./lib/format-duration";
+import { lastingFailures } from "./lib/step-failures";
 import { StudioWorkStep } from "./StudioWorkStep";
 import type { StudioWorkLogProps } from "./types/studio-chat-props";
 import type { StudioWorkEntry } from "./types/studio-turn-model";
@@ -13,7 +14,7 @@ const SHOWN_WHILE_RUNNING = 4;
 function heading(entries: StudioWorkEntry[], duration: number | null) {
   const steps = entries.filter((entry) => entry.kind === "step");
   const declined = steps.filter(({ result }) => result?.content === DECLINED).length;
-  const failed = steps.filter(({ call, result }) => toolFailure(call, result)).length - declined;
+  const failed = lastingFailures(steps);
   return [
     steps.length === 1 ? "1 Schritt" : `${steps.length} Schritte`, duration !== null && formatDuration(duration),
     failed > 0 && `${failed} nicht geklappt`, declined > 0 && `${declined} abgelehnt`,

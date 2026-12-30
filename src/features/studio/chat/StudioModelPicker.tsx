@@ -8,6 +8,7 @@ import { AiProfileSelect } from "@/features/ai-chat/AiProfileSelect";
 import { toast } from "@/lib/toast";
 import { useStudioStore } from "../lib/studio-store";
 import type { StudioEffort } from "../types/studio-turn";
+import { modelName } from "./lib/model-name";
 import type { StudioModelPickerProps } from "./types/studio-composer";
 
 const EFFORTS: readonly { value: StudioEffort | ""; label: string }[] = [{ value: "", label: "Standard" }, { value: "low", label: "Niedrig" }, { value: "medium", label: "Mittel" }, { value: "high", label: "Hoch" }];
@@ -18,7 +19,7 @@ export function StudioModelPicker({ provider }: StudioModelPickerProps) {
   const effort = useStudioStore((state) => state.settings.effort);
   const change = useStudioStore((state) => state.changeSettings);
   const name = ai.current?.label.replace(/ \(.*\)$/, "") ?? "KI wählen";
-  const model = models.model && models.model !== DEFAULT_MODEL ? models.model : null;
+  const model = models.model && models.model !== DEFAULT_MODEL ? modelName(models.model, models.models) : null;
   return <Popover>
     <PopoverTrigger asChild><Button variant="ghost" size="sm" className="studio-model" aria-label={`KI-Modell: ${[name, model].filter(Boolean).join(", ")}`}><span>{model ?? name}</span><ChevronDown aria-hidden="true" /></Button></PopoverTrigger>
     <PopoverContent className="studio-model-panel" align="start" side="top">
@@ -26,7 +27,7 @@ export function StudioModelPicker({ provider }: StudioModelPickerProps) {
         {anthropic && keyReady && <IconButton icon={<KeyRound size={14} />} title="API-Key entfernen" tooltip="Aus dem Schlüsselbund entfernen" size="icon-sm" onClick={() => void key.clear().then((failure) => { if (failure) toast.error(failure); })} />}
         {custom && endpointSaved && !editing && <IconButton icon={<Settings2 size={14} />} title="Endpunkt ändern" tooltip="Adresse und API-Key ändern" size="icon-sm" onClick={() => provider.setEditing(true)} />}
       </div></div>
-      {ready && <div className="studio-model-field"><span>Modell</span><div><AiModelSelect models={models.models} value={models.model} loading={models.loading} disabled={false} onChange={models.choose} /></div></div>}
+      {ready && <div className="studio-model-field"><span>Modell</span><div><AiModelSelect models={models.models} value={models.model} loading={models.loading} disabled={false} nameOf={(id) => modelName(id, models.models)} onChange={models.choose} /></div></div>}
       <div className="studio-model-field"><span>Denkaufwand</span><div><StudioSelect aria-label="Denkaufwand" options={EFFORTS} value={effort ?? ""} onValueChange={(value) => change({ effort: EFFORTS.find((option) => option.value === value)?.value || null })} /></div></div>
     </PopoverContent>
   </Popover>;
