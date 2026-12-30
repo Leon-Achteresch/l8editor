@@ -155,9 +155,12 @@ jobs:
         run: |
           options=(--ci $PROFILE_FLAG --target ${{ matrix.target }} --bundles ${{ matrix.bundles }} --config "$TAURI_CONFIG_FILE" ${WINDOWS_SIGNING_CONFIG:+--config "$WINDOWS_SIGNING_CONFIG"})
           if ! bun run tauri build "${options[@]}" -- --locked 2>&1 | tee "$RUNNER_TEMP/build.log"; then
-            grep -q 'hdiutil: create failed' "$RUNNER_TEMP/build.log"
+            grep -qE "hdiutil: (create failed|couldn't eject)" "$RUNNER_TEMP/build.log"
             echo '::warning::The disk image tool was busy. Packaging the finished app again.'
             sleep 30
+            for disk in $(sed -nE "s/.*couldn't eject \"(disk[0-9]+)\".*/\1/p" "$RUNNER_TEMP/build.log" | sort -u); do
+              hdiutil detach "$disk" -force || true
+            done
             rm -f "$BUNDLE"/*/rw.*.dmg
             bun run tauri bundle "${options[@]}"
           fi
