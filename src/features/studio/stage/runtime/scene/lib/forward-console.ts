@@ -1,4 +1,4 @@
-import { sceneLine } from "./scene-problem";
+import type { SceneConsole } from "../types/scene-console";
 
 const MAX_LINES = 20;
 const MAX_LENGTH = 400;
@@ -14,18 +14,20 @@ function readable(value: unknown): string {
   }
 }
 
-export function forwardConsole(scope: Pick<Console, "log" | "warn" | "error" | "info">, send: (line: string) => void): void {
+export function forwardConsole(scope: SceneConsole, send: (line: string) => void): SceneConsole {
   const seen = new Set<string>();
-  const forward = (prefix: string) => (...parts: unknown[]) => {
+  const forward = (prefix: string, fromScene: boolean) => (...parts: unknown[]) => {
     const text = parts.map(readable).join(" ");
-    if (sceneLine(new Error().stack) === undefined && !text.startsWith(THREE_PREFIX)) return;
+    if (!fromScene && !text.startsWith(THREE_PREFIX)) return;
     const line = `${prefix}${text}`.slice(0, MAX_LENGTH);
     if (seen.size >= MAX_LINES || seen.has(line)) return;
     seen.add(line);
     send(line);
   };
-  scope.log = forward("");
-  scope.info = scope.log;
-  scope.warn = forward("Warnung: ");
-  scope.error = forward("Fehler: ");
+  const all = (fromScene: boolean) => {
+    const log = forward("", fromScene);
+    return { log, info: log, warn: forward("Warnung: ", fromScene), error: forward("Fehler: ", fromScene) };
+  };
+  Object.assign(scope, all(false));
+  return Object.assign(Object.create(scope as object) as SceneConsole, all(true));
 }

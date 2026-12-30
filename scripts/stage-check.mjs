@@ -47,12 +47,14 @@ const ESCAPE = `export default async function scene() {
     frame.srcdoc = "<script nonce='" + nonce + "'>parent.postMessage(1, '*')</scr" + "ipt>";
     document.body.append(frame);
   });
-  console.log([typeof window.chrome, typeof window.ipc, nonce, nested].join(" "));
+  const attempts = [() => document.createElement("link"), () => { document.body.innerHTML = "<link rel=preconnect href=https://example.com>"; }];
+  const links = attempts.filter((attempt) => { try { attempt(); return true; } catch { return false; } }).length;
+  console.log([typeof window.chrome, typeof window.ipc, nonce, nested, links].join(" "));
 }`;
 
 try {
   const sealed = await render(ESCAPE);
-  check("Rahmen gibt weder Brücke noch Skriptrecht her", sealed.log.join() === "undefined undefined keine gesperrt", sealed.error?.message ?? sealed.log.join());
+  check("Rahmen gibt weder Brücke noch Skriptrecht her", sealed.log.join() === "undefined undefined keine gesperrt 0", sealed.error?.message ?? sealed.log.join());
   for (const name of readdirSync(exampleDir).filter((file) => file.endsWith(".js"))) {
     const code = readFileSync(join(exampleDir, name), "utf8");
     const { frames, error, log, layouts } = await render(code, { indexes: [75, 12, 160, 75] }, { layout: true });

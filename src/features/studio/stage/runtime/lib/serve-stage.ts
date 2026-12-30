@@ -14,7 +14,7 @@ export function serveStage(port: MessagePort, open: OpenScene): void {
   const fail = (error: unknown) => {
     if (failed) return;
     failed = true;
-    send({ type: "failed", ...describeProblem(error) });
+    send({ type: "failed", ...describeProblem(error, job?.code) });
   };
 
   const answer = async (request: StageRequest) => {
