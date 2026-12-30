@@ -18,6 +18,7 @@ import { useAiActivityStore } from "@/stores/ai-activity-store";
 import { useChatPanelStore } from "@/stores/chat-panel-store";
 import { useRecordingStore } from "@/stores/recording-store";
 import { StudioApprovalCard } from "../chat/StudioApprovalCard";
+import { useProjectStore } from "@/stores/project-store";
 import { useStudioStore } from "../lib/studio-store";
 import { FILM, INTRO, NOW, sampleProject, sampleRun, sampleThread, showStudio } from "../test/studio-samples";
 import { useStudioLayoutStore } from "./lib/studio-layout-store";
@@ -351,6 +352,18 @@ it("opens the project of the chat beside when it takes the focus, but not while 
   await settle();
   act(() => useStudioStore.getState().focusBeside());
   await waitFor(() => expect(opened().slice(before)).toEqual([INTRO]));
+});
+
+it("switches the project actions at the top off while they belong to another project", async () => {
+  await openStudio();
+  const actions = () => document.querySelector(".studio-thread-bar > .app-header-editor");
+  act(() => useProjectStore.setState({ path: FILM }));
+  await act(async () => { await useStudioStore.getState().openThread("schnitt"); });
+  expect(actions()?.hasAttribute("inert")).toBe(false);
+  await act(async () => { await useStudioStore.getState().openThread("logo"); });
+  expect(actions()?.hasAttribute("inert")).toBe(true);
+  act(() => useProjectStore.setState({ path: INTRO }));
+  expect(actions()?.hasAttribute("inert")).toBe(false);
 });
 
 it("keeps the last choice when chats are chosen faster than their projects open", async () => {

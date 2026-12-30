@@ -25,6 +25,7 @@
 .studio-thread-bar { container: studio-bar / inline-size; border-bottom: 1px solid var(--l8-line); }
 .studio-layout[data-list=closed] .studio-thread-bar { padding-left: calc(var(--studio-lead) + 68px); }
 .studio-layout:not([data-panel=beside]) .studio-thread-bar { padding-right: var(--studio-trail); }
+.studio-thread-bar > .app-header-editor[inert] button, .studio-thread-bar > .app-header-editor[inert] .editor-breadcrumb > .editor-save { opacity: .35; }
 .studio-thread-bar > .app-header-editor, .studio-thread-bar .editor-toolbar, .studio-thread-bar .editor-breadcrumb { display: contents; }
 .studio-thread-bar .editor-breadcrumb > button:first-child { display: inline-flex; order: 1; height: 26px; margin-left: -6px; padding: 0 6px; border-radius: var(--l8-radius-xs); color: var(--l8-ink-3); font-size: var(--l8-type-md); font-weight: var(--l8-weight-regular); }
 .studio-thread-bar .editor-breadcrumb > button:first-child:hover { color: var(--l8-ink); }
