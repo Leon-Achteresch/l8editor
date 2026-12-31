@@ -1,14 +1,14 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.9.0.schema.json
 
 PackageIdentifier: LeonAchteresch.l8editor
-PackageVersion: 1.7.0
+PackageVersion: 1.8.0
 InstallerType: nullsoft
 Scope: user
 UpgradeBehavior: install
 ProductCode: l8editor
 Installers:
 - Architecture: x64
-  InstallerUrl: https://github.com/Leon-Achteresch/l8editor/releases/download/v1.7.0/l8editor_1.7.0_x64-setup.exe
-  InstallerSha256: AF9A8A83BA989E625A4C7DB7F3590CF6330258983589C90F74339BB99891D1C8
+  InstallerUrl: https://github.com/Leon-Achteresch/l8editor/releases/download/v1.8.0/l8editor_1.8.0_x64-setup.exe
+  InstallerSha256: 24A092BE08EAB41B4315AB22CC2A3CC03B551647EE6E463E9375FF49E5B55C30
 ManifestType: installer
 ManifestVersion: 1.9.0

@@ -27,6 +27,6 @@ modules:
       - desktop-file-edit --set-icon=com.leon.l8editor --add-category=AudioVideo --add-category=Video /app/share/applications/com.leon.l8editor.desktop
     sources:
       - type: file
-        url: https://github.com/Leon-Achteresch/l8editor/releases/download/v1.7.0/l8editor_1.7.0_amd64.deb
-        sha256: 77702526a7c4dccdafa9dbd96a084362e55cc765a00ad866fb6348a6478f1ba2
+        url: https://github.com/Leon-Achteresch/l8editor/releases/download/v1.8.0/l8editor_1.8.0_amd64.deb
+        sha256: 422a8ac3ccf1338c9194f605741a897e5e2a4ef8831f602f875a8ba504da2564
         dest-filename: l8editor.deb

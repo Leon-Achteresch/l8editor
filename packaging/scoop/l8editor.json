@@ -1,13 +1,13 @@
 {
-    "version": "1.7.0",
+    "version": "1.8.0",
     "description": "Motion design and video editor",
     "homepage": "https://github.com/Leon-Achteresch/l8editor",
     "license": "Apache-2.0",
     "notes": "l8editor needs the Microsoft Edge WebView2 runtime. Windows 11 already includes it.",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/Leon-Achteresch/l8editor/releases/download/v1.7.0/l8editor_1.7.0_x64-setup.exe#/dl.7z",
-            "hash": "af9a8a83ba989e625a4c7db7f3590cf6330258983589c90f74339bb99891d1c8"
+            "url": "https://github.com/Leon-Achteresch/l8editor/releases/download/v1.8.0/l8editor_1.8.0_x64-setup.exe#/dl.7z",
+            "hash": "24a092be08eab41b4315ab22cc2a3cc03b551647ee6e463e9375ff49e5b55c30"
         }
     },
     "pre_install": [

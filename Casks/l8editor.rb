@@ -1,9 +1,9 @@
 cask "l8editor" do
   arch arm: "aarch64", intel: "x64"
 
-  version "1.7.0"
-  sha256 arm:   "d523f1e652d82180a5382728ca43106bb9131d3377ddf84a5376d8c01797333c",
-         intel: "fdf78f1ff9d7fc1ea6fa09d314170c76b90e1b4e8d0191051b8ad63a46db9509"
+  version "1.8.0"
+  sha256 arm:   "02fe9af7f52ca243dea8f60eba9b02d7c6370892d4952ddddf60c76aa55ab99b",
+         intel: "6a2b99d70e169061bb6a975559b4446fd2f4fc91a3e7c2c9db23ad95d11847c4"
 
   url "https://github.com/Leon-Achteresch/l8editor/releases/download/v#{version}/l8editor_#{version}_#{arch}.dmg"
   name "l8editor"
