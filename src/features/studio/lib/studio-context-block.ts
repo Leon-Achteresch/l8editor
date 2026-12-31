@@ -3,8 +3,8 @@ import { contextSchema } from "./studio-schemas";
 
 export const STUDIO_CONTEXT_MARK = "Studio-Kontext:";
 
-export function hasContext({ media, notes, styles, layers }: StudioContext) {
-  return [media, notes, styles, layers].some((list) => list.length > 0);
+export function hasContext({ media, notes, styles, layers, skills, fonts }: StudioContext) {
+  return [media, notes, styles, layers, skills, fonts].some((list) => list.length > 0);
 }
 
 export function contextText(context: StudioContext) {

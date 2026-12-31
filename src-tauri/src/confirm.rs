@@ -15,6 +15,8 @@ pub struct ConfirmRequest {
     pub tool: String,
     pub args: Value,
     pub expires_in_ms: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub thread: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -62,7 +64,7 @@ impl Confirmations {
             Err(_) => return Answer::Declined,
         }
         let pending = Pending { confirmations: self, id };
-        let request = ConfirmRequest { id: pending.id.clone(), tool: tool.to_string(), args: args.clone(), expires_in_ms: timeout.as_millis() as u64 };
+        let request = ConfirmRequest { id: pending.id.clone(), tool: tool.to_string(), args: args.clone(), expires_in_ms: timeout.as_millis() as u64, thread: None };
         if announce(&request).is_err() {
             return Answer::Declined;
         }

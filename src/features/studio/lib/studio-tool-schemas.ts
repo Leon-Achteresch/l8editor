@@ -10,3 +10,9 @@ export const savedStyleSchema = z.object({ name: text });
 export function parsedResult(content: string): unknown {
   try { return JSON.parse(content); } catch { return null; }
 }
+
+export const delegateSchema = z.object({ tasks: z.array(z.object({ title: text, task: z.string().default("") })).min(1) });
+export const delegatedSchema = z.object({ results: z.array(z.object({
+  child: z.string(), title: z.string(), state: z.enum(["done", "failed", "stopped"]).catch("done"), text: z.string().default(""), seconds: z.number().nullish(), error: z.string().nullish(),
+})) });
+export const suggestionSchema = z.object({ suggest: text, reason: z.string().default("") });

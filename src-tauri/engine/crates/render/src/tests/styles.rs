@@ -507,3 +507,20 @@ fn workers_styling_a_layer_at_once_share_its_buffers() {
         assert!(st.passes.iter().zip(&first.passes).all(|(a, b)| std::sync::Arc::ptr_eq(&a.0, &b.0)), "one set of passes");
     }
 }
+
+#[test]
+fn styles_end_with_the_time_of_a_preview() {
+    let (p, cid) = scene([1.0; 3], None, |p, c, l| {
+        for style in ["dropShadow", "outerGlow", "satin", "stroke"] {
+            add(p, c, l, style);
+        }
+    });
+    let ctx = crate::EvalCtx::new(&p, cid, p.comp(cid).unwrap(), Tick::ZERO);
+    let content = l8engine_effects::Buf { img: Image::filled(40, 40, [1.0; 4]), offset: [0.0; 2], scale: 1.0 };
+    let styled = || crate::styles::render(&ctx, &p.comp(cid).unwrap().layers[0], &content, [40.0; 2]);
+    let whole = styled();
+    let late = crate::budget::limited(Some(web_time::Instant::now()), styled);
+    assert_eq!((whole.passes.len(), late.passes.len()), (2, 0));
+    let opaque = |styled: &crate::styles::Styled| styled.body.img.data.iter().filter(|pixel| pixel[3] > 0.99).count();
+    assert!(opaque(&whole) > 1600 && opaque(&late) == 1600, "{} {}", opaque(&whole), opaque(&late));
+}

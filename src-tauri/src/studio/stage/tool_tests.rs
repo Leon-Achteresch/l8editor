@@ -284,6 +284,28 @@ fn filmed(front: &Front) -> Value {
 }
 
 #[test]
+fn a_camera_seen_in_a_preview_is_the_one_in_the_video_even_after_a_restart() {
+    let front = Front::new();
+    let item = filmed(&front);
+    let wish = json!({"item": item, "from": 0.5});
+    front.lab.tool("space", json!({"item": item, "track": true})).unwrap();
+    front.scene("preview", json!({"code": CODE, "duration": 1, "times": [0], "transparent": true, "camera": wish})).unwrap();
+    let seen = front.last_job().camera.unwrap();
+    crate::studio::space::camera::forget_solved();
+    let told = front.scene("preview", json!({"times": [0]})).unwrap();
+    assert!(front.last_job().camera.unwrap() == seen && !told.contains("neu gelöst"), "{told}");
+    crate::studio::space::camera::forget_solved();
+    front.scene("render", json!({})).unwrap();
+    assert!(front.last_job().camera.unwrap() == seen, "the first render uses what the preview showed");
+    let count = front.jobs.lock().unwrap().len();
+    crate::studio::space::camera::forget_solved();
+    assert!(front.scene("render", json!({})).unwrap().contains("schon gerechnet"));
+    assert_eq!(front.jobs.lock().unwrap().len(), count);
+    let told = front.scene("preview", json!({"times": [0], "camera": {"item": item, "from": 0.25}})).unwrap();
+    assert!(front.last_job().camera.unwrap() != seen && told.contains("neu gelöst"), "{told}");
+}
+
+#[test]
 fn a_scene_takes_over_the_camera_of_a_video() {
     let front = Front::new();
     let item = filmed(&front);

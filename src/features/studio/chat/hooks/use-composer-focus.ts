@@ -1,18 +1,13 @@
-import { useEffect, useLayoutEffect } from "react";
+import { useLayoutEffect } from "react";
 import type { RefObject } from "react";
-import { useEditorVisible } from "@/editor/hooks/use-editor-visible";
-import { useStudioStore } from "../../lib/studio-store";
+import { useStudioChat, useStudioPane } from "./use-studio-chat";
 import { focusIsLost } from "../lib/focus-is-lost";
 
 export function useComposerFocus(input: RefObject<HTMLTextAreaElement | null>) {
-  const visible = useEditorVisible();
-  const thread = useStudioStore((state) => state.activeThreadId);
-  const setWatching = useStudioStore((state) => state.setWatching);
+  const pane = useStudioPane();
+  const thread = useStudioChat((state) => state.activeThreadId);
   useLayoutEffect(() => {
+    if (pane === "beside") return;
     if (focusIsLost() || (thread === null && document.activeElement instanceof HTMLButtonElement)) input.current?.focus({ preventScroll: true });
-  }, [input, thread]);
-  useEffect(() => {
-    setWatching(visible);
-    return () => setWatching(false);
-  }, [setWatching, visible]);
+  }, [input, thread, pane]);
 }

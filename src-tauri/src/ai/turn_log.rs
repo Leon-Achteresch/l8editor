@@ -12,6 +12,13 @@ pub enum TurnEvent {
 
 type Emit<'a> = &'a (dyn Fn(TurnEvent) + Sync);
 
+pub fn answered(messages: &mut Vec<Message>, result: Block) {
+    match messages.last_mut() {
+        Some(message) if message.role == Role::User => message.content.push(result),
+        _ => messages.push(Message { role: Role::User, content: vec![result] }),
+    }
+}
+
 pub struct TurnLog<'a> {
     pub messages: Vec<Message>,
     pub pending_results: Vec<Block>,
@@ -62,10 +69,7 @@ impl<'a> TurnLog<'a> {
     }
 
     pub fn result(&mut self, result: Block) {
-        match self.messages.last_mut() {
-            Some(message) if message.role == Role::User => message.content.push(result.clone()),
-            _ => self.messages.push(Message { role: Role::User, content: vec![result.clone()] }),
-        }
+        answered(&mut self.messages, result.clone());
         (self.emit)(TurnEvent::Result { result });
     }
 

@@ -6,3 +6,7 @@
 @keyframes studio-shimmer { to { background-position:-30% 0; } }
 @media (prefers-reduced-motion: reduce) { .studio-shimmer { background:none; color:var(--l8-ink); animation:none; } }
 @media (forced-colors: active) { .studio-shimmer { background:none; color:CanvasText; } }
+.studio-preview-blank[data-building] { position: relative; }
+.studio-preview-blank[data-building]::after { content: ""; position: absolute; inset: auto 0 0; height: 2px; background: linear-gradient(90deg, transparent, var(--l8-accent), transparent) 0 0 / 40% 100% no-repeat; animation: studio-building 1.8s linear infinite; }
+@keyframes studio-building { from { background-position: -70% 0; } to { background-position: 170% 0; } }
+@media (prefers-reduced-motion: reduce) { .studio-preview-blank[data-building]::after { animation: none; background: var(--l8-accent); } }

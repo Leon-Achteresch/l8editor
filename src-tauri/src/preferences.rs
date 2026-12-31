@@ -308,6 +308,7 @@ fn backups(session: &Session) -> Value {
 
 fn adopt_backup(session: &mut Session, params: &Value) -> Result<Value, String> {
     let backup = params["path"].as_str().filter(|path| session.path.as_deref() == Some(*path)).ok_or("Die Sicherung ist nicht geöffnet.")?;
+    params["project"].as_str().map_or(Ok(()), |project| session.check_project(project)).map_err(|error| error.to_string())?;
     session.prefs.recent_projects.retain(|path| path != backup);
     session.save_prefs();
     let project = params["project"].as_str();

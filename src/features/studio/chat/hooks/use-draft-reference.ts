@@ -3,21 +3,21 @@ import { useReferenceVideo } from "@/features/ai-chat/reference/hooks/use-refere
 import { referenceText, sentSheet } from "@/features/ai-chat/reference/lib/reference-message";
 import type { ReferenceController } from "@/features/ai-chat/reference/types/reference-panel";
 import { draftKey } from "../../lib/studio-state";
-import { useStudioStore } from "../../lib/studio-store";
+import { useStudioChat } from "./use-studio-chat";
 
 export function useDraftReference(): ReferenceController {
   const reference = useReferenceVideo();
   const { video, wish } = reference;
-  const key = useStudioStore(draftKey);
-  const kept = useStudioStore((state) => state.draft.reference !== null);
-  const change = useStudioStore((state) => state.changeDraft);
+  const key = useStudioChat(draftKey);
+  const kept = useStudioChat((state) => state.draft.reference !== null);
+  const change = useStudioChat((state) => state.changeDraft);
   const forget = useEffectEvent(reference.clear);
+  const attach = useEffectEvent((attached: NonNullable<typeof video>, asked: typeof wish) => {
+    const sheet = sentSheet(attached, asked);
+    change({ reference: { text: referenceText(attached, asked), image: sheet ? { type: "image", media_type: sheet.mediaType, data: sheet.data } : null } }, key);
+  });
   useEffect(() => () => forget(), [key]);
-  useEffect(() => {
-    if (!video) return;
-    const sheet = sentSheet(video, wish);
-    change({ reference: { text: referenceText(video, wish), image: sheet ? { type: "image", media_type: sheet.mediaType, data: sheet.data } : null } });
-  }, [video, wish, change]);
+  useEffect(() => { if (video) attach(video, wish); }, [video, wish]);
   useEffect(() => { if (!kept) forget(); }, [kept]);
-  return { ...reference, clear: () => { reference.clear(); change({ reference: null }); } };
+  return { ...reference, clear: () => { reference.clear(); change({ reference: null }, key); } };
 }

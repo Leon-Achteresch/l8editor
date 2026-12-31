@@ -1,14 +1,16 @@
 import { useEffect, useState } from "react";
 import type { KeyboardEvent, RefObject } from "react";
 import { useStudioStore } from "../../lib/studio-store";
+import { useStudioChat } from "./use-studio-chat";
 import { useStudioStyles } from "../../lib/studio-styles-store";
+import { useStudioSkills } from "../../skills/lib/skills-store";
 import { composerToken, withoutToken } from "../lib/composer-token";
 import type { ComposerOption } from "../types/composer-menu";
 import { useComposerOptions } from "./use-composer-options";
 
 export function useComposerMenu(input: RefObject<HTMLTextAreaElement | null>, onManageStyles: () => void) {
-  const text = useStudioStore((state) => state.draft.text);
-  const change = useStudioStore((state) => state.changeDraft);
+  const text = useStudioChat((state) => state.draft.text);
+  const change = useStudioChat((state) => state.changeDraft);
   const [caret, setCaret] = useState(0);
   const [focused, setFocused] = useState(false);
   const [closed, setClosed] = useState<string | null>(null);
@@ -19,6 +21,8 @@ export function useComposerMenu(input: RefObject<HTMLTextAreaElement | null>, on
   const loadStyles = useStudioStyles((state) => state.load);
   const showsStyles = token?.trigger === "#";
   useEffect(() => { if (showsStyles) void loadStyles(); }, [showsStyles, loadStyles]);
+  const showsSkills = token?.trigger === "/";
+  useEffect(() => { if (showsSkills) void useStudioSkills.getState().load(); }, [showsSkills]);
   const query = token ? `${token.trigger}${token.query}` : "";
   const selected = choice.query === query ? Math.min(choice.index, Math.max(0, options.length - 1)) : 0;
 

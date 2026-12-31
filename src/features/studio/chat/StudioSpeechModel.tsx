@@ -9,7 +9,7 @@ const MEGABYTE = 1_000_000;
 
 export function StudioSpeechModel({ thread, onReady }: StudioSpeechModelProps) {
   const goOn = useStudioStore((state) => state.continueWithSpeech);
-  const resume = onReady ?? goOn;
+  const resume = onReady ?? (() => goOn(thread));
   const { model, error, loading, installed, share, load } = useSpeechModel(thread, resume);
   if (!model && !error) return null;
   const percent = Math.round(share * 100);

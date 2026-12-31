@@ -4,6 +4,7 @@ import type { StudioDraft } from "./studio-draft";
 import type { StudioProblem } from "./studio-problem";
 import type { StudioApprovalRequest, StudioRun } from "./studio-run";
 import type { StudioSettings } from "./studio-settings";
+import type { StudioBeside } from "./studio-beside";
 import type { StudioProject, StudioThread } from "./studio-thread";
 
 export interface StudioData {
@@ -14,7 +15,8 @@ export interface StudioData {
   activeThreadId: string | null;
   newThreadProject: string | null;
   loadError: string | null;
-  runningThreadId: string | null;
+  beside: StudioBeside | null;
+  runningThreadIds: string[];
   waitingThreadIds: string[];
   failedThreadIds: string[];
   interruptedThreadIds: string[];
@@ -22,6 +24,8 @@ export interface StudioData {
   draft: StudioDraft;
   drafts: Readonly<Record<string, StudioDraft>>;
   run: StudioRun | null;
+  background: Readonly<Record<string, StudioRun>>;
+  shortOfMemory: boolean;
   approvals: StudioApprovalRequest[];
   problems: Readonly<Record<string, StudioProblem>>;
   target: StudioAiTarget | null;
@@ -37,15 +41,23 @@ export interface StudioThreadActions {
   setWatching: (watching: boolean) => void;
   renameThread: (id: string, title: string) => Promise<void>;
   archiveThread: (id: string, archived: boolean) => Promise<void>;
-  deleteThread: (id: string) => Promise<void>;
+  markThread: (id: string, unread: boolean) => Promise<void>;
+  pinThread: (id: string, pinned: boolean) => Promise<void>;
+  orderPinned: (ids: string[]) => Promise<void>;
+  suggestTitle: (id: string) => Promise<void>;
+  readThread: (id: string) => Promise<StudioThread | null>;
+  deleteThreads: (ids: string[]) => void;
+  openBeside: (id: string) => Promise<void>;
+  focusBeside: () => void;
+  closeBeside: () => void;
   moveProject: (from: string, to: string) => Promise<void>;
 }
 
 export interface StudioDraftActions {
-  changeDraft: (patch: Partial<StudioDraft>) => void;
-  addNote: (note: StudioNote) => void;
-  updateNote: (note: StudioNote) => void;
-  removeNote: (id: string) => void;
+  changeDraft: (patch: Partial<StudioDraft> | ((draft: StudioDraft) => Partial<StudioDraft>), chat?: string) => void;
+  addNote: (note: StudioNote, chat?: string) => void;
+  updateNote: (note: StudioNote, chat?: string) => void;
+  removeNote: (id: string, chat?: string) => void;
 }
 
 export interface StudioQueueActions {
@@ -57,13 +69,14 @@ export interface StudioQueueActions {
   removeQueued: (id: string) => void;
   moveQueued: (id: string, by: number) => void;
   sendNow: (id: string) => void;
-  resumeQueue: () => void;
+  resumeQueue: (thread?: string) => void;
   stop: () => void;
+  stopThread: (id: string) => Promise<void>;
   retry: () => void;
   answerCard: (call: string, content: string) => void;
   answerApproval: (id: string, approve: boolean) => void;
   dismissProblem: () => void;
-  continueWithSpeech: () => void;
+  continueWithSpeech: (thread: string) => void;
   continueInNewThread: () => void;
   sendWithoutFiles: () => void;
 }
@@ -71,6 +84,7 @@ export interface StudioQueueActions {
 export interface StudioVersionActions {
   restoreVersion: (version: string) => Promise<void>;
   forkVersion: (version: string) => Promise<void>;
+  forkThread: (id: string) => Promise<void>;
 }
 
 export type StudioState = StudioData & StudioThreadActions & StudioDraftActions & StudioQueueActions & StudioVersionActions;

@@ -11,6 +11,7 @@ export interface StudioLayoutState {
   tab: StudioPanelTab;
   seenProject: string | null;
   opening: { path: string } | null;
+  jump: { thread: string; position: number } | null;
   toggleSidebar: () => void;
   showPreview: (narrow: boolean, shown: boolean) => void;
 }

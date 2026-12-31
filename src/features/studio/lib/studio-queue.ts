@@ -3,12 +3,15 @@ import type { StudioDraft } from "../types/studio-draft";
 import type { StudioData } from "../types/studio-state";
 import type { StudioQueuedMessage, StudioThread } from "../types/studio-thread";
 import { EMPTY_DRAFT } from "./studio-drafts";
+import { samePath } from "./studio-lists";
 import { staysOnDevice } from "./studio-local-talk";
+import { ownAnswers, runOf } from "./studio-runs";
 
 const NOTES_REQUEST = "Setz die Notizen um.";
 const FILES_REQUEST = "Mach daraus ein Video.";
 const LOOK_REQUEST = "Bau ein Video in diesem Stil.";
 const TITLE_CHARS = 48;
+const PROMOTED_AT = 0;
 
 function requestText(draft: StudioDraft) {
   const text = draft.text.trim();
@@ -18,8 +21,8 @@ function requestText(draft: StudioDraft) {
 }
 
 export function draftMessage(draft: StudioDraft, provider: StudioAiTarget | null): StudioQueuedMessage {
-  const { files, images, reference, plan, media, notes, styles, layers } = draft;
-  return { id: crypto.randomUUID(), kind: "message", state: provider ? "planned" : "stopped", provider, queuedAt: Date.now(), call: null, text: requestText(draft), context: { media, notes, styles, layers }, images, files, reference, plan };
+  const { files, images, reference, plan, media, notes, styles, layers, skills, fonts } = draft;
+  return { id: crypto.randomUUID(), kind: "message", state: provider ? "planned" : "stopped", provider, queuedAt: Date.now(), call: null, text: requestText(draft), context: { media, notes, styles, layers, skills, fonts }, images, files, reference, plan };
 }
 
 export function answerMessage(call: string, text: string, provider: StudioAiTarget | null): StudioQueuedMessage {
@@ -39,6 +42,8 @@ export function joinedDraft(first: StudioDraft, typed: StudioDraft): StudioDraft
     notes: [...first.notes, ...typed.notes.filter((note) => !first.notes.some((known) => known.id === note.id))],
     styles: [...first.styles, ...typed.styles.filter((style) => !first.styles.some((known) => known.id === style.id))],
     layers: [...first.layers, ...typed.layers.filter((layer) => !first.layers.some((known) => known.comp === layer.comp && known.layer === layer.layer))],
+    skills: [...first.skills, ...typed.skills.filter((skill) => !first.skills.some((known) => known.name === skill.name))],
+    fonts: [...first.fonts, ...typed.fonts.filter((font) => !first.fonts.some((known) => known.family === font.family))],
     reference: typed.reference ?? first.reference,
     plan: first.plan || typed.plan,
   };
@@ -80,8 +85,12 @@ export function plannedMessage(thread: StudioThread) {
   return thread.queue.find((message) => message.state === "planned" && message.provider !== null) ?? null;
 }
 
-export function nextThread({ threads }: StudioData): StudioThread | null {
-  const ready = Object.values(threads).filter(plannedMessage);
+export function projectIsBusy(state: StudioData, project: string | null) {
+  return project !== null && ownAnswers(state).some((run) => samePath(state.threads[run.thread]?.project ?? null, project));
+}
+
+export function nextThread(state: StudioData, resting: ReadonlySet<string> = new Set()): StudioThread | null {
+  const ready = Object.values(state.threads).filter((thread) => plannedMessage(thread) && !resting.has(thread.id) && !runOf(state, thread.id) && !projectIsBusy(state, thread.project));
   return ready.toSorted((left, right) => waitingSince(left) - waitingSince(right)).at(0) ?? null;
 }
 
@@ -90,10 +99,15 @@ export function heldQueue(queue: StudioQueuedMessage[], running: string | null =
 }
 
 export function promotedQueue(queue: StudioQueuedMessage[], id: string, provider: StudioAiTarget): StudioQueuedMessage[] {
-  const now = queue.flatMap((message): StudioQueuedMessage[] => message.id === id ? [{ ...message, state: "planned", provider, queuedAt: 0 }] : []);
+  const now = queue.flatMap((message): StudioQueuedMessage[] => message.id === id ? [{ ...message, state: "planned", provider, queuedAt: PROMOTED_AT }] : []);
   const others = queue.filter((message) => message.id !== id);
   const first = others.at(0)?.state === "running" ? 1 : 0;
   return others.toSpliced(first, 0, ...now);
+}
+
+export function promotedFirst(queue: StudioQueuedMessage[]): StudioQueuedMessage[] {
+  const promoted = queue.find((message) => message.state === "planned" && message.queuedAt === PROMOTED_AT);
+  return promoted ? [promoted, ...queue.filter((message) => message !== promoted)] : queue;
 }
 
 export function resumedQueue(queue: StudioQueuedMessage[], provider: StudioAiTarget): StudioQueuedMessage[] {

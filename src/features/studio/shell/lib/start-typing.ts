@@ -1,17 +1,13 @@
 import type { KeyboardEvent } from "react";
+import { focusComposer } from "../../chat/lib/focus-composer";
 
 const FIELD = "input, textarea, select, [contenteditable=true]";
 const CLOSED_SELECT = "[role=combobox]:not(input, textarea)";
 const CONVERSATION = ".studio-conversation-pane";
-const COMPOSER = ".studio-composer textarea";
 
 function writesText({ key, ctrlKey, metaKey, altKey, nativeEvent }: KeyboardEvent) {
   const chord = (ctrlKey || metaKey || altKey) && !nativeEvent.getModifierState("AltGraph");
   return !nativeEvent.isComposing && key.length === 1 && key !== " " && !chord;
-}
-
-function focusComposer() {
-  document.querySelector<HTMLElement>(COMPOSER)?.focus();
 }
 
 export function startTyping(event: KeyboardEvent) {

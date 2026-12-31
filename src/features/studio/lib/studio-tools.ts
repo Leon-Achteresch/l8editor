@@ -7,3 +7,6 @@ export const EXPORT_TOOL = "export_video";
 export const SAVE_STYLE_TOOL = "save_style";
 export const TRANSCRIPT_TOOL = "transcript";
 export const CAPTIONS_TOOL = "captions";
+export const DELEGATE_TOOL = "delegate";
+export const SKILL_TOOL = "skill";
+export const FONT_TOOL = "font";

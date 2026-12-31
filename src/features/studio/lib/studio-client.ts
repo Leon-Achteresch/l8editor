@@ -1,17 +1,20 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { z } from "zod";
-import { turnSchema } from "@/features/ai-chat/lib/chat-schemas";
 import { withRecentImages } from "@/features/ai-chat/lib/recent-images";
-import type { AgentTurn, ChatMessage } from "@/features/ai-chat/types/ai-chat";
+import type { ChatMessage } from "@/features/ai-chat/types/ai-chat";
 import type { AiTarget } from "@/features/ai-chat/types/ai-profile";
+import type { StudioCapacity } from "../types/studio-capacity";
+import type { StudioFont } from "../types/studio-context";
+import type { StudioFound } from "../types/studio-found";
 import type { StudioCheckedMedia } from "../types/studio-media-problem";
+import type { StudioAgentTurn } from "../types/studio-outcome";
 import type { StudioEvent } from "../types/studio-run";
 import type { StudioStyle } from "../types/studio-style";
 import type { StudioProject, StudioThread, StudioThreadMeta, StudioVersion } from "../types/studio-thread";
 import type { StudioThreadPatch } from "../types/studio-thread-patch";
 import type { StudioTurn } from "../types/studio-turn";
 import { savedThread } from "./studio-saved-thread";
-import { checkedMediaSchema, projectsSchema, studioEventSchema, styleSchema, threadMetaSchema, threadSchema, versionSchema } from "./studio-schemas";
+import { capacitySchema, checkedMediaSchema, fontSchema, foundSchema, projectsSchema, studioEventSchema, studioTurnSchema, styleSchema, threadMetaSchema, threadSchema, versionSchema } from "./studio-schemas";
 
 export async function loadStudioProjects(): Promise<StudioProject[]> {
   return projectsSchema.parse(await invoke<unknown>("studio_projects"));
@@ -31,6 +34,19 @@ export async function updateStudioThread(id: string, patch: StudioThreadPatch): 
 
 export async function deleteStudioThread(id: string): Promise<void> {
   await invoke("studio_thread_delete", { id });
+}
+
+export async function searchStudioThreads(text: string): Promise<StudioFound[]> {
+  return z.array(foundSchema).parse(await invoke<unknown>("studio_thread_search", { text }));
+}
+
+export async function studioCapacity(): Promise<StudioCapacity> {
+  return capacitySchema.parse(await invoke<unknown>("studio_capacity"));
+}
+
+export async function importStudioFont(thread: string, path: string): Promise<StudioFont> {
+  const [font] = z.array(fontSchema).min(1).parse(await invoke<unknown>("studio_fonts_add", { thread, files: [path] }));
+  return font;
 }
 
 export async function createStudioProject(name: string): Promise<string> {
@@ -69,13 +85,13 @@ export async function deleteStudioStyle(id: string): Promise<void> {
   await invoke("studio_style_delete", { id });
 }
 
-export async function sendStudioTurn(id: string, target: AiTarget, messages: ChatMessage[], studio: StudioTurn, onEvent: (event: StudioEvent) => void): Promise<AgentTurn> {
+export async function sendStudioTurn(id: string, target: AiTarget, messages: ChatMessage[], studio: StudioTurn, onEvent: (event: StudioEvent) => void): Promise<StudioAgentTurn> {
   const channel = new Channel<unknown>();
   channel.onmessage = (payload) => {
     const event = studioEventSchema.safeParse(payload);
     if (event.success) onEvent(event.data);
   };
-  return turnSchema.parse(await invoke<unknown>("ai_agent", {
+  return studioTurnSchema.parse(await invoke<unknown>("ai_agent", {
     id, profile: target.profile, model: target.model, messages: withRecentImages(messages),
     guidance: { show: false, progress: null }, studio, onEvent: channel,
   }));

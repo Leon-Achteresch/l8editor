@@ -1,9 +1,17 @@
 import type { ReactNode } from "react";
+import type { ToolResultBlock, ToolUseBlock } from "@/features/ai-chat/types/ai-chat";
 import type { StudioContext } from "../../types/studio-context";
 import type { StudioProblem } from "../../types/studio-problem";
+import type { StudioProvider } from "../../types/studio-provider";
 import type { StudioApprovalRequest, StudioRun } from "../../types/studio-run";
 import type { StudioQueuedMessage, StudioVersion } from "../../types/studio-thread";
 import type { StudioExport, StudioRequest, StudioTurnItem, StudioTurnModel, StudioWorkEntry, StudioWorkStepEntry } from "./studio-turn-model";
+
+export interface StudioConversationProps {
+  provider: StudioProvider;
+  over: boolean;
+  onManageStyles: () => void;
+}
 
 export interface StudioTurnViewProps {
   turn: StudioTurnModel;
@@ -20,6 +28,36 @@ export interface StudioTurnItemViewProps {
   turn: StudioTurnModel;
   openCard: string | null;
   queuedAnswer: StudioQueuedMessage | null;
+}
+
+export interface StudioAgentsProps {
+  call: ToolUseBlock;
+  result: ToolResultBlock | undefined;
+  running: boolean;
+}
+
+export interface StudioAgentTask {
+  title: string;
+  child: string | null;
+  text: string;
+  seconds: number | null;
+  error: string | null;
+  stopped: boolean;
+}
+
+export interface StudioAgentLook {
+  state: "queued" | "waiting" | "running" | "failed" | "stopped" | "idle" | "done";
+  listed: boolean;
+  title: string;
+  step: string;
+  time: number | null;
+  picture: string | null;
+  stopping: boolean;
+}
+
+export interface StudioAgentRowProps {
+  task: StudioAgentTask;
+  running: boolean;
 }
 
 export interface StudioRequestBubbleProps {
@@ -42,6 +80,11 @@ export interface StudioWorkLogProps {
   entries: StudioWorkEntry[];
   running: boolean;
   duration: number | null;
+}
+
+export interface StudioSceneFaultProps {
+  text: string;
+  running: boolean;
 }
 
 export interface StudioWorkStepProps {

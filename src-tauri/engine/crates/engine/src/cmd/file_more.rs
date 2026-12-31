@@ -78,6 +78,7 @@ fn close_project(s: &mut Session, _: &Value) -> Result<Value> {
 
 fn save_copy(s: &mut Session, p: &Value) -> Result<Value> {
     let path = str_p(p, "path").ok_or_else(|| bad("file.saveCopy", "missing `path`"))?;
+    s.check_project(path)?;
     s.refuse_export(path)?;
     let json = super::file::file_text(s, path)?;
     s.write_output(path, json.as_bytes())?;

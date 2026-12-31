@@ -2,6 +2,8 @@ import type { AiConfirmRequest } from "@/features/ai-chat/types/ai-confirm-reque
 import type { LiveAnswer, TurnEvent } from "@/features/ai-chat/types/ai-chat";
 import type { StudioAiTarget } from "./studio-ai-target";
 
+export type StudioRunPlace = "app" | "background" | "child";
+
 export type StudioRunPhase = "preparing" | "answering" | "saving" | "restoring";
 
 export interface StudioProgress {
@@ -15,6 +17,7 @@ export type StudioEvent = TurnEvent | StudioProgress;
 export interface StudioRun {
   answer: string;
   thread: string;
+  place: StudioRunPlace;
   message: string | null;
   provider?: StudioAiTarget | null;
   from?: number;
@@ -23,6 +26,7 @@ export interface StudioRun {
   stepStartedAt: number;
   workedUntil: number | null;
   stopping: boolean;
+  engine: "opening" | "saving" | null;
   progress: StudioProgress | null;
   live: LiveAnswer;
 }

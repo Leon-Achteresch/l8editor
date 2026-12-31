@@ -1,9 +1,10 @@
 import { Clapperboard, ImageIcon } from "lucide-react";
 import { StudioChip } from "./StudioChip";
 import { StudioContextChips } from "./StudioContextChips";
+import type { StudioContext } from "../types/studio-context";
 import type { StudioRequestBubbleProps } from "./types/studio-chat-props";
 
-const NO_CONTEXT = { media: [], notes: [], styles: [], layers: [] };
+const NO_CONTEXT: StudioContext = { media: [], notes: [], styles: [], layers: [], skills: [], fonts: [] };
 
 export function StudioRequestBubble({ request }: StudioRequestBubbleProps) {
   const { text, context, images, lostImages, files, reference } = request;

@@ -122,4 +122,11 @@
   .studio-approval-mode > span { display:none; }
   .studio-composer-modes [data-slot=select-trigger][data-studio-control=field] { padding-inline:7px 4px; }
 }
+@container studio-chat (width < 380px) {
+  .studio-composer-tools { flex-wrap:wrap; row-gap:2px; }
+  .studio-composer-modes { flex:1 0 100%; }
+  .studio-composer-send { flex-basis:100%; justify-content:flex-end; margin-top:-30px; pointer-events:none; }
+  .studio-composer-send > * { pointer-events:auto; }
+  .studio-composer-tools > .studio-model { flex:0 1 auto; }
+}
 @media (prefers-reduced-motion: reduce) { .studio-menu, .studio-tray { animation:none; } .studio-composer, .studio-composer > .studio-composer-input, .studio-tasks-meter > span { transition:none; } }

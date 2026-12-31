@@ -1,4 +1,5 @@
 use super::*;
+use crate::studio::versions;
 use crate::ai::agent::DECLINED;
 use crate::studio::lab::Lab;
 use serde_json::json;
@@ -58,6 +59,21 @@ fn working_alone_writes_new_files_only_into_the_project_folder() {
         assert!(lab.tool("command_run", save_frame(&path)).is_err(), "{path:?}");
         assert!(!path.exists());
     }
+}
+
+#[test]
+fn an_answer_in_the_background_is_saved_only_at_its_end() {
+    let mut lab = Lab::new();
+    let solid = solid(&lab);
+    lab.turn.place = Place::Background;
+    let save = json!({"id": "file.save", "params": {}});
+    let batch = json!({"steps": [solid.clone(), save]});
+    for (tool, input) in [("save_project", json!({})), ("command_run", save.clone()), ("command_batch", batch)] {
+        assert_eq!(lab.tool(tool, input).unwrap_err(), SAVES_ITSELF, "{tool}");
+    }
+    lab.tool("command_run", solid).unwrap();
+    lab.turn.place = Place::App;
+    lab.tool("command_run", save).unwrap();
 }
 
 #[test]

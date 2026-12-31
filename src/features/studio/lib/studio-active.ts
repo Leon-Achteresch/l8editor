@@ -5,6 +5,6 @@ export function activeThread({ threads, activeThreadId }: StudioData): StudioThr
   return activeThreadId === null ? null : threads[activeThreadId] ?? null;
 }
 
-export function activeApproval({ approvals, activeThreadId }: StudioData) {
-  return approvals.find((candidate) => candidate.thread === activeThreadId);
+export function activeApproval({ approvals, activeThreadId, threads }: StudioData) {
+  return approvals.find(({ thread }) => thread === activeThreadId || (activeThreadId !== null && threads[thread]?.parent?.thread === activeThreadId));
 }

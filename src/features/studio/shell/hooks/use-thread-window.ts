@@ -5,8 +5,9 @@ import type { Range } from "@tanstack/react-virtual";
 import type { SidebarRow } from "../types/studio-sidebar";
 
 const WINDOW_THRESHOLD = 80;
-const ROW_HEIGHTS = { project: 40, archive: 40, thread: 32 } as const;
+const ROW_HEIGHTS = { project: 40, archive: 40, thread: 32, agent: 28, found: 52 } as const;
 const GAP = 8;
+const LABEL = 28;
 
 export function useThreadWindow(rows: SidebarRow[], cursor: number, tree: RefObject<HTMLDivElement | null>) {
   const windowed = rows.length > WINDOW_THRESHOLD;
@@ -18,7 +19,7 @@ export function useThreadWindow(rows: SidebarRow[], cursor: number, tree: RefObj
     enabled: windowed,
     count: rows.length,
     getScrollElement: () => tree.current,
-    estimateSize: (index) => { const row = rows[index]; return ROW_HEIGHTS[row.kind] + (row.kind === "thread" && row.gap ? GAP : 0); },
+    estimateSize: (index) => { const row = rows[index]; return ROW_HEIGHTS[row.kind === "thread" && row.thread.parent ? "agent" : row.kind] + (row.label ? LABEL : row.kind === "thread" && row.gap ? GAP : 0); },
     getItemKey: (index) => rows[index].id,
     rangeExtractor, overscan: 8, paddingEnd: 8, useFlushSync: false,
   });

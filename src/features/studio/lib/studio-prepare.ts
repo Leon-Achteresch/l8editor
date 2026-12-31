@@ -1,25 +1,34 @@
 import type { StudioContext } from "../types/studio-context";
 import type { StudioDesk } from "../types/studio-desk";
 import type { StudioQueuedMessage } from "../types/studio-thread";
+import { importStudioFont } from "./studio-client";
 import { currentContext } from "./studio-current-context";
 import { importProblem } from "./import-problem";
 import { announceEngineChange } from "./studio-engine";
+import { isFontFile } from "./studio-fonts";
 import { importStudioFile } from "./studio-import";
 import { StudioFailure } from "./studio-problems";
-import { openStudioProject } from "./studio-project-open";
+import { newProjectFolder, openStudioProject } from "./studio-project-open";
+
+const NO_FOLDER = "Das Projekt konnte nicht angelegt werden.";
 
 function queuedMessage({ read }: StudioDesk, thread: string, message: StudioQueuedMessage) {
   return read().threads[thread]?.queue.find((queued) => queued.id === message.id) ?? message;
+}
+
+async function importedAs(id: string, file: string): Promise<Partial<StudioContext>> {
+  return isFontFile(file) ? { fonts: [await importStudioFont(id, file)] } : { media: await importStudioFile(file) };
 }
 
 async function importFiles(desk: StudioDesk, id: string, message: StudioQueuedMessage, stillWanted: () => boolean) {
   const broken: string[] = [];
   for (const file of message.files) {
     if (!stillWanted()) return;
-    const media = await importStudioFile(file).catch((cause: unknown) => { console.error("Eine Datei konnte nicht importiert werden.", cause); broken.push(file); return null; });
-    if (!media) continue;
-    const imported = (queued: StudioQueuedMessage): StudioQueuedMessage => ({
-      ...queued, files: queued.files.filter((path) => path !== file), context: { ...queued.context, media: [...queued.context.media, ...media] },
+    const added = await importedAs(id, file).catch((cause: unknown) => { console.error("Eine Datei konnte nicht importiert werden.", cause); broken.push(file); return null; });
+    if (!added) continue;
+    const imported = ({ files, context, ...queued }: StudioQueuedMessage): StudioQueuedMessage => ({
+      ...queued, files: files.filter((path) => path !== file),
+      context: { ...context, media: [...context.media, ...added.media ?? []], fonts: [...context.fonts, ...added.fonts ?? []] },
     });
     desk.change(id, ({ queue }) => ({ queue: queue.map((queued) => queued.id === message.id ? imported(queued) : queued) }));
   }
@@ -38,4 +47,16 @@ export async function prepareMessage(desk: StudioDesk, id: string, message: Stud
   if (message.files.length) await importFiles(desk, id, message, stillWanted).finally(announceEngineChange);
   const context = await currentContext(queuedMessage(desk, id, message).context);
   return stillWanted() ? context : null;
+}
+
+export async function prepareInBackground(desk: StudioDesk, id: string, message: StudioQueuedMessage, stillWanted: () => boolean): Promise<StudioContext | null> {
+  const thread = desk.read().threads[id];
+  if (!thread) return null;
+  if (thread.project === null) {
+    const path = await newProjectFolder(thread.title, stillWanted).catch((cause: unknown) => { throw new StudioFailure("project", cause, NO_FOLDER); });
+    if (path === null) return null;
+    desk.change(id, () => ({ project: path }));
+  }
+  await desk.save(id);
+  return stillWanted() ? queuedMessage(desk, id, message).context : null;
 }

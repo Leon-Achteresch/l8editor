@@ -28,6 +28,12 @@ export interface SettingSelectProps<T extends string | number> extends SettingCo
   onChange: (value: T) => void;
 }
 
+export interface SettingFontProps extends SettingControlProps {
+  value: string;
+  options: readonly { value: string; label: string }[];
+  onChange: (family: string) => void;
+}
+
 export interface NumberFieldProps {
   label: string;
   value: number;
@@ -74,4 +80,10 @@ export interface SettingLengthProps {
   seconds: number;
   onFixed: (fixed: boolean) => void;
   onSeconds: (seconds: number) => void;
+}
+
+export type ConsentTopic = "fonts" | "skills";
+
+export interface ConsentSettingProps {
+  topic: ConsentTopic;
 }

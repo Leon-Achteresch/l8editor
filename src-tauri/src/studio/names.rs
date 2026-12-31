@@ -16,7 +16,7 @@ pub fn is_reserved(name: &str) -> bool {
     RESERVED.contains(&stem.as_str()) || port("com") || port("lpt")
 }
 
-fn is_invisible(letter: char) -> bool {
+pub fn is_invisible(letter: char) -> bool {
     letter.is_control() || matches!(letter, '\u{200b}' | '\u{200e}' | '\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{2069}' | '\u{feff}')
 }
 

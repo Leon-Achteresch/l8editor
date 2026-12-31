@@ -1,8 +1,10 @@
+import { isTauri } from "@tauri-apps/api/core";
 import { Button } from "@/components/ui/button";
 import { SettingsGroup } from "@/features/preferences/settings-group";
 import { ConnectionRow } from "@/features/privacy/ConnectionRow";
 import { PrivacySummary } from "@/features/privacy/PrivacySummary";
 import { CONNECTIONS } from "@/features/privacy/lib/connections";
+import { ConsentSetting } from "../consent-setting";
 import { SettingRow } from "../setting-row";
 import { useRecentHistory } from "../hooks/use-recent-history";
 import "@/features/privacy/privacy.css";
@@ -14,6 +16,7 @@ export function PrivacySettings() {
     <SettingsGroup title="Was deinen Rechner verlässt">
       <SettingRow id="privacy.connections" />
       {CONNECTIONS.map((connection) => <ConnectionRow key={connection.id} connection={connection} />)}
+      {isTauri() && <><ConsentSetting topic="skills" /><ConsentSetting topic="fonts" /></>}
     </SettingsGroup>
     <SettingsGroup title="Was auf deinem Rechner liegt">
       <SettingRow id="privacy.files" />

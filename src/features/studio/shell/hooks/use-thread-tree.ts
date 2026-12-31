@@ -1,10 +1,9 @@
 import { useEffect, useEffectEvent, useRef } from "react";
-import type { KeyboardEvent } from "react";
 import { useRowCursor } from "@/hooks/use-row-cursor";
-import type { ThreadTreeOptions } from "../types/studio-sidebar";
+import type { ThreadTreeOptions, TreeKeyDown } from "../types/studio-sidebar";
 import { useThreadWindow } from "./use-thread-window";
 
-export function useThreadTree({ rows, query, tree, activeThreadId, rowId, onOpen, onToggle, onRename, onDelete, onMenu }: ThreadTreeOptions) {
+export function useThreadTree({ rows, query, tree, activeThreadId, rowId, selection, onOpen, onToggle, onRename, onDelete, onMenu, onMove }: ThreadTreeOptions) {
   const { activeIndex, moveTo, moveActive } = useRowCursor(rows, query);
   const { windowed, virtualizer } = useThreadWindow(rows, activeIndex, tree);
   const row = rows.at(activeIndex);
@@ -27,23 +26,29 @@ export function useThreadTree({ rows, query, tree, activeThreadId, rowId, onOpen
     moveActive(direction);
     const next = rows.at(Math.min(Math.max(activeIndex + direction, 0), rows.length - 1));
     if (next) reveal(next.id);
+    return next;
   };
+  const foldable = row && row.kind !== "found" && (row.kind !== "thread" || row.agents > 0) ? row : null;
   const expand = () => {
-    if (!row || row.kind === "thread") return;
-    if (row.open) step(1);
-    else onToggle(row);
+    if (foldable?.open) step(1);
+    else if (foldable) onToggle(foldable);
   };
   const collapse = () => {
-    if (row?.kind === "thread") { if (row.parent) goTo(row.parent); }
-    else if (row?.open) onToggle(row);
+    if (foldable?.open) onToggle(foldable);
+    else if (row?.kind === "thread" && row.parent) goTo(row.parent);
   };
   const activate = () => {
     if (!row) return;
-    if (row.kind === "thread") onOpen(row.id);
+    if (row.kind === "thread" || row.kind === "found") onOpen(row);
     else onToggle(row);
   };
   const onThread = (run: (id: string) => void) => { if (row?.kind === "thread") run(row.id); };
-  const keys: Record<string, (() => void) | undefined> = {
+  const extend = (direction: 1 | -1) => {
+    if (row?.kind === "thread" && !selection.chosen.size) selection.toggle(row.id);
+    const next = step(direction);
+    if (next?.kind === "thread") selection.extendTo(next.id);
+  };
+  const plain: Record<string, (() => void) | undefined> = {
     ArrowDown: () => step(1),
     ArrowUp: () => step(-1),
     ArrowRight: expand,
@@ -54,13 +59,21 @@ export function useThreadTree({ rows, query, tree, activeThreadId, rowId, onOpen
     " ": activate,
     F2: () => onThread(onRename),
     Delete: () => onThread(onDelete),
-    ContextMenu: () => onThread(onMenu),
+    ContextMenu: () => { if (row?.kind === "thread" || row?.kind === "project") onMenu(row.id); },
+    Escape: selection.chosen.size ? selection.clear : undefined,
   };
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.target !== event.currentTarget || event.ctrlKey || event.metaKey || event.altKey) return;
-    const run = event.shiftKey && event.key === "F10" ? keys.ContextMenu : keys[event.key];
+  const shifted: typeof plain = { ArrowDown: () => extend(1), ArrowUp: () => extend(-1), F10: plain.ContextMenu };
+  const controlled: typeof plain = { a: selection.chooseAll, " ": () => onThread(selection.toggle) };
+  const lifted: typeof plain = { ArrowDown: () => { if (row) onMove(row, 1); }, ArrowUp: () => { if (row) onMove(row, -1); } };
+  const onKeyDown: TreeKeyDown = (event) => {
+    if (event.target !== event.currentTarget) return;
+    const { altKey, shiftKey } = event;
+    const control = event.ctrlKey || event.metaKey;
+    const keys = altKey ? shiftKey && !control ? lifted : null : control ? shiftKey ? null : controlled : shiftKey ? shifted : plain;
+    const run = keys?.[event.key];
     if (!run) return;
     event.preventDefault();
+    if (altKey) event.stopPropagation();
     run();
   };
   return { cursorId: row?.id ?? null, moveTo, onKeyDown, windowed, virtualizer };

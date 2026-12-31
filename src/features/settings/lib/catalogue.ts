@@ -13,6 +13,11 @@ export const SETTINGS = {
   "appearance.motion": { section: "appearance", title: "Bewegung", description: "Reduziert schaltet Übergänge der Oberfläche ab.", keywords: "animation reduzierte bewegung barrierefrei" },
   "appearance.explainTerms": { section: "appearance", title: "Begriffe beim Zeigen erklären", description: "F1 öffnet alle Begriffe.", keywords: "glossar hilfe tooltip fachwort anfänger" },
 
+  "appearance.studioFont": { section: "appearance", title: "Schrift", description: "Gilt nur im KI-Studio.", keywords: "schriftart typeface font family ki-studio chat inter" },
+  "appearance.studioFontSize": { section: "appearance", title: "Schriftgröße", keywords: "ki-studio chat text größer kleiner pixel" },
+  "appearance.studioCodeFont": { section: "appearance", title: "Schrift für Code", description: "Für Code in Antworten und den Text von Skills.", keywords: "ki-studio monospace dicktengleich programmieren" },
+  "appearance.studioCodeSize": { section: "appearance", title: "Größe von Code", keywords: "ki-studio monospace pixel" },
+
   "project.format": { section: "project", title: "Format", description: "Gilt für neue Projekte und Kompositionen.", keywords: "auflösung hochformat quadrat full hd 4k breite höhe seitenverhältnis" },
   "project.frameRate": { section: "project", title: "Bildrate", keywords: "fps frames framerate" },
   "project.duration": { section: "project", title: "Dauer", keywords: "länge sekunden" },
@@ -72,6 +77,8 @@ export const SETTINGS = {
   "privacy.connections": { section: "privacy", title: "Verbindungen ins Internet", description: "Nur diese baut l8editor auf.", keywords: "datenschutz dsgvo netzwerk server telemetrie tracking offline cloud hochladen github chatgpt canva" },
   "privacy.files": { section: "privacy", title: "Projekte, Aufnahmen, Einstellungen und KI-Gespräche", description: "Als Dateien auf diesem Gerät. „Neues Gespräch“ im KI-Chat löscht das alte. Das Mikrofon läuft nur, wenn du auf „Aufnehmen“ klickst.", keywords: "daten gespeichert ordner chatverlauf mikrofon stimme" },
   "privacy.keys": { section: "privacy", title: "Schlüssel, Canva-Anmeldung und Lizenz", description: "Im Schlüsselbund deines Systems, nicht in Dateien.", keywords: "passwort api key token sicher" },
+  "privacy.skills": { section: "privacy", title: "Auf GitHub nach Skills suchen", description: "Die KI im KI-Studio darf selbst nach Skills suchen.", keywords: "skill github web suche ki-studio" },
+  "privacy.fonts": { section: "privacy", title: "Schriften von Google laden", description: "Die KI im KI-Studio darf freie Schriften dazuholen.", keywords: "google fonts schriftart download ki-studio" },
   "privacy.recent": { section: "privacy", title: "Zuletzt geöffnete Projekte", description: "Die Liste liegt nur auf diesem Gerät.", keywords: "verlauf leeren löschen" },
 
   "license.status": { section: "license", title: "l8editor Pro", keywords: "schlüssel aktivieren kaufen" },

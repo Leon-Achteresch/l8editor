@@ -1,18 +1,21 @@
-import { useEffect, useLayoutEffect } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect } from "react";
 import { useRecordingStore } from "@/stores/recording-store";
 import { mayLeaveWorkspace } from "../lib/leave-workspace";
 import { useStudioLayoutStore } from "../lib/studio-layout-store";
-import { NARROW_STUDIO, useMediaQuery } from "./use-media-query";
+import { useMediaQuery } from "./use-media-query";
+import { useNarrowQuery } from "./use-narrow-query";
 import { useStudioPanes } from "./use-studio-panes";
 
 const settle = (narrow: boolean | null) => { useStudioLayoutStore.setState({ narrow }); };
 
 export function useNarrowSwitch() {
-  const measured = useMediaQuery(NARROW_STUDIO);
+  const query = useNarrowQuery();
+  const measured = useMediaQuery(query);
   const recording = useRecordingStore((state) => state.recording);
   const { narrow, preview } = useStudioPanes();
+  const startsNarrow = useEffectEvent(() => window.matchMedia(query).matches);
   useLayoutEffect(() => {
-    settle(window.matchMedia(NARROW_STUDIO).matches);
+    settle(startsNarrow());
     return () => settle(null);
   }, []);
   useEffect(() => {

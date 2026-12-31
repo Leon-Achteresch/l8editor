@@ -19,7 +19,6 @@ pub async fn run(host: &StudioHost<'_>, input: &Value) -> Result<ToolOutput, Str
     host.ask_first(super::SAVE_STYLE, input).await?;
     let image = host.read(|session| Ok(picture(session))).await?;
     let style = Style { image: image.map(|bytes| format!("data:image/jpeg;base64,{}", base64::encode(&bytes))), ..style };
-    let _turn = host.studio.turn();
-    let saved = styles::save(&host.root, style)?;
+    let saved = host.studio.alone(styles::KEY, || styles::save(&host.root, style))?;
     Ok(json!({"id": saved.id, "name": saved.name}).to_string().into())
 }

@@ -1,0 +1,19 @@
+.studio-agents { overflow:hidden; border:1px solid var(--l8-line); border-radius:var(--l8-radius-md); background:var(--studio-card); }
+.studio-agents > ul { display:flex; flex-direction:column; margin:0; padding:0; list-style:none; }
+.studio-agent { position:relative; display:flex; align-items:center; }
+.studio-agent + .studio-agent { border-top:1px solid var(--l8-line); }
+.studio-agent-open[data-slot=button] { flex:1; justify-content:flex-start; min-width:0; height:auto; gap:var(--l8-space-3); padding:10px 76px 10px 10px; border-radius:0; text-align:left; opacity:1; }
+.studio-agent-picture { display:grid; flex-shrink:0; place-items:center; overflow:hidden; width:72px; height:44px; border-radius:var(--l8-radius-xs); background:var(--l8-stage); color:var(--l8-ink-3); }
+.studio-agent-picture > img { width:100%; height:100%; object-fit:cover; object-position:top left; }
+.studio-agent-text { display:flex; flex:1; flex-direction:column; gap:1px; min-width:0; }
+.studio-agent-text > span { display:flex; align-items:center; gap:6px; min-width:0; }
+.studio-agent-text .studio-thread-state { width:12px; }
+.studio-agent-text .studio-thread-state:not([data-state]) { display:none; }
+.studio-agent-text strong { overflow:hidden; font-size:var(--l8-type-md); font-weight:var(--l8-weight-medium); text-overflow:ellipsis; white-space:nowrap; }
+.studio-agent-text time { flex-shrink:0; color:var(--l8-ink-3); font-size:var(--l8-type-xs); font-weight:var(--l8-weight-regular); font-variant-numeric:tabular-nums; }
+.studio-agent-text small { overflow:hidden; color:var(--l8-ink-3); font-size:var(--l8-type-sm); font-weight:var(--l8-weight-regular); text-overflow:ellipsis; white-space:nowrap; }
+.studio-agent[data-state=failed] small { color:var(--l8-danger); }
+.studio-agent[data-state=waiting] small { color:var(--l8-warning); }
+.studio-agent-actions { position:absolute; right:8px; display:flex; }
+.studio-agent-actions > button { border-radius:var(--l8-radius-xs); color:var(--l8-ink-3); }
+.studio-agent-actions > button:hover { color:var(--l8-ink); }

@@ -6,8 +6,11 @@ import { toast } from "@/lib/toast";
 import { activeThread } from "../lib/studio-active";
 import { isEmptyDraft } from "../lib/studio-drafts";
 import { asksBeforeSharing, sharingQuestion } from "../lib/studio-local-talk";
+import { draftKey } from "../lib/studio-state";
 import { useStudioStore } from "../lib/studio-store";
+import { useStudioChat } from "./hooks/use-studio-chat";
 import { useVoiceComposer } from "../voice/hooks/use-voice-composer";
+import { cancelVoice } from "../voice/lib/voice-session";
 import { VoiceBar } from "../voice/VoiceBar";
 import { VoiceProblemNotice } from "../voice/VoiceProblemNotice";
 import { useDraftReference } from "./hooks/use-draft-reference";
@@ -19,28 +22,29 @@ import type { StudioComposerProps } from "./types/studio-composer";
 
 export function StudioComposer({ provider, input, onManageStyles }: StudioComposerProps) {
   const reference = useDraftReference();
-  const empty = useStudioStore((state) => isEmptyDraft(state.draft));
-  const question = useStudioStore((state) => {
+  const empty = useStudioChat((state) => isEmptyDraft(state.draft));
+  const question = useStudioChat((state) => {
     const thread = activeThread(state);
     return thread && state.target && asksBeforeSharing(state, thread) ? sharingQuestion(thread, state.target) : null;
   });
-  const share = useStudioStore((state) => state.shareTalk);
-  const loaded = useStudioStore((state) => state.activeThreadId === null || state.threads[state.activeThreadId] !== undefined);
-  const targeted = useStudioStore((state) => state.target !== null);
-  const send = useStudioStore((state) => state.send);
-  const change = useStudioStore((state) => state.changeDraft);
-  const startOver = useStudioStore((state) => state.continueInNewThread);
+  const share = useStudioChat((state) => state.shareTalk);
+  const loaded = useStudioChat((state) => state.activeThreadId === null || state.threads[state.activeThreadId] !== undefined);
+  const targeted = useStudioChat((state) => state.target !== null);
+  const send = useStudioChat((state) => state.send);
+  const change = useStudioChat((state) => state.changeDraft);
+  const startOver = useStudioChat((state) => state.continueInNewThread);
   const sendable = !empty && targeted && loaded && question === null && !reference.busy;
   const submit = (event?: FormEvent) => {
     event?.preventDefault();
-    if (sendable) send();
+    const chat = draftKey(useStudioStore.getState());
+    if (sendable && send()) cancelVoice(chat);
   };
   const speakingIn = useVoiceComposer({ input, onSend: submit });
   const chooseFiles = async () => {
+    const chat = draftKey(useStudioStore.getState());
     try {
       const paths = await open({ title: "Dateien anhängen", multiple: true, directory: false });
-      const { files } = useStudioStore.getState().draft;
-      if (paths?.length) change({ files: [...new Set([...files, ...paths])] });
+      if (paths?.length) change(({ files }) => ({ files: [...new Set([...files, ...paths])] }), chat);
     } catch (cause) { toast.error(errorMessage(cause, "Die Dateiauswahl ließ sich nicht öffnen.")); }
     input.current?.focus();
   };

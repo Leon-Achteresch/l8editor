@@ -4,7 +4,8 @@ import { tellAway } from "./studio-away-notice";
 import { saveStudioThread } from "./studio-client";
 import { threadToSave } from "./studio-partial";
 import { StudioFailure } from "./studio-problems";
-import { without, withThread } from "./studio-state";
+import { runWith, withRun } from "./studio-runs";
+import { isShown, without, withThread } from "./studio-state";
 import { createThreadSaver } from "./studio-thread-saver";
 
 const NOT_SAVED = "Der Chat konnte nicht gespeichert werden.";
@@ -31,10 +32,14 @@ export function createDesk(update: StudioUpdate, read: StudioRead, open: (thread
       const thread = state.threads[id];
       return thread ? withThread(state, { ...thread, ...patch(thread) }) : {};
     }),
-    changeRun: (answer, patch) => update(({ run }) => run?.answer === answer ? { run: { ...run, ...patch } } : {}),
+    changeRun: (answer, patch) => update((state) => {
+      const run = runWith(state, answer);
+      return run ? withRun(state, { ...run, ...patch }) : {};
+    }),
     tell: (notice, id) => {
-      const { watching, activeThreadId, threads } = read();
-      if (threads[id] && !(watching && activeThreadId === id)) tellAway(notice, threads[id].title, () => open(id));
+      const state = read();
+      const thread = state.threads[id];
+      if (thread && !(state.watching && isShown(state, id))) tellAway(notice, thread.title, () => open(id));
     },
   };
 }

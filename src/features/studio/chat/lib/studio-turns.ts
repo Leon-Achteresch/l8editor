@@ -4,8 +4,8 @@ import { isReferenceText, referenceLabel } from "@/features/ai-chat/reference/li
 import type { ChatMessage, ImageBlock, ToolResultBlock, ToolUseBlock } from "@/features/ai-chat/types/ai-chat";
 import { isContextText, readContext } from "../../lib/studio-context-block";
 import { LOST_IMAGE, noteLabel, restoredVersion } from "../../lib/studio-messages";
-import { exportSchema, parsedResult, savedStyleSchema } from "../../lib/studio-tool-schemas";
-import { ASK_USER_TOOL, EXPORT_TOOL, SAVE_STYLE_TOOL, TASKS_TOOL } from "../../lib/studio-tools";
+import { exportSchema, parsedResult, savedStyleSchema, suggestionSchema } from "../../lib/studio-tool-schemas";
+import { ASK_USER_TOOL, DELEGATE_TOOL, EXPORT_TOOL, SAVE_STYLE_TOOL, SKILL_TOOL, TASKS_TOOL } from "../../lib/studio-tools";
 import type { StudioAnswer, StudioQueuedMessage, StudioThread, StudioVersion } from "../../types/studio-thread";
 import type { StudioRequest, StudioTurnChunk, StudioTurnItem, StudioTurnModel, StudioWorkEntry } from "../types/studio-turn-model";
 
@@ -100,6 +100,9 @@ function rawItems({ start, messages }: StudioTurnChunk, results: ReadonlyMap<str
       } else if (block.type === "text" && block.text.trim()) items.push({ kind: "text", key, text: block.text });
       if (block.type !== "tool_use" || block.name === TASKS_TOOL) return;
       const result = results.get(block.id);
+      const suggestion = block.name === SKILL_TOOL ? suggestionSchema.safeParse(block.input) : null;
+      if (suggestion?.success) { items.push({ kind: "suggestion", key: block.id, source: suggestion.data.suggest, reason: suggestion.data.reason }); return; }
+      if (block.name === DELEGATE_TOOL) { items.push({ kind: "agents", key: block.id, call: block, result }); return; }
       if (isStudioCard(block.name)) items.push({ kind: "card", key: block.id, call: block, result });
       else addWork(items, { kind: "step", key: block.id, call: block, result });
       outcomes.push(...outcomeItems(block, result));
@@ -121,7 +124,7 @@ export function turnModel(chunk: StudioTurnChunk, results: ReadonlyMap<string, T
   const { items, outcomes } = rawItems(chunk, results);
   if (liveText.trim()) items.push({ kind: "text", key: `${chunk.start + chunk.messages.length}-0`, text: liveText });
   return {
-    key: `turn-${chunk.start}`, request: requestIn(chunk.messages[0]), running,
+    key: `turn-${chunk.start}`, start: chunk.start, request: requestIn(chunk.messages[0]), running,
     items: running ? items : [...folded(items), ...outcomes], answer: null, versions: [],
   };
 }

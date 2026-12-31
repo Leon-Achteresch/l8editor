@@ -33,9 +33,22 @@ export interface StudioLayerMention {
   hint?: string;
 }
 
+export interface StudioSkillMention {
+  name: string;
+  description: string;
+}
+
+export interface StudioFont {
+  family: string;
+  weights: number[];
+  italic: boolean;
+}
+
 export interface StudioContext {
   media: StudioMedia[];
   notes: StudioNote[];
   styles: StudioStyleMention[];
   layers: StudioLayerMention[];
+  skills: StudioSkillMention[];
+  fonts: StudioFont[];
 }

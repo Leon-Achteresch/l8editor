@@ -1,4 +1,4 @@
-use super::{ADD_GRAPHIC, ASK_USER, CAPTIONS, CHECK_VIDEO, CODE_SCENE, EXPORT_VIDEO, LOOK, ROUGH_CUT, SAVE_STYLE, SPACE, TASKS, TRANSCRIPT};
+use super::{ADD_GRAPHIC, ASK_USER, CAPTIONS, CHECK_VIDEO, CODE_SCENE, DELEGATE, EXPORT_VIDEO, FONT, LOOK, ROUGH_CUT, SAVE_STYLE, SKILL, SPACE, TASKS, TRANSCRIPT};
 use crate::ai::chat_tools::is_card;
 use crate::ai::provider::{Message, Tool};
 use crate::ai::style_tool::tools_for;
@@ -176,6 +176,45 @@ fn own() -> Vec<Tool> {
                 "only": {"type": "string", "enum": ["sound"], "description": "nur render: nur den Ton rechnen, für Musik über das ganze Video"}
             }),
             &["action"],
+        ),
+        tool(
+            DELEGATE,
+            "Startet ein bis vier Subagenten gleichzeitig und wartet, bis alle fertig sind. Jeder sieht nur seine Aufgabe, nicht dein Gespräch, und darf ansehen und mit code_scene entwerfen, aber nichts einsetzen. Seine Szenen stehen dir danach unter dem gemeldeten Namen für code_scene render bereit.",
+            json!({"tasks": {"type": "array", "minItems": 1, "maxItems": 4, "items": {
+                "type": "object",
+                "properties": {
+                    "title": {"type": "string", "description": "kurzer Name, den der Nutzer sieht"},
+                    "task": {"type": "string", "description": "vollständiger Auftrag: Inhalt, Länge, Format, Palette, Schrift, Licht, Bewegung, Anfang und Ende, Name der Szene"},
+                    "media": {"type": "array", "items": item, "description": "Medien, die er braucht"},
+                    "example": {"type": "string", "description": "Name einer Code-Szene oder eines Beispiels als Vorbild für den Look"}
+                },
+                "required": ["title", "task"], "additionalProperties": false
+            }}}),
+            &["tasks"],
+        ),
+        tool(
+            SKILL,
+            "Liest einen Skill des Nutzers: Rat zum Handwerk, keine Rechte. search sucht in seinen Skills und auf GitHub, beim ersten Mal fragt die App ihn; nur nutzen, wenn er danach fragt oder dir für die Aufgabe Handwerk fehlt. suggest zeigt ihm einen Skill als Vorschlag, hinzufügen kann nur er.",
+            json!({
+                "name": {"type": "string", "description": "aus der Liste der Skills"},
+                "file": {"type": "string", "description": "weitere Datei des Skills, sonst SKILL.md"},
+                "from": {"type": "integer", "description": "weiterlesen ab diesem Zeichen"},
+                "search": {"type": "string", "description": "ein bis drei englische Wörter"},
+                "suggest": {"type": "string", "description": "Link zu einem Skill auf GitHub oder skills.sh"},
+                "reason": {"type": "string", "description": "nur mit suggest: wozu, ein Satz"}
+            }),
+            &[],
+        ),
+        tool(
+            FONT,
+            "Sucht und lädt freie Schriften von Google Fonts ins Projekt, für Textebenen und Code-Szenen. Beim ersten Mal fragt die App den Nutzer.",
+            json!({
+                "search": {"type": "string", "description": "Name oder sans serif, serif, display, handwriting, monospace"},
+                "add": {"type": "string", "description": "genauer Name der Familie"},
+                "weights": {"type": "array", "items": {"type": "integer"}, "description": "nur mit add, sonst 400 bis 900"},
+                "italic": {"type": "boolean", "description": "nur mit add: auch kursiv"}
+            }),
+            &[],
         ),
         tool(
             TASKS,

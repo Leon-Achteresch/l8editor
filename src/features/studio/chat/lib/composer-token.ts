@@ -1,6 +1,6 @@
 import type { ComposerToken, ComposerTrigger } from "../types/composer-menu";
 
-const TOKEN = /(?:^|\s)([@#])([^\s@#]*)$/;
+const TOKEN = /(?:^|\s)([@#/])([^\s@#/]*)$/;
 const ACTION = /^\/(\S*)$/;
 
 export function composerToken(text: string, caret: number): ComposerToken | null {

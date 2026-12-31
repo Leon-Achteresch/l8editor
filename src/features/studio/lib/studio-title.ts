@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { ChatMessage } from "@/features/ai-chat/types/ai-chat";
 import type { StudioThread } from "../types/studio-thread";
+import { requestIn } from "../chat/lib/studio-turns";
 import { shortTitle } from "./studio-queue";
 import { TASKS_TOOL } from "./studio-tools";
 
@@ -18,4 +19,11 @@ export function suggestedTitle(messages: ChatMessage[]): string | null {
 export function hasAutomaticTitle({ title, transcript }: StudioThread) {
   const first = transcript.messages.at(0)?.content.findLast((block) => block.type === "text");
   return first?.type === "text" && title === shortTitle(first.text);
+}
+
+export function proposedTitle({ transcript }: StudioThread): string | null {
+  const named = suggestedTitle(transcript.messages.toReversed());
+  if (named) return named;
+  const request = transcript.messages.map((message) => requestIn(message)?.text).find((text) => text?.trim());
+  return request ? shortTitle(request) : null;
 }

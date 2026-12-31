@@ -50,6 +50,37 @@ fn a_name_the_engine_extends_is_found_and_never_taken_twice() {
 }
 
 #[test]
+fn two_chats_exporting_the_same_name_at_once_each_get_their_own_film() {
+    let (first, mut second) = (lab(), Lab::new());
+    second.turn.thread = "variante".into();
+    second.comp("Variante", 320, 568, 2.0);
+    second.call("layer.newText", json!({"text": "Hallo", "size": 60}));
+    second.call("file.saveAs", json!({"path": first.videos.path().join("Variante.ecproj")}));
+    let export = |lab: &Lab| serde_json::from_str::<Value>(&lab.tool("export_video", json!({"name": "Film"})).unwrap().text).unwrap();
+    let (short, long) = std::thread::scope(|scope| {
+        let short = scope.spawn(|| export(&first));
+        let long = export(&second);
+        (short.join().unwrap(), long)
+    });
+    assert_ne!(short["path"], long["path"]);
+    for (made, seconds) in [(short, 1.0), (long, 2.0)] {
+        assert!((made["seconds"].as_f64().unwrap() - seconds).abs() < 0.1 && Path::new(made["path"].as_str().unwrap()).is_file(), "{made}");
+    }
+}
+
+#[test]
+fn a_name_another_chat_is_exporting_to_is_never_replaced() {
+    let lab = lab();
+    let folder = lab.videos.path().join(FOLDER);
+    std::fs::create_dir(&folder).unwrap();
+    let export = || serde_json::from_str::<Value>(&lab.tool("export_video", json!({"name": "Film"})).unwrap().text).unwrap()["path"].clone();
+    let other = Reserved::new(&[folder.join("Film.mp4")]).unwrap();
+    assert_eq!(export(), json!(folder.join("Film 2.mp4")));
+    drop(other);
+    assert_eq!(export(), json!(folder.join("Film.mp4")), "the name is free again");
+}
+
+#[test]
 fn names_stay_inside_the_export_folder() {
     let lab = lab();
     let made: Value = serde_json::from_str(&lab.tool("export_video", json!({"name": "../../Windows/CON"})).unwrap().text).unwrap();
@@ -80,10 +111,17 @@ fn an_empty_or_unsaved_project_is_explained() {
 }
 
 #[test]
-fn stopping_leaves_no_half_file_and_progress_is_reported() {
+fn stopping_leaves_no_half_file_and_spares_the_film_of_another_chat() {
     let lab = Lab::new();
     lab.comp("Lang", 1920, 1080, 60.0);
     lab.call("layer.newText", json!({"text": "Lang", "size": 200}));
+    let folder = lab.videos.path().join(FOLDER);
+    let foreign = folder.join("Halb.mp4");
+    let written = foreign.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(2));
+        std::fs::write(written, "fremd").unwrap();
+    });
     lab.host(async |host| {
         let input = json!({"name": "Halb"});
         let work = crate::ai::agent::ToolHost::run(host, "export_video", &input);
@@ -92,8 +130,9 @@ fn stopping_leaves_no_half_file_and_progress_is_reported() {
     assert!(lab.events.lock().unwrap().iter().any(|event| matches!(event, TurnEvent::Progress { text, share } if text.contains("exportiert") && *share < 1.0)));
     let ended = (0..120).any(|_| {
         std::thread::sleep(std::time::Duration::from_millis(250));
-        let left = std::fs::read_dir(lab.videos.path().join(FOLDER)).unwrap().count();
-        left == 0 && lab.call("renderQueue.list", json!({"summary": true}))["rendering"] == false
+        let left = std::fs::read_dir(&folder).unwrap().count();
+        left == 1 && lab.call("renderQueue.list", json!({"summary": true}))["rendering"] == false
     });
     assert!(ended);
+    assert_eq!(std::fs::read(foreign).unwrap(), b"fremd");
 }

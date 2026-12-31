@@ -1,6 +1,6 @@
 import type { AiProfile } from "@/features/ai-chat/types/ai-profile";
-import type { AgentTurn } from "@/features/ai-chat/types/ai-chat";
 import { useProjectStore } from "@/stores/project-store";
+import type { StudioAgentTurn as AgentTurn } from "../types/studio-outcome";
 import type { FakeStudio, FakeTurn } from "../types/studio-test-backend";
 import type { StudioThread } from "../types/studio-thread";
 import type { StudioTurn } from "../types/studio-turn";
@@ -13,7 +13,7 @@ const CANCELLED: AgentTurn = { ...FINISHED, messages: [], error: "Anfrage abgebr
 export function createFakeStudio(): FakeStudio {
   return {
     path: null, dirty: false, epoch: 1, items: [], layers: {}, turns: [], threads: new Map(), versions: [], profiles: PROFILES, current: null, originals: [], missing: new Set(), broken: new Map(),
-    calls: [], failing: new Map(), holding: new Map(), dialog: "Speichern", confirm: null,
+    capacity: { running: 1, most: 1, freeMemoryGb: 8, mayStart: false }, opening: false, found: [], calls: [], failing: new Map(), holding: new Map(), dialog: "Speichern", confirm: null,
   };
 }
 
@@ -49,12 +49,23 @@ function engine(studio: FakeStudio, command: string, params: Record<string, unkn
   return null;
 }
 
+function newVersion(studio: FakeStudio, end: number) {
+  const version = { id: `v${studio.versions.length + 1}`, number: studio.versions.length + 1, createdAt: 1, end, image: null };
+  studio.versions.push(version);
+  return version;
+}
+
 function startTurn(studio: FakeStudio, args: { id: string; profile: string; messages: FakeTurn["messages"]; studio: StudioTurn; onEvent: { onmessage: (event: unknown) => void } }) {
   return new Promise<AgentTurn>((resolve, reject) => {
     studio.turns.push({
-      id: args.id, profile: args.profile, messages: args.messages, studio: args.studio, project: studio.path,
+      id: args.id, profile: args.profile, messages: args.messages, studio: args.studio, project: args.studio.place === "background" ? studio.threads.get(args.studio.thread)?.project ?? null : studio.path,
       emit: (event) => args.onEvent.onmessage(event),
-      finish: (turn = {}) => { studio.dirty = true; resolve({ ...FINISHED, ...turn }); },
+      finish: (turn = {}) => {
+        const behind = args.studio.place === "background";
+        if (!behind) studio.dirty = true;
+        const asked = args.messages.at(-1);
+        resolve({ ...FINISHED, ...(behind && asked ? { background: { asked, version: newVersion(studio, args.messages.length + 1), problem: null } } : {}), ...turn });
+      },
       fail: (reason) => reject(reason),
     });
   });
@@ -69,7 +80,12 @@ export async function answerInvoke(studio: FakeStudio, command: string, args: Re
   if (command === "l8engine_call") return engine(studio, name, args.params as Record<string, unknown>);
   if (command === "ai_agent") return startTurn(studio, args as unknown as Parameters<typeof startTurn>[1]);
   if (command === "ai_profiles") return studio.profiles;
-  if (command === "ai_cancel") { studio.turns.find((turn) => turn.id === args.id)?.finish(CANCELLED); return null; }
+  if (command === "ai_cancel") {
+    const turn = studio.turns.find((known) => known.id === args.id);
+    if (studio.opening && turn?.studio.place === "background") turn.fail("Anfrage abgebrochen.");
+    else turn?.finish(CANCELLED);
+    return null;
+  }
   if (command === "ai_confirm") return true;
   if (command === "studio_projects") return [...studio.threads.values()].map((thread) => ({ path: thread.project, name: thread.title, updatedAt: thread.updatedAt, exists: true, threads: [thread] }));
   if (command === "studio_project_create") return { path: `C:\\Videos\\${String(args.name)}\\${String(args.name)}.ecproj` };
@@ -88,8 +104,7 @@ export async function answerInvoke(studio: FakeStudio, command: string, args: Re
   if (command === "studio_version_create") {
     if (!studio.dirty) return null;
     studio.dirty = false;
-    const version = { id: `v${studio.versions.length + 1}`, number: studio.versions.length + 1, createdAt: 1, end: Number(args.end), image: null };
-    studio.versions.push(version);
+    const version = newVersion(studio, Number(args.end));
     studio.current = version.id;
     return version;
   }
@@ -99,6 +114,9 @@ export async function answerInvoke(studio: FakeStudio, command: string, args: Re
     studio.threads.set(fork.id, fork);
     return structuredClone(fork);
   }
+  if (command === "studio_capacity") return studio.capacity;
+  if (command === "studio_thread_search") return studio.found;
+  if (command === "studio_fonts_add") return (args.files as string[]).map((path) => ({ family: path.split(/[\\/]/).at(-1)?.replace(/\.[^.]+$/, ""), weights: [400], italic: false }));
   if (command === "studio_media_check") return (args.paths as string[]).map((path) => ({ path, problem: studio.broken.get(path) ?? null }));
   if (command === "studio_version_current") return studio.current;
   if (command === "studio_version_restore") studio.current = String(args.version);

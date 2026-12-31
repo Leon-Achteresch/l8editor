@@ -13,7 +13,7 @@ export const StudioTurnView = memo(function StudioTurnView({ turn, currentVersio
   const [live] = useState(running);
   const asks = items.some((item) => item.kind === "card" && item.call.id === openCard);
   const complete = items.length > 0 && items.at(-1)?.kind !== "work" && !items.some((item) => item.kind === "note" && item.text === STOPPED_LABEL);
-  return <article className="studio-turn" data-running={running || undefined} data-live={live || undefined}>
+  return <article className="studio-turn" data-turn={turn.key} data-running={running || undefined} data-live={live || undefined}>
     {request && <StudioRequestBubble request={request} />}
     {items.length > 0 && <div className="studio-answer">
       <h3 className="sr-only">KI</h3>

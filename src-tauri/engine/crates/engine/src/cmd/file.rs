@@ -94,6 +94,18 @@ fn copy_project_fonts(project: &Project, from: Option<&str>, to: &str) -> std::i
     Ok(())
 }
 
+pub type ProjectGuard = std::sync::Arc<dyn Fn(&str) -> std::result::Result<(), String> + Send + Sync>;
+
+impl Session {
+    pub fn check_project(&self, path: &str) -> Result<()> {
+        self.project_guard.as_ref().map_or(Ok(()), |guard| guard(path)).map_err(EngineError::Other)
+    }
+
+    pub fn project_text(&self, path: &str) -> Result<String> {
+        file_text(self, path)
+    }
+}
+
 pub(crate) fn open(s: &mut Session, p: &Value) -> Result<Value> {
     s.note_opening(str_p(p, "path"));
     let opened = load(s, p);
@@ -103,6 +115,7 @@ pub(crate) fn open(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn load(s: &mut Session, p: &Value) -> Result<Value> {
     let path = str_p(p, "path").ok_or_else(|| bad("file.open", "missing `path`"))?;
+    s.check_project(path)?;
     let bytes = s.services.read_file(path).map_err(|e| EngineError::Other(format!("cannot read {path}: {e}")))?;
     let text = String::from_utf8(bytes).map_err(|_| EngineError::Other("not a text project file".into()))?;
     // XML copies (File ▸ Save a Copy As XML…) open like the JSON project.
@@ -161,6 +174,7 @@ pub(crate) fn file_text(s: &Session, path: &str) -> Result<String> {
 }
 
 fn save_to(s: &mut Session, path: &str) -> Result<Value> {
+    s.check_project(path)?;
     let json = file_text(s, path)?;
     s.services.write_file(path, json.as_bytes()).map_err(|e| EngineError::Other(format!("cannot write {path}: {e}")))?;
     let previous = s.path.replace(path.to_string());

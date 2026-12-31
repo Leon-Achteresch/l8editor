@@ -25,6 +25,7 @@
 .studio-thread-bar { container: studio-bar / inline-size; border-bottom: 1px solid var(--l8-line); }
 .studio-layout[data-list=closed] .studio-thread-bar { padding-left: calc(var(--studio-lead) + 68px); }
 .studio-layout:not([data-panel=beside]) .studio-thread-bar { padding-right: var(--studio-trail); }
+.studio-thread-bar > .app-header-editor[inert] button, .studio-thread-bar > .app-header-editor[inert] .editor-breadcrumb > .editor-save { opacity: .35; }
 .studio-thread-bar > .app-header-editor, .studio-thread-bar .editor-toolbar, .studio-thread-bar .editor-breadcrumb { display: contents; }
 .studio-thread-bar .editor-breadcrumb > button:first-child { display: inline-flex; order: 1; height: 26px; margin-left: -6px; padding: 0 6px; border-radius: var(--l8-radius-xs); color: var(--l8-ink-3); font-size: var(--l8-type-md); font-weight: var(--l8-weight-regular); }
 .studio-thread-bar .editor-breadcrumb > button:first-child:hover { color: var(--l8-ink); }
@@ -32,6 +33,10 @@
 .studio-thread-bar .editor-breadcrumb > strong { display: none; }
 .studio-title { display: flex; order: 3; flex: 0 1 auto; align-items: center; gap: var(--l8-space-2); min-width: 40px; color: var(--l8-ink-3); font-size: var(--l8-type-md); white-space: nowrap; pointer-events: none; }
 .studio-title > span { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+.studio-thread-bar[data-split] .editor-breadcrumb > .editor-breadcrumb-divider { display: none; }
+.studio-title > .studio-title-parent { flex: 0 100 auto; justify-content: flex-start; min-width: 48px; height: 26px; margin-inline: -6px; padding: 0 6px; border-radius: var(--l8-radius-xs); color: var(--l8-ink-3); font-size: inherit; font-weight: var(--l8-weight-regular); pointer-events: auto; }
+.studio-title-parent > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.studio-title > .studio-title-parent:hover { color: var(--l8-ink); }
 .studio-title > i { color: var(--l8-ink-faint); font-style: normal; }
 .studio-thread-bar .studio-title > h2 { display: block; flex: 0 1 auto; min-width: 40px; overflow: hidden; text-overflow: ellipsis; }
 .studio-title > small { flex-shrink: 0; padding: 2px 7px; border: 1px solid var(--l8-line-strong); border-radius: var(--l8-radius-pill); color: var(--l8-ink-3); font-size: var(--l8-type-xs); font-variant-numeric: tabular-nums; line-height: 1.3; }

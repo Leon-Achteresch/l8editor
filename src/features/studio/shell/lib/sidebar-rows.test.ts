@@ -1,8 +1,9 @@
 import { expect, it } from "vitest";
 import { FILM, INTRO, sampleProject, sampleThread } from "../../test/studio-samples";
+import type { SidebarFilter } from "../types/studio-sidebar";
 import { projectKey, sidebarRows } from "./sidebar-rows";
 
-const OPEN = { query: "", closed: new Set<string>(), archiveOpen: false };
+const OPEN: SidebarFilter = { query: "", closed: new Set<string>(), archiveOpen: false, sort: "used", projectOrder: [], found: [], unfolded: () => false };
 const projects = [
   sampleProject("Intro", INTRO, [sampleThread("b", INTRO, 60, { title: "Logo fliegt" }), sampleThread("x", INTRO, 1, { archived: true, title: "Alter Entwurf" })]),
   sampleProject("Überblick", FILM, [sampleThread("a2", FILM, 90, { title: "Schnitt" }), sampleThread("a1", FILM, 5, { title: "Untertitel" })]),
@@ -23,10 +24,10 @@ it("hides the chats of a closed project", () => {
 
 it("finds chats by title and whole projects by name, also in closed groups and the archive", () => {
   const closed = new Set([projectKey({ path: FILM }), projectKey({ path: INTRO })]);
-  expect(ids(sidebarRows(projects, { query: "uber", closed, archiveOpen: false }))).toEqual([projectKey({ path: FILM }), "a1", "a2"]);
-  expect(ids(sidebarRows(projects, { query: " LOGO ", closed, archiveOpen: false }))).toEqual(["b"]);
-  expect(ids(sidebarRows(projects, { query: "entwurf", closed, archiveOpen: false }))).toEqual(["archive", "x"]);
-  expect(sidebarRows(projects, { query: "nichts", closed, archiveOpen: false })).toEqual([]);
+  expect(ids(sidebarRows(projects, { ...OPEN, query: "uber", closed }))).toEqual([projectKey({ path: FILM }), "a1", "a2"]);
+  expect(ids(sidebarRows(projects, { ...OPEN, query: " LOGO ", closed }))).toEqual(["b"]);
+  expect(ids(sidebarRows(projects, { ...OPEN, query: "entwurf", closed }))).toEqual(["archive", "x"]);
+  expect(sidebarRows(projects, { ...OPEN, query: "nichts", closed })).toEqual([]);
 });
 
 it("numbers the chats of a project for screen readers", () => {

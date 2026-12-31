@@ -1,6 +1,6 @@
 [package]
 name = "l8editor"
-version = "1.6.0"
+version = "1.7.0"
 description = "L8 Editor desktop application"
 authors = ["Leon Achteresch"]
 license = "Apache-2.0"
@@ -44,6 +44,7 @@ snow = { version = "0.10", default-features = false, features = ["std", "use-cha
 spake2 = "0.4"
 if-addrs = "0.16"
 image = { version = "0.25", default-features = false, features = ["jpeg"] }
+wuff = { version = "0.2.10", default-features = false, features = ["brotli"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 webview2-com = "0.39"

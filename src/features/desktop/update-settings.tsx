@@ -28,7 +28,7 @@ export function UpdateSettings() {
     checking: "Suche nach Updates …", current: "Du verwendest die aktuelle Version.",
     available: `Version ${updates?.version} ist verfügbar.`,
     downloading: "Update wird geladen und die Signatur wird geprüft …",
-    downloaded: updates?.waitingForExport ? "Wird installiert, sobald der Export fertig ist." : "Download geprüft. Ungespeicherte Änderungen werden vor der Installation gesichert.",
+    downloaded: updates?.waitsForWork ? "Wird installiert, sobald Export und KI-Antworten fertig sind." : "Download geprüft. Ungespeicherte Änderungen werden vor der Installation gesichert.",
     installing: "Update wird installiert …", installed: "Update installiert. Starte die App neu, wenn es passt.",
     error: "Updates konnten nicht geprüft werden.",
   };

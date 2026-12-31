@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { mockResizeHitAreas } from "@/editor/layout/test/mock-resize-hit-areas";
 import { useAiProfileList } from "@/features/ai-chat/lib/ai-profile-list";
 import type { AiProfile } from "@/features/ai-chat/types/ai-profile";
 import type { ToolUseBlock } from "@/features/ai-chat/types/ai-chat";
@@ -16,7 +17,8 @@ import { useStudioStyles } from "../lib/studio-styles-store";
 import { answerInvoke, createFakeStudio, showOpenProject } from "../test/fake-studio";
 import type { StudioStyle } from "../types/studio-style";
 import type { FakeStudio } from "../types/studio-test-backend";
-import { StudioConversation } from "./StudioConversation";
+import type { StudioThread } from "../types/studio-thread";
+import { StudioChats } from "./StudioChats";
 
 const mocks = vi.hoisted(() => ({ invoke: vi.fn(), events: new Map<string, (event: { payload: unknown }) => void>(), drop: null as ((event: { payload: unknown }) => void) | null, toast: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke, isTauri: () => true, Channel: class { onmessage: (event: unknown) => void = () => undefined; } }));
@@ -46,7 +48,7 @@ const use = (id: string, name: string, input: unknown): ToolUseBlock => ({ type:
 
 async function show(works = cli.ready) {
   const user = userEvent.setup();
-  render(<MotionProvider><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><StudioConversation /></QueryClientProvider></MotionProvider>);
+  render(<MotionProvider><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><StudioChats /></QueryClientProvider></MotionProvider>);
   if (works) await waitFor(() => expect(state().target).not.toBeNull());
   return user;
 }
@@ -330,6 +332,25 @@ describe("getting unstuck", () => {
     expect((await turn(2)).project).toBe("C:\\Videos\\Umbenannt.ecproj");
   });
 
+  it("keeps an error in scene code quiet while the AI repairs it, with the details behind the fold", async () => {
+    const { user, answer } = await sent("Eins");
+    const fault = "Fehler im Szenencode, Zeile 2: title is not defined\n2 | title.show()\nBerichtige die Stelle mit edits.";
+    act(() => {
+      answer.emit({ type: "message", message: { role: "assistant", content: [use("a", "code_scene", { action: "preview", scene: "Auftakt" })] } });
+      answer.emit({ type: "result", result: { type: "tool_result", tool_use_id: "a", content: fault, is_error: true } });
+    });
+    const line = await screen.findByRole("button", { name: /Fehler im Code, wird berichtigt/ });
+    expect(screen.queryByText(/title is not defined/)).toBeNull();
+    expect(screen.queryByLabelText("Nicht geklappt")).toBeNull();
+    await user.click(line);
+    expect(await screen.findByText(/title is not defined/)).toBeTruthy();
+    act(() => {
+      answer.emit({ type: "message", message: { role: "assistant", content: [use("b", "code_scene", { action: "render", scene: "Auftakt" })] } });
+      answer.emit({ type: "result", result: { type: "tool_result", tool_use_id: "b", content: "Auf dem Datenträger des Projekts ist zu wenig Platz.", is_error: true } });
+    });
+    expect(await screen.findByText(/zu wenig Platz/)).toBeTruthy();
+  });
+
   it("calls a stop a stop, also for screen readers and in the steps", async () => {
     const { user, answer } = await sent("Eins");
     act(() => answer.emit({ type: "message", message: { role: "assistant", content: [use("a", "look", {})] } }));
@@ -565,6 +586,18 @@ describe("answers", () => {
     expect(screen.queryByRole("region", { name: "Warteschlange" })).toBeNull();
   });
 
+  it("says whether a message waits for another chat or for memory", async () => {
+    const { user, answer } = await sent("Eins");
+    act(() => state().newThread());
+    await user.type(await field(), "Zwei{Enter}");
+    expect(await screen.findByText("Wartet auf einen anderen Chat")).toBeTruthy();
+    act(() => useStudioStore.setState({ shortOfMemory: true }));
+    expect(screen.getByText("Wartet auf freien Arbeitsspeicher")).toBeTruthy();
+    act(() => answer.finish());
+    const second = await turn(2);
+    act(() => second.finish());
+  });
+
   it("shows a queued answer as given, and opens the question again when it is removed", async () => {
     const { user, answer } = await sent("Los");
     act(() => answer.finish({ messages: [{ role: "assistant", content: [use("q", "ask_user", { questions: [{ question: "Welches Format?", options: ["Hoch", "Quer"] }] })] }] }));
@@ -727,4 +760,70 @@ describe("answers", () => {
     expect(input.value).toBe("Hier geht es weiter");
     expect(document.activeElement).toBe(input);
   });
+});
+
+describe("two chats side by side", () => {
+  const meta = (id: string, title: string): StudioThread => ({
+    id, title, project: `C:\\Videos\\${id}.ecproj`, createdAt: 1, updatedAt: 1, archived: false, unread: false, pinned: false, order: null, parent: null,
+    transcript: { messages: [{ role: "user", content: [{ type: "text", text: `Bitte ${title}` }] }, { role: "assistant", content: [{ type: "text", text: `Antwort ${title}` }] }], pendingResults: [], local: false }, queue: [], versions: [], answers: [],
+  });
+
+  async function showBoth() {
+    mockResizeHitAreas();
+    for (const thread of [meta("eins", "Eins"), meta("zwei", "Zwei")]) studio.threads.set(thread.id, thread);
+    const user = await show();
+    await act(async () => { await state().loadProjects(); await state().openThread("eins"); await state().openBeside("zwei"); });
+    return { user, left: screen.getByRole("region", { name: "Chat Eins" }), right: screen.getByRole("region", { name: "Chat Zwei" }) };
+  }
+
+  it("shows both talks, writes into the one that is touched and keeps the drafts apart", async () => {
+    const { user, left, right } = await showBoth();
+    expect(within(left).getByText("Antwort Eins")).toBeTruthy();
+    expect(within(right).getByText("Antwort Zwei")).toBeTruthy();
+    await user.type(within(left).getByRole("combobox", { name: "Nachricht" }), "Entwurf links");
+    const other = within(right).getByRole<HTMLTextAreaElement>("combobox", { name: "Nachricht" });
+    await user.click(other);
+    expect(state().activeThreadId).toBe("zwei");
+    expect(document.activeElement).toBe(other);
+    await user.type(other, "Nach rechts{Enter}");
+    expect((await turn(1)).studio.thread).toBe("zwei");
+    expect(within(left).getByRole<HTMLTextAreaElement>("combobox", { name: "Nachricht" }).value).toBe("Entwurf links");
+    expect(within(left).queryByRole("button", { name: "Stoppen" })).toBeNull();
+    expect(within(right).getByRole("button", { name: "Stoppen" })).toBeTruthy();
+  });
+
+  it("locks the other half during a recording, so nothing lands in the wrong chat", async () => {
+    const { user, left, right } = await showBoth();
+    act(() => useRecordingStore.setState({ recording: true }));
+    expect(right.hasAttribute("inert")).toBe(true);
+    expect(left.hasAttribute("inert")).toBe(false);
+    await user.click(screen.getByRole("button", { name: "Eins schließen" }));
+    expect(state()).toMatchObject({ activeThreadId: "eins", beside: { thread: "zwei" } });
+    act(() => useRecordingStore.setState({ recording: false }));
+    expect(right.hasAttribute("inert")).toBe(false);
+  });
+
+  it("closes the pane whose cross is pressed and keeps the other one", async () => {
+    const { user } = await showBoth();
+    await user.click(screen.getByRole("button", { name: "Eins schließen" }));
+    expect(state()).toMatchObject({ activeThreadId: "zwei", beside: null });
+    expect(screen.getByText("Antwort Zwei")).toBeTruthy();
+    expect(screen.queryByText("Antwort Eins")).toBeNull();
+  });
+});
+
+it("offers skills after a slash, also inside a sentence, and sends the chosen one with the message", async () => {
+  const user = await show();
+  const { useStudioSkills } = await import("../skills/lib/skills-store");
+  useStudioSkills.setState({ load: async () => undefined, status: "ready", skills: [
+    { name: "takt", description: "Text im Takt", files: 1, url: "https://github.com/a/b", commit: null, license: "MIT", installed: 1, enabled: true },
+    { name: "aus", description: "Abgeschaltet", files: 1, url: "https://github.com/a/c", commit: null, license: null, installed: 1, enabled: false },
+  ] });
+  await user.type(await field(), "Bau das Intro /");
+  expect(screen.getAllByRole("option").map((option) => option.querySelector("span")?.textContent)).toEqual(["takt", "Skills verwalten"]);
+  await user.keyboard("{Enter}{Enter}");
+  const answer = await turn(1);
+  const context = answer.messages.at(-1)?.content.find((block) => block.type === "text" && block.text.startsWith("Studio-Kontext:"));
+  expect(context?.type === "text" && JSON.parse(context.text.slice("Studio-Kontext:".length)).skills).toEqual([{ name: "takt", description: "Text im Takt" }]);
+  expect(await screen.findByText("takt")).toBeTruthy();
 });

@@ -2,6 +2,12 @@
 mod addon_preview;
 #[path = "../src/agent_tools.rs"]
 mod agent_tools;
+#[path = "../src/agent_wait.rs"]
+mod agent_wait;
+#[path = "../src/ai"]
+mod ai {
+    pub mod answer_undo;
+}
 #[path = "../src/desktop.rs"]
 mod desktop;
 #[path = "../src/drag_layers.rs"]
@@ -22,12 +28,34 @@ mod preview;
 mod preview_activity;
 #[path = "../src/preview_pool.rs"]
 mod preview_pool;
+#[path = "../src/preview_queue.rs"]
+mod preview_queue;
 #[path = "../src/preview_shared.rs"]
 mod preview_shared;
 #[path = "../src/system_limits.rs"]
 mod system_limits;
+#[path = "../src/undo_run.rs"]
+mod undo_run;
 #[path = "../src/viewer.rs"]
 mod viewer;
+
+mod collab {
+    pub const GUEST_ONLY_LOOKS: &str = "Gäste sehen nur zu.";
+
+    pub mod guest {
+        pub enum Guest {}
+    }
+
+    pub mod route {
+        use super::guest::Guest;
+        use crate::l8engine::Engine;
+        use serde_json::Value;
+
+        pub fn call(_: &Engine, guest: &Guest, _: String, _: Value, _: impl FnOnce(String, Value) -> Result<Value, String>) -> Result<Value, String> {
+            match *guest {}
+        }
+    }
+}
 
 mod feedback {
     pub const REPOSITORY: &str = "Leon-Achteresch/l8editor";

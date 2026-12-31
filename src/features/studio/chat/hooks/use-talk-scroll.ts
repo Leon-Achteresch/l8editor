@@ -26,6 +26,11 @@ export function useTalkScroll(talk: string | null) {
     stick();
   }
 
+  function release() {
+    following.current = false;
+    setAway(true);
+  }
+
   function onScroll() {
     const element = log.current;
     if (!element) return;
@@ -50,5 +55,5 @@ export function useTalkScroll(talk: string | null) {
     return () => observer.disconnect();
   }, []);
 
-  return { log, column, away, onScroll, jump };
+  return { log, column, away, onScroll, jump, release };
 }

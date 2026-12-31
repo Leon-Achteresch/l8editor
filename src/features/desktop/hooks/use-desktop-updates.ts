@@ -2,6 +2,7 @@ import { check as checkNative, type Update } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { announcedReleases } from "@/features/release-notes/lib/releases-between";
+import { answersAreRunning, confirmRunningAnswers } from "../lib/background-answers";
 import { protectUnsavedProject } from "../lib/project-safety";
 import { exportIsRunning, installWithSessionEnded, updateSpaceProblem } from "../lib/update-safety";
 import type { EditorSettings } from "@/types/editor-settings";
@@ -10,10 +11,14 @@ import { useDesktopInfo } from "./use-desktop-info";
 
 const CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000;
 const DOWNLOAD_TIMEOUT_MS = 60 * 60 * 1000;
-const EXPORT_POLL_MS = 15_000;
+const WORK_POLL_MS = 15_000;
 const INITIAL_STATE: UpdateState = {
-  phase: "idle", version: null, notes: null, releases: [], downloaded: 0, total: null, checkedAt: null, error: null, waitingForExport: false,
+  phase: "idle", version: null, notes: null, releases: [], downloaded: 0, total: null, checkedAt: null, error: null, waitsForWork: false,
 };
+
+async function workIsRunning() {
+  return answersAreRunning() || await exportIsRunning();
+}
 
 async function closeUpdate(update: Update | null) {
   if (!update) return;
@@ -81,12 +86,12 @@ export function useDesktopUpdates(mode: EditorSettings["updates"]["mode"] = "ins
     locked.current = true;
     const revision = generation.current;
     try {
-      if (await exportIsRunning()) {
-        if (revision === generation.current) setState((current) => ({ ...current, waitingForExport: true, error: null }));
+      if (await workIsRunning()) {
+        if (revision === generation.current) setState((current) => ({ ...current, waitsForWork: true, error: null }));
         return;
       }
       if (revision !== generation.current) return;
-      setState((current) => ({ ...current, phase: "installing", waitingForExport: false, error: null }));
+      setState((current) => ({ ...current, phase: "installing", waitsForWork: false, error: null }));
       const spaceProblem = await updateSpaceProblem(downloadedBytes.current);
       if (revision !== generation.current) return;
       if (spaceProblem) {
@@ -99,8 +104,8 @@ export function useDesktopUpdates(mode: EditorSettings["updates"]["mode"] = "ins
         setState((current) => ({ ...current, phase: "downloaded" }));
         return;
       }
-      if (await exportIsRunning()) {
-        if (revision === generation.current) setState((current) => ({ ...current, phase: "downloaded", waitingForExport: true }));
+      if (await workIsRunning()) {
+        if (revision === generation.current) setState((current) => ({ ...current, phase: "downloaded", waitsForWork: true }));
         return;
       }
       if (revision !== generation.current) return;
@@ -110,7 +115,7 @@ export function useDesktopUpdates(mode: EditorSettings["updates"]["mode"] = "ins
       await closeUpdate(update);
       setState((current) => ({ ...current, phase: "installed" }));
     } catch {
-      if (revision === generation.current) setState((current) => ({ ...current, phase: "downloaded", waitingForExport: false, error: "Installation abgebrochen oder fehlgeschlagen. Projekt speichern und erneut versuchen." }));
+      if (revision === generation.current) setState((current) => ({ ...current, phase: "downloaded", waitsForWork: false, error: "Installation abgebrochen oder fehlgeschlagen. Projekt speichern und erneut versuchen." }));
     } finally { if (revision === generation.current) locked.current = false; }
   }, []);
 
@@ -123,7 +128,7 @@ export function useDesktopUpdates(mode: EditorSettings["updates"]["mode"] = "ins
         setState((current) => ({ ...current, error: "Ein Export läuft noch. Starte die App danach neu." }));
         return;
       }
-      if (await protectUnsavedProject("Neustart") && revision === generation.current) await relaunch();
+      if (await confirmRunningAnswers("restart") && await protectUnsavedProject("Neustart") && revision === generation.current) await relaunch();
     } catch { setState((current) => ({ ...current, error: "Neustart fehlgeschlagen. Projekt speichern und die App manuell neu starten." })); }
     finally { locked.current = false; }
   }, []);
@@ -158,10 +163,10 @@ export function useDesktopUpdates(mode: EditorSettings["updates"]["mode"] = "ins
   }, [automatic, state.phase, state.error, download, install]);
 
   useEffect(() => {
-    if (!state.waitingForExport) return;
-    const timer = window.setInterval(() => void install(), EXPORT_POLL_MS);
+    if (!state.waitsForWork) return;
+    const timer = window.setInterval(() => void install(), WORK_POLL_MS);
     return () => window.clearInterval(timer);
-  }, [state.waitingForExport, install]);
+  }, [state.waitsForWork, install]);
 
   return { ...state, check, download, install, restart };
 }

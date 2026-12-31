@@ -9,7 +9,6 @@ import { EDITOR_DRAFT_COMMIT, EDITOR_SAVED_STATE, isEditorDraftCommit } from "@/
 import { mockResizeHitAreas } from "@/editor/layout/test/mock-resize-hit-areas";
 import { createLiveValue } from "@/editor/playback/lib/live-value";
 import type { Snapshot } from "@/editor/types/editor";
-import { EMPTY_ANSWER } from "@/features/ai-chat/lib/turn-events";
 import { useFeedbackStore } from "@/features/feedback/lib/feedback-store";
 import { startReport } from "@/features/feedback/lib/start-report";
 import { createQueryClient } from "@/lib/query-client";
@@ -19,8 +18,9 @@ import { useAiActivityStore } from "@/stores/ai-activity-store";
 import { useChatPanelStore } from "@/stores/chat-panel-store";
 import { useRecordingStore } from "@/stores/recording-store";
 import { StudioApprovalCard } from "../chat/StudioApprovalCard";
+import { useProjectStore } from "@/stores/project-store";
 import { useStudioStore } from "../lib/studio-store";
-import { FILM, INTRO, NOW, sampleProject, sampleThread, showStudio } from "../test/studio-samples";
+import { FILM, INTRO, NOW, sampleProject, sampleRun, sampleThread, showStudio } from "../test/studio-samples";
 import { useStudioLayoutStore } from "./lib/studio-layout-store";
 import { LazyStudioPanels } from "./LazyStudioPanels";
 
@@ -216,8 +216,7 @@ it("keeps editor shortcuts away from the composer, the conversation and the chat
   await user.keyboard("{Delete}");
   expect(commands().filter((command) => String(command).startsWith("edit."))).toEqual([]);
   expect(playback.toggle).not.toHaveBeenCalled();
-  await user.click(await screen.findByRole("button", { name: "Abbrechen" }));
-  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("treeitem", { name: /Chat schnitt/ })).toBeNull());
   await user.keyboard("{Control>}z{/Control}");
   expect(commands()).not.toContain("edit.undo");
 });
@@ -337,6 +336,36 @@ it("opens the project once per chosen chat, however fast the engine answers", as
   expect(await screen.findByRole("region", { name: "Kompositionsvorschau" })).toBeTruthy();
 });
 
+it("opens the project of the chat beside when it takes the focus, but not while the AI works", async () => {
+  editorState.execute.mockImplementation(async (command, params) => { if (command === "file.open") openInEngine(params.path); return true; });
+  await openStudio();
+  chooseChat(/^Chat schnitt/);
+  await settle();
+  const before = opened().length;
+  await act(async () => { await useStudioStore.getState().openBeside("logo"); });
+  expect(opened()).toHaveLength(before);
+  act(() => useStudioStore.setState({ run: sampleRun("schnitt") }));
+  act(() => useStudioStore.getState().focusBeside());
+  await settle();
+  expect(opened()).toHaveLength(before);
+  act(() => { useStudioStore.setState({ run: null }); useStudioStore.getState().focusBeside(); });
+  await settle();
+  act(() => useStudioStore.getState().focusBeside());
+  await waitFor(() => expect(opened().slice(before)).toEqual([INTRO]));
+});
+
+it("switches the project actions at the top off while they belong to another project", async () => {
+  await openStudio();
+  const actions = () => document.querySelector(".studio-thread-bar > .app-header-editor");
+  act(() => useProjectStore.setState({ path: FILM }));
+  await act(async () => { await useStudioStore.getState().openThread("schnitt"); });
+  expect(actions()?.hasAttribute("inert")).toBe(false);
+  await act(async () => { await useStudioStore.getState().openThread("logo"); });
+  expect(actions()?.hasAttribute("inert")).toBe(true);
+  act(() => useProjectStore.setState({ path: INTRO }));
+  expect(actions()?.hasAttribute("inert")).toBe(false);
+});
+
 it("keeps the last choice when chats are chosen faster than their projects open", async () => {
   const waiting: (() => void)[] = [];
   editorState.execute.mockImplementation((command, params) => command === "file.open"
@@ -377,11 +406,11 @@ it("follows a project another program opened while the studio is shown", async (
 
 it("leaves a project alone that was opened while an answer runs", async () => {
   await openStudio();
-  act(() => useStudioStore.setState({ runningThreadId: "schnitt" }));
+  act(() => useStudioStore.setState({ run: sampleRun("schnitt") }));
   act(() => openInEngine(INTRO));
   const preview = await screen.findByRole("region", { name: "Vorschau" });
   expect(within(preview).getByRole("button", { name: "Projekt öffnen" })).toHaveProperty("disabled", true);
-  act(() => useStudioStore.setState({ runningThreadId: null }));
+  act(() => useStudioStore.setState({ run: null }));
   await settle();
   expect(within(preview).getByRole("button", { name: "Projekt öffnen" })).toHaveProperty("disabled", false);
   expect([activeChat(), opened()]).toEqual(["schnitt", []]);
@@ -407,7 +436,7 @@ it("opens the project of a new variant but of no other chat that appears", async
 });
 
 it.each([
-  ["the studio answers", () => useStudioStore.setState({ runningThreadId: "schnitt" })],
+  ["the studio answers", () => useStudioStore.setState({ run: sampleRun("schnitt") })],
   ["the editor chat answers", () => useAiActivityStore.setState({ owner: "chat" })],
 ])("shows another chat without opening its project while %s", async (_reason, begin) => {
   await openStudio();
@@ -774,8 +803,7 @@ it("asks for the saved state after every answer, also when no version was made",
   const asked = vi.fn();
   window.addEventListener(EDITOR_SAVED_STATE, asked);
   cleanups.push(() => window.removeEventListener(EDITOR_SAVED_STATE, asked));
-  const run = { answer: "a", thread: "schnitt", message: "m", phase: "saving" as const, startedAt: NOW, stepStartedAt: NOW, workedUntil: null, stopping: false, progress: null, live: EMPTY_ANSWER };
-  act(() => useStudioStore.setState({ run }));
+  act(() => useStudioStore.setState({ run: sampleRun("schnitt", { phase: "saving" }) }));
   expect(asked).not.toHaveBeenCalled();
   act(() => useStudioStore.setState({ run: null }));
   expect(asked).toHaveBeenCalledOnce();

@@ -40,7 +40,7 @@ export function sheet() {
   return canvas.toDataURL("image/png").split(",")[1];
 }
 
-export const NO_CONTEXT: StudioContext = { media: [], notes: [], styles: [], layers: [] };
+export const NO_CONTEXT: StudioContext = { media: [], notes: [], styles: [], layers: [], skills: [], fonts: [] };
 const CONTEXT: StudioContext = {
   media: [{ item: 3, name: "theke-am-morgen.mp4", kind: "video", seconds: 18.4, width: 3840, height: 2160, audio: true }, { item: 4, name: "herbst-loop.mp3", kind: "audio", seconds: 94, width: null, height: null, audio: true }],
   notes: [], styles: [{ id: "warm", name: "Warm & ruhig", instructions: "…" }], layers: [],
@@ -85,7 +85,7 @@ export function studioThreadFixture(patch: Partial<StudioThread> = {}): StudioTh
   const second = [ask("Der Titel soll größer und eine halbe Sekunde länger stehen bleiben.", { ...NO_CONTEXT, notes: [{ id: "n1", comp: 1, from: 0.5, to: 2.5, x: 540, y: 900, text: "Titel größer" }] }), call("i", "command_run", { command: "layer.setText" }), result("i"), call("j", "render_preview", {}), result("j"), say("Erledigt. Der Titel ist jetzt **20 % größer** und bleibt bis 3,0 s stehen.")];
   const image = (words: string, tone: number) => picture(words, tone, 320, 180).toDataURL("image/jpeg");
   return {
-    id: "reel", project: PROJECT, title: "Reel fürs Café", createdAt: now - 900_000, updatedAt: now - 60_000, archived: false, unread: false,
+    id: "reel", project: PROJECT, title: "Reel fürs Café", createdAt: now - 900_000, updatedAt: now - 60_000, archived: false, unread: false, pinned: false, order: null, parent: null,
     transcript: { messages: [...first, ...second], pendingResults: [], local: false }, queue: [],
     versions: [{ id: "v1", number: 1, createdAt: now - 800_000, end: first.length, image: image("Herbst", 0) }, { id: "v2", number: 2, createdAt: now - 60_000, end: first.length + second.length, image: image("Herbst!", 0) }],
     answers: [{ end: first.length, startedAt: now - 1_000_000, workedUntil: now - 812_000, finishedAt: now - 800_000 }, { end: first.length + second.length, startedAt: now - 71_000, workedUntil: now - 62_000, finishedAt: now - 60_000 }],

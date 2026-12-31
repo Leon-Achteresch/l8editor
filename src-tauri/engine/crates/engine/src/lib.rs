@@ -92,7 +92,7 @@ mod fonts;
 mod services;
 mod session;
 
-pub use cmd::file::{PROJECT_FONTS_FOLDER, load_project_fonts};
+pub use cmd::file::{PROJECT_FONTS_FOLDER, ProjectGuard, load_project_fonts};
 pub use cmd::{animation_presets, text_presets};
 pub use doc_state::{CompSelection, EditorState, KeyClip, KeyMove, KeyRef, LinkClip, VertexRef};
 pub use error::{EngineError, Result};
@@ -178,6 +178,7 @@ pub struct Session {
     /// Processed-layer pixels reused across frames and edits (content-keyed, never stale).
     pub layer_cache: Arc<LayerCache>,
     pub fonts_beside: Option<String>,
+    pub project_guard: Option<ProjectGuard>,
     /// The last Cryptomatte pick probe (see [`Session::crypto_probe_job`]). Public only so that
     /// other crates can build a `Session { .. }`; its type is crate-private.
     #[doc(hidden)]
@@ -339,6 +340,7 @@ impl Default for Session {
             journal: vec![],
             layer_cache: Arc::new(LayerCache::default()),
             fonts_beside: None,
+            project_guard: None,
             crypto_probe: Default::default(),
             disk_cache: None,
             prefs: prefs::Prefs::default(),

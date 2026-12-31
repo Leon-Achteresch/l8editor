@@ -38,12 +38,15 @@ export type StudioTurnItem =
   | { kind: "work"; key: string; entries: StudioWorkEntry[] }
   | { kind: "text"; key: string; text: string }
   | { kind: "card"; key: string; call: ToolUseBlock; result: ToolResultBlock | undefined }
+  | { kind: "agents"; key: string; call: ToolUseBlock; result: ToolResultBlock | undefined }
+  | { kind: "suggestion"; key: string; source: string; reason: string }
   | { kind: "export"; key: string; exported: StudioExport }
   | { kind: "style"; key: string; name: string }
   | { kind: "note"; key: string; text: string };
 
 export interface StudioTurnModel {
   key: string;
+  start: number;
   request: StudioRequest | null;
   items: StudioTurnItem[];
   running: boolean;

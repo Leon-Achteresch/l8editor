@@ -65,7 +65,7 @@ fn makes_a_video_with_a_real_model() {
     let meta = ThreadMeta { id: "lab".into(), project: Some(project), title: "Lab".into(), ..ThreadMeta::default() };
     threads::save(&root, Thread { meta, ..Thread::default() }).unwrap();
     let effort = serde_json::from_value(json!(setting("L8_STUDIO_EFFORT", "medium"))).unwrap();
-    let turn = StudioTurn { thread: "lab".into(), approval: Approval::Auto, effort: Some(effort), plan: false, address: None };
+    let turn = StudioTurn { thread: "lab".into(), approval: Approval::Auto, effort: Some(effort), plan: false, address: None, ..StudioTurn::default() };
     let text = |text: String| Block::Text { text };
     let history = [Message { role: Role::User, content: vec![text(setting("L8_STUDIO_CONTEXT", CONTEXT)), text(setting("L8_STUDIO_REQUEST", REQUEST))] }];
     let (confirmations, studio, memory) = (Confirmations::default(), Studio::default(), Memory::default());

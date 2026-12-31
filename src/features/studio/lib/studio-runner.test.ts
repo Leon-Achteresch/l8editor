@@ -47,7 +47,7 @@ async function idle() {
 }
 
 function storedThread(patch: Partial<StudioThread>): StudioThread {
-  return { id: "alt", project: "C:\\Videos\\Alt\\Alt.ecproj", title: "Alt", createdAt: 1, updatedAt: 1, archived: false, unread: false, transcript: { messages: [], pendingResults: [], local: false }, queue: [], versions: [], answers: [], ...patch };
+  return { id: "alt", project: "C:\\Videos\\Alt\\Alt.ecproj", title: "Alt", createdAt: 1, updatedAt: 1, archived: false, unread: false, pinned: false, order: null, parent: null, transcript: { messages: [], pendingResults: [], local: false }, queue: [], versions: [], answers: [], ...patch };
 }
 
 beforeEach(async () => {
@@ -67,7 +67,7 @@ beforeEach(async () => {
   state().setWatching(true);
 });
 
-afterEach(() => { mocks.invoke.mockReset(); mocks.toast.mockReset(); mocks.events.clear(); });
+afterEach(() => { window.dispatchEvent(new Event("pagehide")); mocks.invoke.mockReset(); mocks.toast.mockReset(); mocks.events.clear(); });
 
 describe("sending", () => {
   it("creates the project, asks the AI and keeps transcript and version", async () => {
@@ -75,7 +75,7 @@ describe("sending", () => {
     const answer = await turn(1);
     expect(answer.project).toBe("C:\\Videos\\Mach ein Intro für mein Café\\Mach ein Intro für mein Café.ecproj");
     expect(active()?.project).toBe(answer.project);
-    expect(answer.studio).toEqual({ thread: state().activeThreadId, approval: "ask", effort: null, plan: false, address: null });
+    expect(answer.studio).toEqual({ thread: state().activeThreadId, place: "app", files: [], approval: "ask", effort: null, plan: false, address: null, recipient: "codex" });
     answer.finish();
     await idle();
     expect(texts(active()?.transcript.messages ?? [])).toEqual(["Mach ein Intro für mein Café", "Fertig."]);
@@ -412,13 +412,13 @@ describe("several chats", () => {
     const a = state().activeThreadId ?? "";
     state().newThread();
     write("Video B");
-    await state().deleteThread(a);
+    state().deleteThreads([a]);
     answer.emit({ type: "text", text: "spät" });
     expect(state().threads[a]).toBeUndefined();
-    expect(studio.threads.has(a)).toBe(false);
+    expect(state().projects.flatMap((project) => project.threads).some((thread) => thread.id === a)).toBe(false);
     (await turn(2)).finish();
     await idle();
-    expect(studio.threads.has(a)).toBe(false);
+    expect(state().threads[a]).toBeUndefined();
   });
 
   it("waits while the chat in the editor answers", async () => {
@@ -777,6 +777,21 @@ describe("failures", () => {
     expect(studio.turns).toHaveLength(1);
   });
 
+  it("offers the question again that a background answer lost when the app quit", async () => {
+    const question = { id: "verloren", kind: "message", state: "stopped", queuedAt: 1, call: null, text: "Bau die Eröffnung", context: { media: [], notes: [], styles: [], layers: [] }, images: [], files: [], reference: null, plan: false, provider: state().target };
+    studio.threads.set("alt", { ...storedThread({ id: "alt", project: "C:\\Videos\\Alt\\Alt.ecproj" }), queue: [question] } as unknown as StudioThread);
+    await state().loadProjects();
+    await state().openThread("alt");
+    expect(studio.turns).toHaveLength(0);
+    expect(active()?.queue.map(({ text, state: held }) => [text, held])).toEqual([["Bau die Eröffnung", "stopped"]]);
+    state().resumeQueue();
+    const answer = await turn(1);
+    expect(texts(answer.messages)).toEqual(["Bau die Eröffnung"]);
+    answer.finish();
+    await idle();
+    expect(active()?.queue).toEqual([]);
+  });
+
   it("shows an answer that broke off and asks again without a second bubble", async () => {
     write("Los");
     (await turn(1)).fail("Die Antwort des Anbieters wurde unterbrochen.");
@@ -1011,8 +1026,11 @@ describe("restart and questions", () => {
     asked.emit({ type: "message", message: { role: "assistant", content: [{ type: "tool_use", id: "frage", name: "ask_user", input: { questions: [] } }] } });
     asked.finish({ messages: [{ role: "assistant", content: [{ type: "tool_use", id: "frage", name: "ask_user", input: { questions: [] } }] }] });
     await idle();
-    state().continueWithSpeech();
+    const id = state().activeThreadId ?? "";
+    state().newThread();
+    state().continueWithSpeech(id);
     const resumed = await turn(2);
+    expect(resumed.studio.thread).toBe(id);
     expect(texts(resumed.messages).at(-1)).toBe(SPEECH_NOTE);
     expect(resumed.messages.at(-1)?.content[0]).toMatchObject({ type: "tool_result", tool_use_id: "frage" });
     resumed.finish();
@@ -1109,5 +1127,5 @@ describe("restart and questions", () => {
 });
 
 function queued(id: string): StudioThread["queue"][number] {
-  return { id, kind: "message", state: "planned", queuedAt: 1, call: null, reference: null, text: id, context: { media: [], notes: [], styles: [], layers: [] }, images: [], files: [], plan: false, provider: null };
+  return { id, kind: "message", state: "planned", queuedAt: 1, call: null, reference: null, text: id, context: { media: [], notes: [], styles: [], layers: [], skills: [], fonts: [] }, images: [], files: [], plan: false, provider: null };
 }

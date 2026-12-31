@@ -4,6 +4,7 @@ import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/componen
 import { PanelBoundary } from "@/features/errors/panel-boundary";
 import { usesMacWindowHeader } from "@/features/shell/lib/window-platform";
 import { useMotionFeedback } from "@/hooks/use-motion-feedback";
+import { useStudioStore } from "../lib/studio-store";
 import { useStudioColumns } from "./hooks/use-studio-columns";
 import { containKeys } from "./lib/contain-keys";
 import { keepSelectValue, startTyping } from "./lib/start-typing";
@@ -16,10 +17,12 @@ import "./studio-layout.css";
 const SIDEBAR_WIDTH = { defaultSize: 264, minSize: 252, maxSize: 400 } as const;
 const MAC_SIDEBAR_WIDTH = { defaultSize: 312, minSize: 312, maxSize: 420 } as const;
 const CONVERSATION_WIDTH = { minSize: 360 } as const;
+const TWO_CHATS_WIDTH = { minSize: 641 } as const;
 const PREVIEW_WIDTH = { defaultSize: "46%", minSize: 420 } as const;
 
 export function StudioLayout({ narrow, sidebar, conversation, preview, maximized, onKeys }: StudioLayoutProps) {
   const { reveal } = useMotionFeedback();
+  const split = useStudioStore((state) => state.beside !== null);
   const beside = Boolean(preview) && !narrow;
   const covered = Boolean(preview) && narrow;
   const columns = useStudioColumns(["studio-sidebar", "studio-conversation", "studio-preview"].filter((id) => id === "studio-conversation" || (id === "studio-sidebar" ? Boolean(sidebar) : beside)));
@@ -41,7 +44,7 @@ export function StudioLayout({ narrow, sidebar, conversation, preview, maximized
         </ResizablePanel>
         <ResizableHandle className="studio-layout-separator" aria-label="Breite Chatliste" inert={maximized} disabled={maximized} />
       </>}
-      <ResizablePanel id="studio-conversation" {...CONVERSATION_WIDTH} className="studio-layout-pane">
+      <ResizablePanel id="studio-conversation" {...(split ? TWO_CHATS_WIDTH : CONVERSATION_WIDTH)} className="studio-layout-pane">
         <StudioThreadBar inert={maximized} />
         <div className="studio-main">
           <section className="studio-panel studio-conversation-pane" aria-label="Gespräch" tabIndex={-1} inert={covered || maximized} onKeyDown={onKeyDown}><PanelBoundary name="Gespräch">{conversation}</PanelBoundary></section>
