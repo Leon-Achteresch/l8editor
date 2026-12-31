@@ -8,8 +8,8 @@ use crate::studio::stage::front::{Front, deliver};
 use crate::studio::types::{Thread, ThreadMeta};
 use serde_json::{Value, json};
 use std::path::PathBuf;
-use std::sync::Mutex;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 type Shown = Mutex<Vec<BackgroundEvent>>;
@@ -108,24 +108,31 @@ fn stopping_keeps_what_was_built_and_stopping_early_changes_nothing() {
     let turn = chat(&lab, "zweit", &project);
     let before = text_of(&project);
     let requests = AiRequests::default();
-    let stop_at = |state: State, wait: u64| {
-        let endpoint = serve_by(|body| if answers(body) == 0 { Say::Call("command_run", json!({"id": "layer.newText", "params": {"text": "Dahinter"}})) } else { Say::Nothing });
-        let reached = AtomicUsize::new(0);
-        let show = |event: BackgroundEvent| if event.state == state { reached.store(1, Ordering::SeqCst) };
+    let stop_once = |after_building: bool| {
+        let built = Arc::new(AtomicBool::new(!after_building));
+        let seen = built.clone();
+        let endpoint = serve_by(move |body| {
+            if answers(body) == 0 {
+                return Say::Call("command_run", json!({"id": "layer.newText", "params": {"text": "Dahinter"}}));
+            }
+            seen.store(true, Ordering::SeqCst);
+            Say::Nothing
+        });
         tauri::async_runtime::block_on(async {
             let stop = async {
-                while reached.load(Ordering::SeqCst) == 0 {
+                while !built.load(Ordering::SeqCst) {
                     tokio::time::sleep(Duration::from_millis(5)).await;
                 }
-                tokio::time::sleep(Duration::from_millis(wait)).await;
-                requests.cancel("a")
+                while !requests.cancel("a") {
+                    tokio::task::yield_now().await;
+                }
             };
-            tokio::join!(behind(&lab, &requests, "a", &turn, endpoint, &show), stop).0
+            tokio::join!(behind(&lab, &requests, "a", &turn, endpoint, &|_| {}), stop).0
         })
     };
-    assert_eq!(stop_at(State::Opening, 0).unwrap_err(), CANCELLED);
+    assert_eq!(stop_once(false).unwrap_err(), CANCELLED);
     assert_eq!(text_of(&project), before);
-    let stopped = stop_at(State::Running, 1_500).unwrap();
+    let stopped = stop_once(true).unwrap();
     assert_eq!(stopped.error.as_deref(), Some(CANCELLED));
     assert!(stopped.background.unwrap().version.is_some() && text_of(&project).contains("Dahinter"));
 }
@@ -285,7 +292,7 @@ fn a_new_video_starts_behind_with_its_files() {
 fn scenes_of_several_chats_are_drawn_one_after_the_other() {
     let front = Front::new();
     let lab = &front.lab;
-    let (drawing, most) = (std::sync::Arc::new(AtomicUsize::new(0)), std::sync::Arc::new(AtomicUsize::new(0)));
+    let (drawing, most) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
     let (now, peak) = (drawing.clone(), most.clone());
     front.plays(move |job, spec| {
         let (now, peak) = (now.clone(), peak.clone());
