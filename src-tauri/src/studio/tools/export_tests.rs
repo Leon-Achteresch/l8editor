@@ -69,6 +69,18 @@ fn two_chats_exporting_the_same_name_at_once_each_get_their_own_film() {
 }
 
 #[test]
+fn a_name_another_chat_is_exporting_to_is_never_replaced() {
+    let lab = lab();
+    let folder = lab.videos.path().join(FOLDER);
+    std::fs::create_dir(&folder).unwrap();
+    let export = || serde_json::from_str::<Value>(&lab.tool("export_video", json!({"name": "Film"})).unwrap().text).unwrap()["path"].clone();
+    let other = Reserved::new(&[folder.join("Film.mp4")]).unwrap();
+    assert_eq!(export(), json!(folder.join("Film 2.mp4")));
+    drop(other);
+    assert_eq!(export(), json!(folder.join("Film.mp4")), "the name is free again");
+}
+
+#[test]
 fn names_stay_inside_the_export_folder() {
     let lab = lab();
     let made: Value = serde_json::from_str(&lab.tool("export_video", json!({"name": "../../Windows/CON"})).unwrap().text).unwrap();
