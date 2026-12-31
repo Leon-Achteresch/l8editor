@@ -1,6 +1,7 @@
 use crate::l8engine::Engine;
 use crate::studio::names::key;
 use crate::studio::turn::Place;
+#[cfg(not(test))]
 use crate::system_limits::free_memory;
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -44,6 +45,11 @@ pub struct Desk {
 pub struct Seat {
     desk: Desk,
     work: Work,
+}
+
+#[cfg(test)]
+fn free_memory() -> Option<u64> {
+    None
 }
 
 fn capacity(running: usize, free: Option<u64>) -> Capacity {

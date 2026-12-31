@@ -126,8 +126,13 @@ fn stopping_keeps_what_was_built_and_stopping_early_changes_nothing() {
                 while !requests.cancel("a") {
                     tokio::task::yield_now().await;
                 }
+                std::future::pending().await
             };
-            tokio::join!(behind(&lab, &requests, "a", &turn, endpoint, &|_| {}), stop).0
+            tokio::select! {
+                biased;
+                turned = behind(&lab, &requests, "a", &turn, endpoint, &|_| {}) => turned,
+                turned = stop => turned,
+            }
         })
     };
     assert_eq!(stop_once(false).unwrap_err(), CANCELLED);
